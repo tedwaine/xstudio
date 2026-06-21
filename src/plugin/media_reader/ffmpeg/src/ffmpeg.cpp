@@ -15,10 +15,10 @@
 #include "xstudio/media/media.hpp"
 #include "xstudio/media_reader/media_reader.hpp"
 #include "xstudio/utility/helpers.hpp"
-#include "xstudio/ui/opengl/shader_program_base.hpp"
 
 #include "ffmpeg.hpp"
 #include "ffmpeg_decoder.hpp"
+#include "ffmpeg_pixel_unpack_shader.hpp"
 
 namespace fs = std::filesystem;
 
@@ -33,26 +33,11 @@ using namespace xstudio::utility;
 namespace {
 
 static Uuid blankshader_uuid{"d6c8722b-dc2a-42f9-981d-a2485c6ceea1"};
-
-static std::string blankshader{R"(
-#version 330 core
-uniform int blank_width;
-uniform int dummy;
-
-// forward declaration
-uvec4 get_image_data_4bytes(int byte_address);
-
-vec4 fetch_rgba_pixel(ivec2 image_coord)
-{
-    int bytes_per_pixel = 4;
-    int pixel_bytes_offset_in_texture_memory = (image_coord.x + image_coord.y*blank_width)*bytes_per_pixel;
-    uvec4 c = get_image_data_4bytes(pixel_bytes_offset_in_texture_memory);
-    return vec4(float(c.x)/255.0f,float(c.y)/255.0f,float(c.z)/255.0f,1.0f);
-}
-)"};
+static Uuid ffmpeg_shader_uuid_yuv{"9854e7c0-2e32-4600-aedd-463b2a6de95a"};
+static Uuid ffmpeg_shader_uuid_rgb{"20015805-0b83-426a-bf7e-f6549226bfef"};
 
 static ui::viewport::GPUShaderPtr
-    blank_shader(new ui::opengl::OpenGLShader(blankshader_uuid, blankshader));
+    blank_shader(new FFMPegPixelUnpackShader(blankshader_uuid, FFMPegPixelUnpackShader::BLANK));
 
 ImageBufPtr make_blank_image() {
 
@@ -96,6 +81,12 @@ ImageBufPtr make_blank_image() {
 
 
 static Uuid s_plugin_uuid("87557f93-55f8-4650-8905-4834f1f4b78d");
+
+static ui::viewport::GPUShaderPtr
+    ffmpeg_shader_yuv(new FFMPegPixelUnpackShader(ffmpeg_shader_uuid_yuv, FFMPegPixelUnpackShader::YUV));
+
+static ui::viewport::GPUShaderPtr
+    ffmpeg_shader_rgb(new FFMPegPixelUnpackShader(ffmpeg_shader_uuid_rgb, FFMPegPixelUnpackShader::RGB));
 
 // See 'uri_convert' - I'm doing this because 'uri_to_posix_path' which is used
 // in most places we need to go from uri to filsystem can't deal with uris like
@@ -174,19 +165,17 @@ public:
 
 } // namespace
 
+XSTUDIO_PLUGIN_DECLARE_BEGIN()
 
-extern "C" {
-plugin_manager::PluginFactoryCollection *plugin_factory_collection_ptr() {
-    return new plugin_manager::PluginFactoryCollection(
-        std::vector<std::shared_ptr<plugin_manager::PluginFactory>>(
-            {std::make_shared<MediaReaderPlugin<MediaReaderActor<FFMpegMediaReader>>>(
-                s_plugin_uuid,
-                "FFMPEG",
-                "xStudio",
-                "FFMPEG Media Reader",
-                semver::version("1.0.0"))}));
-}
-}
+XSTUDIO_REGISTER_MEDIA_READER_PLUGIN(
+    FFMpegMediaReader,
+    s_plugin_uuid,
+    FFMpegMediaReader,
+    xStudio,
+    FFMPEG Media Reader,
+    1.0.0)
+
+XSTUDIO_PLUGIN_DECLARE_END()
 
 FFMpegMediaReader::FFMpegMediaReader(const utility::JsonStore &prefs)
     : MediaReader("FFMPEG", prefs) {
