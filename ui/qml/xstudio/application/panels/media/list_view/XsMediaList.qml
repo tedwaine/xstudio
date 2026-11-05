@@ -38,7 +38,7 @@ XsListView {
         width: itemRowWidth
     }
 
-    model: mediaModelData
+    model: filteredmediaModelData
 
     PropertyAnimation{
         id: autoScrollAnimator
@@ -91,16 +91,23 @@ XsListView {
         if (playheadPlayingOrScrubbing || !visible) return
 
         // what row is the on-screen media?
-        var row = mediaListModelData.getRowWithMatchingRoleData(onScreenMediaUuid, "actorUuidRole")
+        var row = filteredmediaModelData.getRowWithMatchingUuid(onScreenMediaUuid)
 
         return autoScrollToRow(row)
     }
 
     function autoScrollToSelectedMedia() {
-        let sel_len = mediaSelectionModel.selectedIndexes.length
-        if (visible && sel_len) {
-            var row = mediaSelectionModel.selectedIndexes[sel_len-1].row
-            return autoScrollToRow(row)
+        if (visible && mediaSelectionModel.selectedIndexes.length) {
+
+            // looping over media visible in the list
+            for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {
+
+                let uuid = filteredmediaModelData.getData(i, "uuidRole")
+                if (mediaSelection.indexOf(uuid) != -1)
+                    autoScrollToRow(i);
+
+            }
+
         }
     }
 
