@@ -500,12 +500,8 @@ ApplicationWindow {
                 description: "Set flag #" + index + ": " + flagColours[index].name
                 context: "any"
                 componentName: "Media List"
-
-                onActivated: {
-                    var media_idx = theSessionData.searchRecursive(
-                        currentPlayhead.mediaUuid, "actorUuidRole", viewportCurrentMediaContainerIndex)
-                    theSessionData.set(media_idx, flagColours[index].colour, "flagColourRole")
-                }
+                // FIXME - media_list_functions not available here
+                onActivated: media_list_functions.setColour(filteredmediaModelData.selectedSourceIndexes, index)
             }
         }
     }

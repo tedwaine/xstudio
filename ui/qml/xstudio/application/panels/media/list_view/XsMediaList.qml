@@ -59,14 +59,11 @@ XsListView {
             menuPath: ""
             panelContext: flagMenu.panelContext
             menuModelName: flagMenu.menu_model_name
-
             onFlagSet: (flag, flag_text) => {
-                flagMenu.mediaIndexes.forEach(function (item, index) {
-                    theSessionData.set(item, flag, "flagColourRole")
+                flagMenu.mediaIndex.model.setRoleData(flagMenu.mediaIndex, flag, "flagColourRole")
 
-                    if (flag_text)
-                        theSessionData.set(item, flag_text, "flagTextRole")
-                })
+                if (flag_text)
+                    flagMenu.mediaIndex.model.setRoleData(flagMenu.mediaIndex, flag_text, "flagTextRole")
             }
         }
     }
