@@ -144,6 +144,10 @@ void ObjectActor::remove_child(const UuidActor &child) {
     int cidx = child_index(child);
     if (cidx != -1) {
         children_.erase(children_.begin() + cidx);
+        full_tree_state_.remove_node(cidx);
+        anon_mail(
+            property_atom_v, broadcast::leave_broadcast_atom_v, caf::actor_cast<caf::actor>(this))
+            .send(child.actor());
         mail(event_atom_v, remove_children_atom_v, std::vector<int>{cidx}).send(properties_events_group_);
     }
 
@@ -188,18 +192,21 @@ caf::message_handler ObjectActor::private_message_handler() {
 
             // a child was removed further up the tree. Rebroadcast.
             int cindex = child_index(current_sender());
-            if (cindex < 0) return;
+            if (cindex < 0 || index_in_tree.empty()) return;
 
             {
+                const int removed_index = index_in_tree.back();
+                index_in_tree.pop_back();
+                index_in_tree.insert(index_in_tree.begin(), cindex);
                 ObjectDataTree * node = full_tree_state_.get_node_in_tree(index_in_tree);
                 if (!node) {
                     std::cerr << "DODGY 2\n";
                 } else {
-                    node->remove_node(cindex);
+                    node->remove_node(removed_index);
                 }
+                index_in_tree.push_back(removed_index);
             }
 
-            index_in_tree.insert(index_in_tree.begin(), cindex);
             mail(event_atom_v, remove_children_atom_v, index_in_tree).send(properties_events_group_);            
 
         },

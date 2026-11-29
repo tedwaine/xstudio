@@ -5,11 +5,12 @@
 
 #include "xstudio/bookmark/bookmark.hpp"
 #include "xstudio/utility/uuid.hpp"
+#include "xstudio/utility/xs_actor.hpp"
 
 
 namespace xstudio::bookmark {
 
-class BookmarkActor : public caf::event_based_actor {
+class BookmarkActor : public utility::ObjectActor, private Bookmark {
   public:
     BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &jsn);
     BookmarkActor(
@@ -26,10 +27,11 @@ class BookmarkActor : public caf::event_based_actor {
   private:
     inline static const std::string NAME = "BookmarkActor";
     void init();
-    caf::message_handler message_handler();
+    void update_properties();
+    caf::message_handler message_handler() override;
 
-    caf::behavior make_behavior() override {
-        return message_handler().or_else(base_.container_message_handler(this));
+    caf::message_handler extra_message_handlers() override {
+        return Bookmark::container_message_handler(this);
     }
 
     void build_annotation_via_plugin(const utility::JsonStore &anno_data);
@@ -38,7 +40,6 @@ class BookmarkActor : public caf::event_based_actor {
 
 
   private:
-    Bookmark base_;
     caf::actor_addr owner_;
     caf::actor json_store_;
     caf::disposable monitor_;

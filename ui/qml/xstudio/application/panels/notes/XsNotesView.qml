@@ -159,6 +159,7 @@ Item{
     }
 
     function jumpToNote(owner, frame, frameFromTimeCode) {
+        
         var media_idx = theSessionData.searchRecursive(owner, "actorUuidRole", viewportCurrentMediaContainerIndex)
 
         if(!media_idx.valid) {

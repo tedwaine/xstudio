@@ -27,15 +27,13 @@ using namespace std::chrono_literals;
 namespace {} // namespace
 
 BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::JsonStore &jsn)
-    : caf::event_based_actor(cfg), base_(static_cast<utility::JsonStore>(jsn["base"])) {
+    : utility::ObjectActor(cfg), base_(static_cast<utility::JsonStore>(jsn["base"])) {
 
     for (const auto &[key, value] : jsn["actors"].items()) {
         try {
             auto uuid        = utility::Uuid(key);
             auto actor       = spawn<BookmarkActor>(static_cast<JsonStore>(value));
-            bookmarks_[uuid] = actor;
-            monitor_bookmark(actor);
-            join_event_group(this, actor);
+            attach_bookmark(UuidActor(uuid, actor));
         } catch (const std::exception &e) {
             spdlog::warn("{} {}", __PRETTY_FUNCTION__, e.what());
         }
@@ -45,7 +43,7 @@ BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::JsonStore 
 }
 
 BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::Uuid &uuid)
-    : caf::event_based_actor(cfg), base_() {
+    : utility::ObjectActor(cfg), base_() {
     base_.set_uuid(uuid);
     init();
 }
@@ -81,6 +79,21 @@ void BookmarksActor::monitor_bookmark(const caf::actor &actor) {
             }
         }
     });
+}
+
+void BookmarksActor::attach_bookmark(const UuidActor &bookmark) {
+    const auto existing = bookmarks_.find(bookmark.uuid());
+    if (existing != bookmarks_.end()) {
+        if (existing->second == bookmark.actor())
+            return;
+        remove_child(UuidActor(existing->first, existing->second));
+        leave_event_group(this, existing->second);
+    }
+
+    add_child(bookmark);
+    bookmarks_[bookmark.uuid()] = bookmark.actor();
+    monitor_bookmark(bookmark.actor());
+    join_event_group(this, bookmark.actor());
 }
 
 
@@ -379,11 +392,14 @@ caf::message_handler BookmarksActor::message_handler() {
 
         // change to bookmark
         [=](utility::event_atom, bookmark_change_atom, const utility::Uuid &uuid) {
-            mail(
-                utility::event_atom_v,
-                bookmark_change_atom_v,
-                UuidActor(uuid, bookmarks_[uuid]))
-                .send(base_.event_group());
+            const auto bookmark = bookmarks_.find(uuid);
+            if (bookmark != bookmarks_.end() && bookmark->second == current_sender()) {
+                mail(
+                    utility::event_atom_v,
+                    bookmark_change_atom_v,
+                    UuidActor(uuid, bookmark->second))
+                    .send(base_.event_group());
+            }
         },
 
         // import external book marks and assign to media
@@ -496,9 +512,7 @@ caf::message_handler BookmarksActor::message_handler() {
         // create and assign.
         [=](add_bookmark_atom, const UuidActorVector &bookmarks) -> bool {
             for (const auto &i : bookmarks) {
-                bookmarks_[i.uuid()] = i.actor();
-                monitor_bookmark(i.actor());
-                join_event_group(this, i.actor());
+                attach_bookmark(i);
                 mail(utility::event_atom_v, add_bookmark_atom_v, i).send(base_.event_group());
             }
             base_.send_changed();
@@ -508,9 +522,7 @@ caf::message_handler BookmarksActor::message_handler() {
         // create and assign.
         [=](add_bookmark_atom, const UuidActor &assign, const UuidActorVector &bookmarks) -> bool {
             for (const auto &i : bookmarks) {
-                bookmarks_[i.uuid()] = i.actor();
-                monitor_bookmark(i.actor());
-                join_event_group(this, i.actor());
+                attach_bookmark(i);
                 mail(utility::event_atom_v, add_bookmark_atom_v, i).send(base_.event_group());
                 BookmarkDetail bd;
                 bd.owner_ = assign;
@@ -565,9 +577,7 @@ caf::message_handler BookmarksActor::message_handler() {
 
             auto actor = spawn<BookmarkActor>(uuid);
 
-            bookmarks_[uuid] = actor;
-            monitor_bookmark(actor);
-            join_event_group(this, actor);
+            attach_bookmark(UuidActor(uuid, actor));
 
             base_.send_changed();
             mail(utility::event_atom_v, add_bookmark_atom_v, UuidActor(uuid, actor))
@@ -580,9 +590,7 @@ caf::message_handler BookmarksActor::message_handler() {
             auto uuid  = utility::Uuid::generate();
             auto actor = spawn<BookmarkActor>(uuid);
 
-            bookmarks_[uuid] = actor;
-            monitor_bookmark(actor);
-            join_event_group(this, actor);
+            attach_bookmark(UuidActor(uuid, actor));
 
             base_.send_changed();
             mail(utility::event_atom_v, add_bookmark_atom_v, UuidActor(uuid, actor))
@@ -619,9 +627,7 @@ caf::message_handler BookmarksActor::message_handler() {
             } else {
 
                 auto actor                = spawn<BookmarkActor>(bookmark_serialised_data);
-                bookmarks_[bookmark_uuid] = actor;
-                monitor_bookmark(actor);
-                join_event_group(this, actor);
+                attach_bookmark(UuidActor(bookmark_uuid, actor));
                 base_.send_changed();
                 mail(
                     utility::event_atom_v, add_bookmark_atom_v, UuidActor(bookmark_uuid, actor))
