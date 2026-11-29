@@ -5,11 +5,12 @@
 
 #include "xstudio/bookmark/bookmark.hpp"
 #include "xstudio/utility/uuid.hpp"
+#include "xstudio/utility/xs_actor.hpp"
 
 
 namespace xstudio::bookmark {
 
-class BookmarksActor : public caf::event_based_actor {
+class BookmarksActor : public utility::ObjectActor {
   public:
     BookmarksActor(caf::actor_config &cfg, const utility::JsonStore &jsn);
     BookmarksActor(
@@ -26,10 +27,10 @@ class BookmarksActor : public caf::event_based_actor {
   private:
     inline static const std::string NAME = "BookmarksActor";
     void init();
-    caf::message_handler message_handler();
+    caf::message_handler message_handler() override;
 
-    caf::behavior make_behavior() override {
-        return message_handler().or_else(base_.container_message_handler(this));
+    caf::message_handler extra_message_handlers() override {
+        return base_.container_message_handler(this);
     }
 
     void csv_export(
@@ -39,6 +40,7 @@ class BookmarksActor : public caf::event_based_actor {
         const utility::UuidVector &bookmarks=utility::UuidVector());
 
     void monitor_bookmark(const caf::actor &actor);
+    void attach_bookmark(const utility::UuidActor &bookmark);
 
   private:
     Bookmarks base_;

@@ -5,6 +5,7 @@
 #include <tuple>
 
 #include "xstudio/atoms.hpp"
+#include "xstudio/bookmark/enums.hpp"
 #include "xstudio/bookmark/bookmark_actor.hpp"
 #include "xstudio/broadcast/broadcast_actor.hpp"
 #include "xstudio/json_store/json_store_actor.hpp"
@@ -28,7 +29,7 @@ void BookmarkActor::on_exit() {
 }
 
 BookmarkActor::BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &jsn)
-    : caf::event_based_actor(cfg), base_(static_cast<utility::JsonStore>(jsn["base"])) {
+    : utility::ObjectActor(cfg), Bookmark(static_cast<utility::JsonStore>(jsn["base"])) {
 
     if (not jsn.count("store") or jsn["store"].is_null()) {
         json_store_ = spawn<json_store::JsonStoreActor>(
@@ -50,8 +51,8 @@ BookmarkActor::BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &j
 
 BookmarkActor::BookmarkActor(
     caf::actor_config &cfg, const utility::Uuid &uuid, const Bookmark &base)
-    : caf::event_based_actor(cfg), base_(base) {
-    base_.set_uuid(uuid);
+    : utility::ObjectActor(cfg), Bookmark(base) {
+    Bookmark::set_uuid(uuid);
 
     json_store_ = spawn<json_store::JsonStoreActor>(
         utility::Uuid::generate(), utility::JsonStore(), std::chrono::milliseconds(50));
@@ -83,10 +84,10 @@ caf::message_handler BookmarkActor::message_handler() {
                 .request(json_store_, infinite)
                 .then(
                     [=](const JsonStore &jsn) mutable {
-                        rp.deliver(std::make_pair(UuidActor(base_.uuid(), this), jsn));
+                        rp.deliver(std::make_pair(UuidActor(Bookmark::uuid(), this), jsn));
                     },
                     [=](error &err) mutable {
-                        rp.deliver(std::make_pair(UuidActor(base_.uuid(), this), JsonStore()));
+                        rp.deliver(std::make_pair(UuidActor(Bookmark::uuid(), this), JsonStore()));
                     });
             return rp;
         },
@@ -98,13 +99,13 @@ caf::message_handler BookmarkActor::message_handler() {
             const std::string &path,
             const JsonStore &full) {
             if (current_sender() == json_store_) {
-                mail(json_store::update_atom_v, change, path, full).send(base_.event_group());
+                mail(json_store::update_atom_v, change, path, full).send(Bookmark::event_group());
             }
         },
 
         [=](json_store::update_atom, const JsonStore &full) mutable {
             if (current_sender() == json_store_) {
-                mail(json_store::update_atom_v, full).send(base_.event_group());
+                mail(json_store::update_atom_v, full).send(Bookmark::event_group());
             }
         },
 
@@ -136,7 +137,7 @@ caf::message_handler BookmarkActor::message_handler() {
                     [=](const JsonStore &meta) mutable {
                         JsonStore jsn;
                         jsn["store"] = meta;
-                        jsn["base"]  = base_.serialise();
+                        jsn["base"]  = Bookmark::serialise();
                         rp.deliver(jsn);
                     },
                     [=](error &err) mutable { rp.deliver(std::move(err)); });
@@ -145,7 +146,7 @@ caf::message_handler BookmarkActor::message_handler() {
 
         [=](associate_bookmark_atom) -> UuidUuidActor {
             return UuidUuidActor(
-                base_.uuid(), UuidActor(base_.owner(), caf::actor_cast<caf::actor>(owner_)));
+                Bookmark::uuid(), UuidActor(Bookmark::owner(), caf::actor_cast<caf::actor>(owner_)));
         },
 
         [=](associate_bookmark_atom, bool) -> result<bool> {
@@ -157,11 +158,11 @@ caf::message_handler BookmarkActor::message_handler() {
                     system().registry().template get<caf::actor>(studio_registry), infinite)
                 .then(
                     [=](caf::actor session) mutable {
-                        mail(playlist::get_media_atom_v, base_.owner())
+                        mail(playlist::get_media_atom_v, Bookmark::owner())
                             .request(session, infinite)
                             .then(
                                 [=](caf::actor media) mutable {
-                                    utility::UuidActor ua(base_.owner(), media);
+                                    utility::UuidActor ua(Bookmark::owner(), media);
                                     mail(associate_bookmark_atom_v, ua)
                                         .request(caf::actor_cast<caf::actor>(this), infinite)
                                         .then(
@@ -182,7 +183,7 @@ caf::message_handler BookmarkActor::message_handler() {
                 .then(
                     [=](const BookmarkDetail &detail) mutable {
                         rp.deliver(std::make_pair(
-                            UuidActor(base_.uuid(), caf::actor_cast<caf::actor>(this)), detail
+                            UuidActor(Bookmark::uuid(), caf::actor_cast<caf::actor>(this)), detail
                         ));
                     },
                     [=](caf::error &err) mutable {
@@ -194,7 +195,7 @@ caf::message_handler BookmarkActor::message_handler() {
         },
 
         [=](bookmark_detail_atom) -> result<BookmarkDetail> {
-            auto detail        = BookmarkDetail(base_);
+            auto detail        = BookmarkDetail(*this);
             detail.actor_addr_ = caf::actor_cast<caf::actor_addr>(this);
             if (not owner_)
                 return detail;
@@ -214,15 +215,15 @@ caf::message_handler BookmarkActor::message_handler() {
                                         caf::actor_cast<caf::actor>(owner_);
                                     detail.logical_start_frame_ =
                                         result.second.duration().frame(max(
-                                            timebase::k_flicks_zero_seconds, base_.start()));
+                                            timebase::k_flicks_zero_seconds, Bookmark::start()));
                                     detail.media_reference_ = result.second;
 
                                     // init timecode
                                     if(not detail.owner_timecode_ or *(detail.owner_timecode_) == timebase::k_flicks_low) {
-                                        base_.set_owner_timecode(
+                                        Bookmark::set_owner_timecode(
                                             result.second.timecode().total_frames() * result.second.rate()
                                         );
-                                        detail.owner_timecode_ = base_.owner_timecode();
+                                        detail.owner_timecode_ = Bookmark::owner_timecode();
                                     }
 
                                     rp.deliver(detail);
@@ -234,23 +235,24 @@ caf::message_handler BookmarkActor::message_handler() {
         },
 
         [=](bookmark_detail_atom, const BookmarkDetail &detail) -> bool {
-            auto changed = base_.update(detail);
+            auto changed = Bookmark::update(detail);
             if (detail.owner_) {
-                base_.set_owner((*detail.owner_).uuid());
+                Bookmark::set_owner((*detail.owner_).uuid());
                 anon_mail(associate_bookmark_atom_v, *detail.owner_)
                     .send(caf::actor_cast<caf::actor>(this));
             }
 
             if (changed) {
-                mail(utility::event_atom_v, bookmark_change_atom_v, base_.uuid())
-                    .send(base_.event_group());
-                base_.send_changed();
+                update_properties();
+                mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
+                    .send(Bookmark::event_group());
+                Bookmark::send_changed();
             }
             return changed;
         },
         // reconnect to owner actor.
         [=](associate_bookmark_atom, const UuidActor &src) -> bool {
-            if (src.uuid() == base_.owner()) {
+            if (src.uuid() == Bookmark::owner()) {
                 if (caf::actor_cast<caf::actor>(owner_) != src.actor()) {
                     set_owner(src.actor());
                 }
@@ -262,7 +264,7 @@ caf::message_handler BookmarkActor::message_handler() {
         // reconnect to owner actor.
         [=](associate_bookmark_atom, const UuidActorVector &src) -> bool {
             for (const auto &i : src) {
-                if (i.uuid() == base_.owner()) {
+                if (i.uuid() == Bookmark::owner()) {
                     if (caf::actor_cast<caf::actor>(owner_) != i.actor()) {
                         set_owner(i.actor());
                     }
@@ -273,12 +275,13 @@ caf::message_handler BookmarkActor::message_handler() {
         },
 
         [=](add_annotation_atom, AnnotationBasePtr anno) -> bool {
-            if (base_.annotation_ == anno)
+            if (Bookmark::annotation_ == anno)
                 return false;
-            base_.annotation_ = anno;
-            mail(utility::event_atom_v, bookmark_change_atom_v, base_.uuid())
-                .send(base_.event_group());
-            // base_.send_changed();
+            Bookmark::annotation_ = anno;
+            set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+            mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
+                .send(Bookmark::event_group());
+            // Bookmark::send_changed();
             return true;
         },
 
@@ -288,7 +291,7 @@ caf::message_handler BookmarkActor::message_handler() {
         },
 
         [=](get_annotation_atom) -> AnnotationBasePtr {
-            if (!base_.annotation_) {
+            if (!Bookmark::annotation_) {
                 // if there is no annotation on this note, we return a temporary empty
                 // annotation base that just does the job of carrying the bookmark uuid through
                 // to the annotation tools. We need this because when the user starts drawing on
@@ -296,9 +299,9 @@ caf::message_handler BookmarkActor::message_handler() {
                 // annotation we want to add the new drawings to the note. The annotation tool
                 // needs to know the uuid of the on-screen note to do this.
                 return std::make_shared<bookmark::AnnotationBase>(
-                    utility::JsonStore(), base_.uuid());
+                    utility::JsonStore(), Bookmark::uuid());
             }
-            return base_.annotation_;
+            return Bookmark::annotation_;
         },
 
         [=](bookmark_detail_atom, get_annotation_atom) -> result<BookmarkAndAnnotationPtr> {
@@ -309,7 +312,7 @@ caf::message_handler BookmarkActor::message_handler() {
                     [=](const BookmarkDetail &detail) mutable {
                         auto data         = new BookmarkAndAnnotation;
                         data->detail_     = detail;
-                        data->annotation_ = base_.annotation_;
+                        data->annotation_ = Bookmark::annotation_;
                         BookmarkAndAnnotationPtr ptr(data);
                         rp.deliver(ptr);
                     },
@@ -325,7 +328,7 @@ caf::message_handler BookmarkActor::message_handler() {
                 .then(
                     [=](const JsonStore &meta) mutable {
                         auto uuid  = utility::Uuid::generate();
-                        auto actor = spawn<BookmarkActor>(uuid, base_);
+                        auto actor = spawn<BookmarkActor>(uuid, (*this));
 
                         mail(json_store::set_json_atom_v, meta)
                             .request(actor, infinite)
@@ -367,7 +370,7 @@ caf::message_handler BookmarkActor::message_handler() {
                         // also need bookmark detail
                         // for bookmark start.
                         // cache ?
-                        auto lframe = mediaref.duration().frame(base_.start());
+                        auto lframe = mediaref.duration().frame(Bookmark::start());
                         rp.delegate(
                             caf::actor_cast<caf::actor>(owner_),
                             media::get_media_pointer_atom_v,
@@ -381,8 +384,9 @@ caf::message_handler BookmarkActor::message_handler() {
 }
 
 void BookmarkActor::init() {
-    print_on_create(this, base_);
-    print_on_exit(this, base_);
+    print_on_create(this, *this);
+    print_on_exit(this, *this);
+    update_properties();
 
     attach_functor([=](const caf::error &reason) {
         // this sends a dummy change event that will propagate from the owner, to playhead
@@ -391,9 +395,38 @@ void BookmarkActor::init() {
 
         auto owner = caf::actor_cast<caf::actor>(owner_);
         if (owner) {
-            mail(utility::event_atom_v, remove_bookmark_atom_v, base_.uuid()).send(owner);
+            mail(utility::event_atom_v, remove_bookmark_atom_v, Bookmark::uuid()).send(owner);
         }
     });
+}
+
+void BookmarkActor::update_properties() {
+    set_data_value(bookmark::uuidRole, Bookmark::uuid());
+    set_data_value(bookmark::ownerRole, Bookmark::owner());
+    set_data_value(bookmark::enabledRole, Bookmark::enabled());
+    set_data_value(bookmark::focusRole, Bookmark::has_focus());
+    set_data_value(bookmark::visibleRole, Bookmark::visible());
+    set_data_value(bookmark::startRole, timebase::to_seconds(Bookmark::start()));
+    set_data_value(bookmark::durationRole, timebase::to_seconds(Bookmark::duration()));
+    set_data_value(bookmark::userTypeRole, Bookmark::user_type());
+    set_data_value(
+        bookmark::userDataRole, std::make_shared<const std::any>(Bookmark::user_data()));
+    set_data_value(bookmark::hasNoteRole, Bookmark::has_note());
+    set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+
+    const auto note = Bookmark::note();
+    const auto created = note ? note->created() : Bookmark::created();
+    set_data_value(bookmark::createdRole, utility::to_string(created));
+    set_data_value(
+        bookmark::createdEpochRole,
+        static_cast<int64_t>(utility::to_epoc_milliseconds(created)));
+    if (note) {
+        set_data_value(bookmark::authorRole, note->author());
+        set_data_value(bookmark::categoryRole, note->category());
+        set_data_value(bookmark::colourRole, note->colour());
+        set_data_value(bookmark::noteRole, note->note());
+        set_data_value(bookmark::subjectRole, note->subject());
+    }
 }
 
 void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_data) {
@@ -414,11 +447,12 @@ void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_d
                             [=](AnnotationBasePtr &anno) {
                                 // nobody else owns the content of anno yet so const cast is ok.
                                 const_cast<AnnotationBase *>(anno.get())->bookmark_uuid_ =
-                                    base_.uuid();
-                                base_.annotation_ = anno;
+                                    Bookmark::uuid();
+                                Bookmark::annotation_ = anno;
+                                set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
                                 mail(
-                                    utility::event_atom_v, bookmark_change_atom_v, base_.uuid())
-                                    .send(base_.event_group());
+                                    utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
+                                    .send(Bookmark::event_group());
                             },
                             [=](caf::error &err) mutable {
                                 log_caf_error(err);
@@ -426,19 +460,21 @@ void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_d
                                 // will later serialise annotation data, so annotations aren't
                                 // erased from the session even though we've failed to load
                                 // the desired plugin.
-                                base_.annotation_.reset(
-                                    new AnnotationBase(anno_data, base_.uuid()));
+                                Bookmark::annotation_.reset(
+                                    new AnnotationBase(anno_data, Bookmark::uuid()));
+                                set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
                                 mail(
-                                    utility::event_atom_v, bookmark_change_atom_v, base_.uuid())
-                                    .send(base_.event_group());
+                                    utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
+                                    .send(Bookmark::event_group());
                             });
                 },
                 [=](caf::error &err) mutable {
                     log_caf_error(err);
                     // see comment above.
-                    base_.annotation_.reset(new AnnotationBase(anno_data, base_.uuid()));
-                    mail(utility::event_atom_v, bookmark_change_atom_v, base_.uuid())
-                        .send(base_.event_group());
+                    Bookmark::annotation_.reset(new AnnotationBase(anno_data, Bookmark::uuid()));
+                    set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+                    mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
+                        .send(Bookmark::event_group());
                 });
 
     } else {
@@ -446,9 +482,10 @@ void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_d
             spdlog::warn(
                 "{} AnnotationBase serialised data does not include annotations plugin uuid",
                 __PRETTY_FUNCTION__);
-        base_.annotation_.reset(new AnnotationBase(anno_data, base_.uuid()));
-        mail(utility::event_atom_v, bookmark_change_atom_v, base_.uuid())
-            .send(base_.event_group());
+        Bookmark::annotation_.reset(new AnnotationBase(anno_data, Bookmark::uuid()));
+        set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+        mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
+            .send(Bookmark::event_group());
     }
 }
 
@@ -476,11 +513,11 @@ void BookmarkActor::set_owner(caf::actor owner, const bool dead) {
         });
 
         mail(broadcast::join_broadcast_atom_v, owner)
-            .request(base_.event_group(), infinite)
+            .request(Bookmark::event_group(), infinite)
             .then(
                 [=](const bool) mutable {
-                    mail(utility::event_atom_v, bookmark_change_atom_v, base_.uuid())
-                        .send(base_.event_group());
+                    mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
+                        .send(Bookmark::event_group());
                 },
                 [=](const error &err) mutable {
                     log_caf_error(err);
