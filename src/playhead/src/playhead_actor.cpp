@@ -154,7 +154,10 @@ PlayheadActor::PlayheadActor(
     make_source_menu_model();
 }
 
-void PlayheadActor::on_exit() { parent_actor_exiting(); }
+void PlayheadActor::on_exit() {
+    parent_actor_exiting();
+    ObjectActor::on_exit();
+}
 
 void PlayheadActor::init() {
     // get global reader and steal mrm..
@@ -249,6 +252,7 @@ void PlayheadActor::init() {
                 attr->uuid(),
                 caf::actor_cast<caf::actor>(this)));
             attr->set_watcher(attr_watcher.actor());
+            link_to(attr_watcher.actor());
         }
         add_child(attr_watcher);
     }

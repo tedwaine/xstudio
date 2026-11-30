@@ -30,13 +30,13 @@ Item{
         id: note_category_id
         path: "/core/bookmark/note_category"
     }
-    property alias note_category: note_category_id.value
+    property alias last_note_category: note_category_id.value
 
     XsPreference {
         id: note_colour_id
         path: "/core/bookmark/note_colour"
     }
-    property alias note_colour: note_colour_id.value
+    property alias last_note_colour: note_colour_id.value
 
     Item{
 
@@ -267,8 +267,6 @@ Item{
         }
     }
 
-    property var mediaOrder: updateMediaOrder()
-
     property var playlistFollower: viewportCurrentMediaContainerIndex
     onPlaylistFollowerChanged: {
         theTitle
@@ -277,47 +275,11 @@ Item{
         theTitle
     }
 
-    function updateMediaOrder() {
-
-        // here we make a map of media index (from the current playlist)
-        // with the media uuid as the index. This is used by XsBookmarkFilterModel
-        // to order the notes according to the media order in the playlist
-        let result = {}
-        if(viewportCurrentMediaContainerIndex.valid) {
-
-            let model = viewportCurrentMediaContainerIndex.model
-
-            // from playlist, to get to the media list within we go to first row/column
-            let mediaind = viewportCurrentMediaContainerIndex.model.index(0, 0, viewportCurrentMediaContainerIndex)
-
-            let count = model.rowCount(mediaind)
-            for(let i=0;i<count;i++) {
-                result[model.get(model.index(i,0,mediaind), "actorUuidRole")] = i
-            }
-
-        }
-        return result
-    }
-
     function addNote() {
-        if(bookmarkModel.insertRows(bookmarkModel.rowCount(), 1)) {
 
-            var nm = currentOnScreenMediaData.values.nameRole
-            if (nm == "New Media") {
-                nm = helpers.fileFromURL(currentOnScreenMediaSourceData.values.pathRole)
-            }
+        var nm = currentOnScreenMediaData.values.mediaDisplayInfoRole[3]
+        sessionFunctions.bookmarkOnScreenMedia(last_note_category, last_note_colour, nm)
 
-            // There are 705600000 flicks in one second
-            var media_position_flicks = Math.round(currentPlayhead.mediaFrame*705600000.0/currentOnScreenMediaSourceData.values.rateFPSRole)
-
-            let ind = bookmarkModel.index(bookmarkModel.rowCount()-1, 0)
-            bookmarkModel.set(ind, currentOnScreenMediaData.values.actorUuidRole, "ownerRole")
-            bookmarkModel.set(ind, media_position_flicks, "startRole")
-            bookmarkModel.set(ind, nm, "subjectRole")
-            bookmarkModel.set(ind, 0, "durationRole")
-            bookmarkModel.set(ind, note_category, "categoryRole")  //#TODO: preferences error
-            bookmarkModel.set(ind, note_colour, "colourRole")
-        }
     }
 
     function deleteNote(uuid) {
@@ -327,13 +289,16 @@ Item{
         }
     }
 
-    XsBookmarkFilterModel {
+    XsBookmarksFilterModelNew {
         id: bookmarkFilterModel
-        sourceModel: bookmarkModel
+        sourceModel: bookmarksModelNew
         currentMedia: currentPlayhead.mediaUuid // this property is made visible by XsSessionWindow
         showHidden: true
         depth: dropdownNoteScope.currentIndex
-        mediaOrder: panel.mediaOrder
+        mediaOrder: filteredmediaModelData.visibleMediaUUIDs
+        onMediaOrderChanged: {
+            console.log("Media order changed:", filteredmediaModelData.visibleMediaUUIDs)
+        }
     }
 
 }

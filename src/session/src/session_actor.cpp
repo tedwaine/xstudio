@@ -538,13 +538,15 @@ SessionActor::SessionActor(
 
     link_to(json_store_);
 
+    utility::Uuid uuid = utility::Uuid::generate();
     if (not jsn.count("bookmarks") or jsn["bookmarks"].is_null()) {
-        bookmarks_ = spawn<bookmark::BookmarksActor>();
+        bookmarks_ = spawn<bookmark::BookmarksActor>(uuid);
     } else {
-        bookmarks_ = spawn<bookmark::BookmarksActor>(static_cast<JsonStore>(jsn["bookmarks"]));
+        bookmarks_ = spawn<bookmark::BookmarksActor>(static_cast<JsonStore>(jsn["bookmarks"]), uuid);
     }
     join_event_group(this, bookmarks_);
     link_to(bookmarks_);
+    add_child(utility::UuidActor(uuid, bookmarks_));
 
     init();
 
@@ -608,7 +610,6 @@ SessionActor::SessionActor(
 
     set_data_value(session::mtimeRole, nlohmann::json(Session::session_file_mtime()).dump());
     set_data_value(session::pathRole, Session::filepath());            
-    std::cerr << "Session path: " << to_string(Session::filepath()) << std::endl;
 }
 
 SessionActor::SessionActor(caf::actor_config &cfg, const std::string &name)
@@ -638,7 +639,9 @@ SessionActor::SessionActor(caf::actor_config &cfg, const std::string &name)
         std::chrono::milliseconds(50));
     link_to(json_store_);
 
-    bookmarks_ = spawn<bookmark::BookmarksActor>();
+    utility::Uuid bookmarks_uuid = utility::Uuid::generate();
+    bookmarks_ = spawn<bookmark::BookmarksActor>(bookmarks_uuid);
+    add_child(utility::UuidActor(bookmarks_uuid, bookmarks_));
     join_event_group(this, bookmarks_);
     link_to(bookmarks_);
 
@@ -656,6 +659,7 @@ void SessionActor::init() {
     const utility::Uuid root_uuid = utility::Uuid::generate();
     playlists_root_ = utility::UuidActor(root_uuid, spawn<utility::ObjectActor>("PlaylistsRoot", root_uuid));
     add_child(playlists_root_);
+    link_to(playlists_root_.actor());
 
     anon_mail(property_atom_v, broadcast::join_broadcast_atom_v, caf::actor_cast<caf::actor>(this)).send(playlists_root_.actor());
 
@@ -1838,7 +1842,6 @@ caf::message_handler SessionActor::message_handler() {
         [=](utility::event_atom, utility::name_atom, const std::string & /*name*/) {},
 
         [=](utility::event_atom, utility::change_atom) {
-            std::cerr << "YOGNOG\n";
         },
 
         [=](utility::serialise_atom,
@@ -2157,25 +2160,16 @@ caf::message_handler SessionActor::message_handler() {
             const bool /*is_main_playhead*/) {
             // event from 'global_playhead_events_actor'
             // the onscreen media for the given viewport has changed
-        },
-    
-        [=](property_atom, const std::vector<int> &index_in_tree, const ObjectDataTreePtr &child_data) {
-
-            std::cerr << "Hello sir\n";
-
-        },
-
-        [=](property_atom, const std::vector<int> &index_in_tree, const std::string &key, const AnyPtr &value) {
-
-            std::cerr << "Hello sir 2\n";
-
         }
 
     };
 }
 
 
-void SessionActor::on_exit() { spdlog::debug("{} {}", __PRETTY_FUNCTION__, Session::name()); }
+void SessionActor::on_exit() {
+    spdlog::debug("{} {}", __PRETTY_FUNCTION__, Session::name());
+    ObjectActor::on_exit();
+}
 
 void SessionActor::sync_to_json_store(caf::typed_response_promise<bool> &rp) {
     // sync all registered actors.
@@ -2284,7 +2278,6 @@ void SessionActor::create_container(
                         rp.deliver(std::make_pair(*cuuid, UuidActor(detail.uuid_, actor)));
                     },
                     [=](error &err) mutable {
-                        std::cerr << "DGDS " << to_string(err) << "\n";
                         rp.deliver(std::make_pair(*cuuid, UuidActor(detail.uuid_, actor)));
                     }
                 );

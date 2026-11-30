@@ -43,8 +43,15 @@ AttributeWatcherActor::AttributeWatcherActor(
         // Process each role data entry here
         set_data_value(p.first, p.second);
     }
+    link_to(module);
 }
 
+void AttributeWatcherActor::on_exit() {
+    // Perform any necessary cleanup here
+    module = caf::actor();
+    utility::ObjectActor::on_exit();
+}
+    
 caf::message_handler AttributeWatcherActor::message_handler() {
 
     return {
@@ -570,7 +577,6 @@ caf::message_handler Module::message_handler() {
 
              if (attr) {
                  try {
-                    std::cerr << "YONL " << attr_title << " " << value << std::endl;
                      attr->set_role_data(role, value, notify);
                  } catch (std::exception &e) {
                      spdlog::warn("{} {}", __PRETTY_FUNCTION__, e.what());

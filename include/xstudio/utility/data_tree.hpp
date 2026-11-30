@@ -39,6 +39,10 @@ class PropertyMap : private std::map<int, AnyPtr> {
         }
     }
 
+    void clear() {
+        std::map<int, AnyPtr>::clear();
+    }
+
     AnyPtr get_data_value(const int key) const {
         auto it = find(key);
         return it != end() ? it->second : nullptr;
@@ -117,6 +121,7 @@ class PropertyMap : private std::map<int, AnyPtr> {
     using std::map<int, AnyPtr>::cend;
     using std::map<int, AnyPtr>::begin;
     using std::map<int, AnyPtr>::end;
+    using std::map<int, AnyPtr>::clear;
 
 };
 
@@ -152,6 +157,11 @@ public:
 
     ObjectDataTree(const PropertyMap &properties = {}) : data_(properties) {}
     virtual ~ObjectDataTree() = default;
+
+    void clear() {
+        data_.clear();
+        children_data_.clear();
+    }
 
     bool has_data_value(const int key) const {
         return data_.has_data_value(key);

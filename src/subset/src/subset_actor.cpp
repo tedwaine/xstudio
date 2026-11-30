@@ -104,7 +104,6 @@ void SubsetActor::add_media(
         actors_[uuid] = actor;
         anon_mail(utility::add_children_atom_v, utility::UuidActor(uuid, actor), before_uuid).send(media_list_);
         monitor_media(actor);
-        std::cerr << "Count " << Subset::media().size() << std::endl;
         set_data_value(session::mediaCountRole, int(Subset::media().size()));
     }
 }
@@ -674,7 +673,6 @@ caf::message_handler SubsetActor::message_handler() {
             // this needs to propergate to children somehow..
             utility::UuidVector removed;
 
-            std::cerr << "YOYOY\n";
             for (const auto &uuid : uuids) {
                 if (actors_.count(uuid) and remove_media(actors_[uuid], uuid)) {
                     removed.push_back(uuid);

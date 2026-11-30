@@ -1346,7 +1346,10 @@ void GlobalUIModelData::remove_node(
     }
 }
 
-void GlobalUIModelData::on_exit() { system().registry().erase(global_ui_model_data_registry); }
+void GlobalUIModelData::on_exit() {
+    system().registry().erase(global_ui_model_data_registry);
+    ObjectActor::on_exit();
+}
 
 void GlobalUIModelData::broadcast_whole_model_data(const std::string &model_name) {
     // sometimes when a model is being built by backend components like a Module
@@ -1570,7 +1573,9 @@ utility::UuidActor GlobalUIModelData::get_ui_data_model_root_node(const std::str
     // Implementation for adding an attribute watcher to the specified model
     if (new_models_.find(model_name)== new_models_.end()) {
         utility::Uuid uuid = utility::Uuid::generate();
-        put_ui_data_model_root_node(model_name, utility::UuidActor(uuid, spawn<utility::ObjectActor>(model_name, uuid)));
+        auto actor = utility::UuidActor(uuid, spawn<utility::ObjectActor>(model_name, uuid));
+        link_to(actor.actor());
+        put_ui_data_model_root_node(model_name, actor);
     }
 
     if (new_watcher) {

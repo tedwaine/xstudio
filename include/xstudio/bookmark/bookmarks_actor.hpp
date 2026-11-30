@@ -10,9 +10,9 @@
 
 namespace xstudio::bookmark {
 
-class BookmarksActor : public utility::ObjectActor {
+class BookmarksActor : public utility::ObjectActor, public Bookmarks {
   public:
-    BookmarksActor(caf::actor_config &cfg, const utility::JsonStore &jsn);
+    BookmarksActor(caf::actor_config &cfg, const utility::JsonStore &jsn, utility::Uuid &uuid);
     BookmarksActor(
         caf::actor_config &cfg, const utility::Uuid &uuid = utility::Uuid::generate());
 
@@ -30,7 +30,7 @@ class BookmarksActor : public utility::ObjectActor {
     caf::message_handler message_handler() override;
 
     caf::message_handler extra_message_handlers() override {
-        return base_.container_message_handler(this);
+        return Bookmarks::container_message_handler(this);
     }
 
     void csv_export(
@@ -43,7 +43,7 @@ class BookmarksActor : public utility::ObjectActor {
     void attach_bookmark(const utility::UuidActor &bookmark);
 
   private:
-    Bookmarks base_;
+    // Bookmarks base_;
     std::string default_category_;
 
     std::map<utility::Uuid, caf::actor> bookmarks_;

@@ -121,8 +121,6 @@ int main(int argc, char *argv[]) {
 
     // creates the 'global' actor that manages many of xstudio's core components
     global_actor = CafActorSystem::global_actor(false, false, "XStudio");
-    std::cerr << "global_actor " << to_string(global_actor) << std::endl;
-
 
     MyApp app(argc, argv);
 
@@ -165,9 +163,8 @@ void process_ui_events() {
 TEST(UIModelDataTest, CreatePlaylistAndChildren) { 
     
     try {
+        
         caf::scoped_actor sys{CafActorSystem::system()};
-
-        std::cerr << "global_actor " << to_string(global_actor) << std::endl;
         auto session_actor = utility::request_receive<caf::actor>(*sys, global_actor, session::session_atom_v);
         ASSERT_TRUE(bool(session_actor));
 

@@ -24,6 +24,8 @@ class AttributeWatcherActor : public utility::ObjectActor {
         const utility::Uuid &attribute_uuid,
         caf::actor module);
 
+    void on_exit() override;
+
     protected:
 
     caf::message_handler message_handler() override;

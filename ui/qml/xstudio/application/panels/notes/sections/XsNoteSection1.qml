@@ -16,11 +16,21 @@ Rectangle{ id: sec1
 
     property var metadataChanged: metadataChangedRole
     property var decoratorModel: []
+    property alias bookmark_categories: __bookmark_categories.value
+    property var bookmark_options: []
 
     onMetadataChangedChanged: updateDecorations()
 
+    onBookmark_categoriesChanged: {
+        let new_options = []
+        for (var i = 0; i < bookmark_categories.length; i++) {
+            new_options.push("" + bookmark_categories[i].text)
+        }
+        bookmark_options = new_options
+    }
+
     function updateDecorations() {
-        let meta = bookmarkModel.getJSONObject(bookmarkFilterModel.mapToSource(bookmarkFilterModel.index(index,0)), "/ui/decorators")
+        let meta = bookmarksModelNew.getJSON(bookmarkFilterModel.mapToSource(bookmarkFilterModel.index(index,0)), "/ui/decorators")
         if(meta != undefined) {
             let tmp = []
             for (const [key, value] of Object.entries(meta)) {
@@ -30,7 +40,7 @@ Rectangle{ id: sec1
         }
     }
 
-    Item{
+    Item {
         anchors.fill: parent
 
         XsImagePainter { id: thumb
@@ -91,13 +101,10 @@ Rectangle{ id: sec1
         }
 
         XsPreference {
-            id: bookmark_categories_value
+            id: __bookmark_categories
             path: "/core/bookmark/category"
         }
-        XsBookmarkCategories {
-            id: bookmark_categories
-            value: bookmark_categories_value.value
-        }
+
         Rectangle {
             width: parent.width
             height: 24
@@ -107,22 +114,21 @@ Rectangle{ id: sec1
 
             XsComboBox {
                 id: noteTypeCombo
-                model: bookmark_categories
+                model: sec1.bookmark_options
                 anchors.fill: parent
-                textRole: "textRole"
-                displayText: (categoryRole == "" || categoryRole == undefined) ? "Note Type" : categoryRole
+                displayText: categoryRole
+                onDisplayTextChanged: console.log("Display text changed: ", displayText)
                 textColorNormal: popupOptions.opened? XsStyleSheet.primaryTextColor : categoryRole=="-"? "grey" : XsStyleSheet.primaryTextColor
 
-                onActivated: {
-                    let ind = model.index(index, 0)
-                    let col = model.get(ind, "colourRole")
-                    let cat = model.get(ind, "valueRole")
-                    if(col == undefined)
-                        col = ""
+                onActivated: (index) => {
+
+                    let col = bookmark_categories[index].colour ? bookmark_categories[index].colour : ""
+                    let cat = bookmark_categories[index].text
+                    console.log("Activated index: ", index, "Category: ", cat, "Colour: ", col)
                     categoryRole = cat
                     colourRole = col
-                    note_category = cat
-                    note_colour = col
+                    last_note_category = cat
+                    last_note_colour = col
                 }
 
                 Rectangle {

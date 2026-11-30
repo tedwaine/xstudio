@@ -273,4 +273,19 @@ Item {
             ["Cancel", "Add"])
     }
 
+    function bookmarkOnScreenMedia(note_category, note_colour, name) {
+
+        Future.promise(
+            helpers.pythonAsyncCallback("UtilityPythonPlugin", "bookmark_on_screen_media", {'note_category': note_category, 'note_colour': note_colour, 'name': name})
+        ).then(function(result) {
+        },
+        function(__rr) {
+            dialogHelpers.errorDialogFunc(
+                "Add Bookmark Error",
+                "An error occurred while adding the bookmark: " + __rr
+            )
+        })
+
+    }
+
 }

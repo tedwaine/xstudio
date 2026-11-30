@@ -434,6 +434,19 @@ class UtilityPythonPlugin(PluginBase):
         # todo - handle uuid conversion in json serialisation in C++
         return [str(r) for r in r]
 
+    def bookmark_on_screen_media(self, note_category, note_colour, name):
+        """Add a bookmark on the currently viewed media with the specified category and colour."""
+        from xstudio.core import Uuid
+        container = self.connection.api.session.viewed_container
+        playhead = container.playhead
+        bookmarks_manager = self.connection.api.session.bookmarks
+        new_bookmark = bookmarks_manager.add_bookmark(target=playhead.on_screen_media)
+        new_bookmark.category = note_category
+        new_bookmark.colour = note_colour
+        new_bookmark.start_frame = playhead.media_frame
+        new_bookmark.end_frame = playhead.media_frame
+        print ("YOPE", new_bookmark)
+
 def create_plugin_instance(connection):
     """Create and return a plugin instance."""
     return UtilityPythonPlugin(connection)

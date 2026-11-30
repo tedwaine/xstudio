@@ -137,4 +137,15 @@ Item {
     }
     property alias playlistsSelectionModel: playlistsSelectionModel
 
+
+    /* This model gives access to bookmark/notes data. The 'Bookmarks' backend object is
+    a child of the current session. We use the childSearchPropertyKey and childSearchPropertyValue
+    to locate the 'Bookmarks' object within the session. */
+    XsBookmarksModelNew {
+        id: bookmarksModelNew
+        childSearchPropertyKey: "nameRole"
+        childSearchPropertyValue: "Bookmarks"
+    }
+    property alias bookmarksModelNew: bookmarksModelNew
+
 }

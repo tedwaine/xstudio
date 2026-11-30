@@ -257,7 +257,7 @@ void GlobalActor::init(
         auto prefs = GlobalStoreHelper(system());
         join_broadcast(this, prefs.get_group(j));
         // spawn resident plugins (application level)
-        anon_mail(plugin_manager::spawn_plugin_atom_v, j).send(pm);
+        //anon_mail(plugin_manager::spawn_plugin_atom_v, j).send(pm);
         anon_mail(json_store::update_atom_v, j).send(apia_);
         anon_mail(json_store::update_atom_v, j).send(this);
 
@@ -626,10 +626,16 @@ void GlobalActor::on_exit() {
     send_exit(gsa_, caf::exit_reason::user_shutdown);
     gsa_  = caf::actor();
     apia_ = caf::actor();
+    studio_ = caf::actor();
+    ui_studio_ = caf::actor();
+    event_group_ = caf::actor();
+    pending_python_interp_requests_.clear();
 
     system().registry().erase(global_registry);
     system().registry().erase(pc_audio_output_registry);
 }
+
+void APIActor::on_exit() { global_ = caf::actor(); }
 
 void GlobalActor::honour_requests_for_python_interpreter(const caf::actor &embedded_python) {
     for (auto &rp : pending_python_interp_requests_) {

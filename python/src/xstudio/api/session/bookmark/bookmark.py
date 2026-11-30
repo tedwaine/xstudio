@@ -31,6 +31,13 @@ class Bookmark(Container):
 
         Returns:
             result(BookmarkDetail): The bookmark's detail 
+
+        The detail's start_frame and end_frame properties accept zero-based
+        media-relative integers using its media_reference frame rate.
+        Setting start_frame preserves duration; setting the inclusive end_frame
+        updates duration. An end before the start moves the start back and sets
+        duration to zero. Send the modified detail back with bookmark_detail_atom
+        to apply the changes.
         """
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0]
 
@@ -66,10 +73,10 @@ class Bookmark(Container):
 
     @property
     def has_focus(self):
-        """Is enabled.
+        """Has focus.
 
         Returns:
-            result(bool): Enabled ?
+            result(bool): Has focus ?
         """
 
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].has_focus
@@ -81,44 +88,58 @@ class Bookmark(Container):
         self.connection.request_receive(self.remote, bookmark_detail_atom(), detail)
 
     @property
-    def start(self):
-        """Is enabled.
+    def start_frame(self):
+        """Start frame (zero-based, media-relative).
 
         Returns:
-            result(bool): Enabled ?
+            result(int): Start frame (zero-based, media-relative) ?
         """
+        return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].start_frame
 
-        return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].start
-
-    @start.setter
-    def start(self, x):
-        detail = BookmarkDetail()
-        detail.start = x
+    @start_frame.setter
+    def start_frame(self, x):
+        detail = self.connection.request_receive(self.remote, bookmark_detail_atom())[0]
+        detail.start_frame = x
         self.connection.request_receive(self.remote, bookmark_detail_atom(), detail)
 
     @property
     def duration(self):
-        """Is enabled.
+        """Duration.
 
         Returns:
-            result(bool): Enabled ?
+            result(int): Duration frames
         """
 
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].duration
 
     @duration.setter
     def duration(self, x):
-        detail = BookmarkDetail()
+        detail = self.connection.request_receive(self.remote, bookmark_detail_atom())[0]
         detail.duration = x
         self.connection.request_receive(self.remote, bookmark_detail_atom(), detail)
 
+    @property
+    def end_frame(self):
+        """End frame (zero-based, media-relative).
+
+        Returns:
+            result(int): End frame (zero-based, media-relative) ?
+        """
+
+        return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].end_frame
+
+    @end_frame.setter
+    def end_frame(self, x):
+        detail = self.connection.request_receive(self.remote, bookmark_detail_atom())[0]
+        detail.end_frame = x
+        self.connection.request_receive(self.remote, bookmark_detail_atom(), detail)
 
     @property
     def user_data(self):
-        """Is enabled.
+        """User data.
 
         Returns:
-            result(bool): Enabled ?
+            result(str): User data ?
         """
 
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].user_data
@@ -131,10 +152,10 @@ class Bookmark(Container):
 
     @property
     def author(self):
-        """Is enabled.
+        """Author.
 
         Returns:
-            result(bool): Enabled ?
+            result(str): Author ?
         """
 
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].author
@@ -147,10 +168,10 @@ class Bookmark(Container):
 
     @property
     def subject(self):
-        """Is enabled.
+        """Subject.
 
         Returns:
-            result(bool): Enabled ?
+            result(str): Subject ?
         """
 
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].subject
@@ -163,10 +184,10 @@ class Bookmark(Container):
 
     @property
     def category(self):
-        """Is enabled.
+        """Category.
 
         Returns:
-            result(bool): Enabled ?
+            result(str): Category ?
         """
 
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].category
@@ -179,10 +200,10 @@ class Bookmark(Container):
 
     @property
     def colour(self):
-        """Is enabled.
+        """Colour.
 
         Returns:
-            result(bool): Enabled ?
+            result(str): Colour ?
         """
 
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].colour
@@ -195,10 +216,10 @@ class Bookmark(Container):
 
     @property
     def note(self):
-        """Is enabled.
+        """Note.
 
         Returns:
-            result(bool): Enabled ?
+            result(str): Note ?
         """
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].note
 
@@ -210,10 +231,10 @@ class Bookmark(Container):
 
     @property
     def created(self):
-        """Is enabled.
+        """Created date stamp.
 
         Returns:
-            result(bool): Enabled ?
+            result(str): Created time/date
         """
 
         return self.connection.request_receive(self.remote, bookmark_detail_atom())[0].created

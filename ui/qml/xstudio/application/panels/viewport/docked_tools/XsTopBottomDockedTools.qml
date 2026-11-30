@@ -88,7 +88,7 @@ XsListView {
             property var dynamic_widget
             function loadWidget(retry=true) {
                 var idx = dockables.searchRecursive(widgetName, "title")
-                var source = dockables.get(idx, "top_bottom_dock_widget_qml_code")
+                var source = dockables.getData(idx, "top_bottom_dock_widget_qml_code")
                 if (source != undefined && source != "") {
                     dynamic_widget = Qt.createQmlObject(source, container)
                     widgetNameForMenu = widgetName
