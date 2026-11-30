@@ -58,7 +58,7 @@ Item { id: dialog
         return attrs.grading_bookmark && attrs.grading_bookmark != "00000000-0000-0000-0000-000000000000"
     }
 
-    XsBookmarkFilterModel {
+    XsBookmarksFilterModelNew {
         id: bookmarkFilterModel
         sourceModel: bookmarkModel
         currentMedia: currentPlayhead.mediaUuid

@@ -19,6 +19,7 @@ class DLL_PUBLIC APIActor : public caf::event_based_actor {
     ~APIActor() override = default;
     [[nodiscard]] const char *name() const override { return NAME.c_str(); }
     caf::behavior make_behavior() override { return behavior_; }
+    void on_exit() override;
 
   private:
     inline static const std::string NAME = "APIActor";

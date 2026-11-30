@@ -146,10 +146,8 @@ Item {
             if (result == false) {
                 // cancelled
                 if (chaserFunc != undefined) chaserFunc()
-            } else if (result != "") {
-                dialogHelpers.errorDialogFunc("Save Session Failed", result)
             } else {
-                newRecentPath(path)
+                newRecentPath(result)
                 if (chaserFunc != undefined) chaserFunc()
             }
         },

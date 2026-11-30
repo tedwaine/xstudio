@@ -127,7 +127,7 @@ Item {
                             console.log("Unable to create dockable widget: ", widgetName)
                             return;
                         }
-                        var source = dockables.get(idx, "left_right_dock_widget_qml_code")
+                        var source = dockables.getData(idx, "left_right_dock_widget_qml_code")
                         if (source != undefined && source != "") {
                             dynamic_widget = Qt.createQmlObject(source, container)
                         } else if (source == undefined) {

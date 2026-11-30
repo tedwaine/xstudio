@@ -13,6 +13,7 @@ using namespace xstudio::ui::qml;
 #include "xstudio/module/attribute.hpp"
 #include "xstudio/utility/notification_handler.hpp"
 #include "xstudio/session/session_actor.hpp"
+#include "xstudio/bookmark/enums.hpp"
 
 CAF_PUSH_WARNINGS
 #include <QQmlExtensionPlugin>
@@ -1017,4 +1018,382 @@ void AttributesModelData::setModelDataName(const QString &name) {
 
 
     }
+}
+
+BookmarksModel::BookmarksModel(QObject *parent)
+    : SessionModelNode(parent) {
+
+    // add in the bookmarks specific roles
+    SETUP_ROLES(bookmark::BookmarkRoles)
+
+}
+
+BookmarksFilterModel::BookmarksFilterModel(QObject *parent) : QSortFilterProxyModel(parent) {
+
+    connect(
+        this, &QSortFilterProxyModel::rowsInserted, this, &BookmarksFilterModel::lengthChanged);
+    connect(
+        this, &QSortFilterProxyModel::modelReset, this, &BookmarksFilterModel::lengthChanged);
+    connect(
+        this, &QSortFilterProxyModel::rowsRemoved, this, &BookmarksFilterModel::lengthChanged);
+
+
+    setDynamicSortFilter(true);
+    sort(0, Qt::DescendingOrder);
+}
+
+QModelIndex
+BookmarksFilterModel::nextBookmark(const int mediaFrame, const QUuid &ownerUuid) const {
+    // find last match
+    auto result          = QModelIndex();
+    auto startedMatching = false;
+
+    for (auto i = 0; i < rowCount(); i++) {
+        auto ind = index(i, 0);
+        if (ind.isValid()) {
+            auto owner      = ind.data(bookmark::ownerRole).toUuid();
+            auto startFrame = ind.data(bookmark::startFrameRole).toInt();
+            auto endFrame   = ind.data(bookmark::endFrameRole).toInt();
+
+            if (ownerUuid == owner and mediaFrame >= startFrame and mediaFrame <= endFrame) {
+                startedMatching = true;
+            } else if (not startedMatching and ownerUuid == owner and mediaFrame < startFrame) {
+                result = ind;
+                break;
+            } else if (startedMatching) {
+                result = ind;
+                break;
+            }
+        }
+    }
+
+    return result;
+}
+
+QModelIndex
+BookmarksFilterModel::previousBookmark(const int mediaFrame, const QUuid &ownerUuid) const {
+    auto result          = QModelIndex();
+    auto startedMatching = false;
+
+    for (auto i = rowCount() - 1; i >= 0; i--) {
+        auto ind = index(i, 0);
+
+        if (ind.isValid()) {
+            auto owner = ind.data(bookmark::ownerRole).toUuid();
+            // auto startFrame = ind.data(bookmark::startFrameRole).toInt();
+            auto endFrame = ind.data(bookmark::endFrameRole).toInt();
+
+            if (ownerUuid == owner and endFrame < mediaFrame) {
+                result = ind;
+                break;
+            } else if (ownerUuid == owner) {
+                startedMatching = true;
+            } else if (startedMatching) {
+                result = ind;
+                break;
+            }
+        }
+    }
+
+    return result;
+}
+
+
+bool BookmarksFilterModel::filterAcceptsRow(
+    int source_row, const QModelIndex &source_parent) const {
+    bool result = true;
+
+    QModelIndex index = sourceModel()->index(source_row, 0, source_parent);
+    auto visible      = sourceModel()->data(index, bookmark::visibleRole).toBool();
+
+    if (not visible and not showHidden_)
+        return false;
+
+    auto owner = sourceModel()->data(index, bookmark::ownerRole).toUuid();
+
+    if (StdFromQString(index.data(bookmark::startTimecodeRole).toString()) ==
+        "--:--:--:--")
+        return false;
+
+    if (!showUserType_.isEmpty()) {
+        if (showUserType_ != index.data(bookmark::userTypeRole).toString())
+            return false;
+    } else {
+        if (!index.data(bookmark::userTypeRole).toString().isEmpty())
+            return false;
+    }
+
+    if (included_categories_.size()) {
+        if (!included_categories_.contains(
+                index.data(bookmark::categoryRole).toString()))
+            return false;
+    } else if (excluded_categories_.size()) {
+        if (excluded_categories_.contains(
+                index.data(bookmark::categoryRole).toString()))
+            return false;
+    }
+
+    switch (depth_) {
+    case 2:
+        break;
+    case 1:
+        result = media_order_.indexOf(owner) != -1;
+        break;
+
+    case 0:
+    default:
+        result = (current_media_ == owner);
+        break;
+    }
+
+    return result;
+}
+
+bool BookmarksFilterModel::lessThan(
+    const QModelIndex &source_left, const QModelIndex &source_right) const {
+    bool result = false;
+
+    if (sortbyCreated_) {
+
+        auto lcr = source_left.data(bookmark::createdEpochRole).toLongLong();
+        auto rcr = source_right.data(bookmark::createdEpochRole).toLongLong();
+        result   = lcr > rcr;
+
+    } else {
+
+        auto lor = source_left.data(bookmark::ownerRole);
+        auto ror = source_right.data(bookmark::ownerRole);
+
+        if (lor == ror) {
+            result = source_left.data(bookmark::startTimecodeRole).toString() >
+                     source_right.data(bookmark::startTimecodeRole).toString();
+        } else {
+            auto lors = lor.toUuid();
+            auto rors = ror.toUuid();
+
+            result =
+                (media_order_.indexOf(lors) > media_order_.indexOf(rors));
+        }
+    }
+
+    return result;
+}
+
+void BookmarksFilterModel::setMediaOrder(const QVariantList &mo) {
+    if (mo != media_order_) {
+        media_order_ = mo;
+        emit mediaOrderChanged();
+        invalidateFilter();
+    }
+}
+
+void BookmarksFilterModel::setDepth(const int value) {
+    if (value != depth_) {
+        depth_ = value;
+        emit depthChanged();
+        invalidateFilter();
+    }
+}
+
+void BookmarksFilterModel::setCurrentMedia(const QVariant &value) {
+    auto uuid = value.toUuid();
+    if (uuid != current_media_) {
+        current_media_ = uuid;
+        emit currentMediaChanged();
+        invalidateFilter();
+    }
+}
+
+void BookmarksFilterModel::setShowHidden(const bool value) {
+    if (value != showHidden_) {
+        showHidden_ = value;
+        emit showHiddenChanged();
+        invalidateFilter();
+    }
+}
+
+void BookmarksFilterModel::setShowUserType(const QString &value) {
+    if (value != showUserType_) {
+        showUserType_ = value;
+        emit showUserTypeChanged();
+        invalidateFilter();
+    }
+}
+
+void BookmarksFilterModel::setExcludedCategories(const QStringList value) {
+    if (value != excluded_categories_) {
+        excluded_categories_ = value;
+        emit excludedCategoriesChanged();
+        invalidateFilter();
+    }
+}
+
+void BookmarksFilterModel::setIncludedCategories(const QStringList value) {
+    if (value != included_categories_) {
+        included_categories_ = value;
+        emit includedCategoriesChanged();
+        invalidateFilter();
+    }
+}
+
+void BookmarksFilterModel::setsortbyCreated(const bool value) {
+    if (value != sortbyCreated_) {
+        sortbyCreated_ = value;
+        emit sortbyCreatedChanged();
+        invalidateFilter();
+    }
+}
+
+MediaListFilterModel::MediaListFilterModel(QObject *parent) : super(parent) {
+    setDynamicSortFilter(true);
+    connect(
+        this, &QAbstractItemModel::dataChanged, this,
+        [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+            if (roles.isEmpty() || roles.contains(session::selectionIndexRole))
+                updateSelectedSourceIndexes();
+        });
+    connect(
+        this, &QAbstractItemModel::rowsInserted, this,
+        &MediaListFilterModel::updateSelectedSourceIndexes);
+    connect(
+        this, &QAbstractItemModel::rowsRemoved, this,
+        &MediaListFilterModel::updateSelectedSourceIndexes);
+    connect(
+        this, &QAbstractItemModel::rowsMoved, this,
+        &MediaListFilterModel::updateSelectedSourceIndexes);
+    connect(
+        this, &QAbstractItemModel::layoutChanged, this,
+        &MediaListFilterModel::updateSelectedSourceIndexes);
+    connect(
+        this, &QAbstractItemModel::modelReset, this,
+        &MediaListFilterModel::updateSelectedSourceIndexes);
+    connect(
+        this, &QAbstractProxyModel::sourceModelChanged, this,
+        &MediaListFilterModel::updateSelectedSourceIndexes);
+}
+
+void MediaListFilterModel::updateSelectedSourceIndexes() {
+    QModelIndexList result;
+    visible_media_uuids_.clear();
+    QVariantList uuids;
+    for (int row = 0; row < rowCount(); ++row) {
+        const QModelIndex proxy_index = index(row, 0);
+        uuids.append(proxy_index.data(session::uuidRole));
+        QVariant v = proxy_index.data(session::selectionIndexRole);
+        if (v.canConvert<int>() && v.toInt())
+            result.append(mapToSource(proxy_index));
+    }
+    if (selected_source_indexes_ != result) {
+        selected_source_indexes_ = result;
+        emit selectedSourceIndexesChanged();
+    }
+    if (visible_media_uuids_ != uuids) {
+        visible_media_uuids_ = uuids;
+        emit visibleMediaUUIDsChanged();
+    }
+}
+
+bool MediaListFilterModel::filterAcceptsRow(
+    int source_row, const QModelIndex &source_parent) const {
+
+    // return false;
+    // surely we never run this if sourceModel is nullptr but check just in case.
+    if (search_string_.isEmpty())
+        return true;
+
+    // filter in Media items only
+    QVariant t = sourceModel()->data(
+        sourceModel()->index(source_row, 0, source_parent), session::typeRole);
+
+    if (t.toString() != "Media")
+        return false;
+
+    // here we get the mediaDisplayInfoRole data ... this is QList<QList<QVariant>>
+    // The outer list is because we have multiple media list panels with independently
+    // configured columns of information - one inner list per media list panel
+    // The inner list is the data for each column that is shown in the media list
+    // panel against each media item
+    QVariant v = sourceModel()->data(
+        sourceModel()->index(source_row, 0, source_parent),
+        session::mediaDisplayInfoRole);
+
+
+    QList<QVariant> cols = v.toList();
+    if (cols.size()) {
+        bool match = false;
+        // do a string match against any bit of data that can be converted
+        // to a string
+        for (const auto &col : cols) {
+            if (col.toString().contains(search_string_, Qt::CaseInsensitive)) {
+                match = true;
+                break;
+            }
+        }
+        return match;
+    }
+    return true;
+}
+
+QVariant MediaListFilterModel::getData(const int row, const QString &role) const {
+
+    QModelIndex index = rowToSourceIndex(row);
+    if (!index.isValid())
+        return QVariant();
+
+    auto mdl = dynamic_cast<UIDataModel *>(sourceModel());
+    if (mdl) {
+        return mdl->getData(index, role);
+    }
+
+    return QVariant();
+}
+
+
+void MediaListFilterModel::setData(const int row, const QVariant &value, const QString &role) const {
+
+    QModelIndex index = rowToSourceIndex(row);
+    if (!index.isValid())
+        return;
+
+    auto mdl = dynamic_cast<UIDataModel *>(sourceModel());
+    if (mdl) {
+        mdl->setRoleData(index, value, role);
+    }
+}
+
+
+QModelIndex MediaListFilterModel::rowToSourceIndex(const int row) const {
+
+    QModelIndex srcIdx;
+    if (row == -1) {
+        // last row
+        srcIdx   = mapToSource(index(rowCount() - 1, 0));
+        // next item
+        srcIdx = srcIdx.siblingAtRow(srcIdx.row() + 1);
+
+    } else {
+        srcIdx   = mapToSource(index(row, 0));
+    }
+    return srcIdx;
+}
+
+int MediaListFilterModel::sourceIndexToRow(const QModelIndex &idx) const {
+
+    // idx comes from SessionModelUI, which is the sourceModel of OUR sourceModel
+    QModelIndex remapped = mapFromSource(idx);
+    if (!remapped.isValid())
+        return -1;
+    return remapped.row();
+}
+
+int MediaListFilterModel::getRowWithMatchingUuid(
+    const QVariant &uuidValue) const {
+
+    for (int i = 0; i < rowCount(); ++i) {
+        QModelIndex srcIdx = rowToSourceIndex(i);
+        if (srcIdx.isValid() && srcIdx.model()->data(srcIdx, session::uuidRole) == uuidValue) {
+            return i;
+        }
+    }
+    return -1;
 }

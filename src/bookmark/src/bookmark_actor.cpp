@@ -13,6 +13,7 @@
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
 #include "xstudio/utility/media_reference.hpp"
+#include "xstudio/thumbnail/thumbnail.hpp"
 
 
 using namespace xstudio;
@@ -26,6 +27,7 @@ namespace {} // namespace
 void BookmarkActor::on_exit() {
     leave_event_group(this, json_store_);
     json_store_ = caf::actor();
+    ObjectActor::on_exit();
 }
 
 BookmarkActor::BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &jsn)
@@ -281,6 +283,7 @@ caf::message_handler BookmarkActor::message_handler() {
             set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
             mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
                 .send(Bookmark::event_group());
+            get_data_value(bookmark::thumbnailRole);
             // Bookmark::send_changed();
             return true;
         },
@@ -380,7 +383,46 @@ caf::message_handler BookmarkActor::message_handler() {
                     [=](caf::error &err) mutable { rp.deliver(err); });
 
             return rp;
-        }};
+        },
+        
+        [=](bookmark::render_annotations_atom,
+            const int width
+            ) -> result<thumbnail::ThumbnailBufferPtr> {
+            // render the first frame of the given bookmark with overlay annotations
+            auto rp = make_response_promise<thumbnail::ThumbnailBufferPtr>();
+            mail(bookmark_detail_atom_v)
+                .request(caf::actor_cast<caf::actor>(this), infinite)
+                .then(
+                    [=](const BookmarkDetail &detail) mutable {
+
+                        if (not detail.owner_ or not detail.logical_start_frame_) {
+                            rp.deliver(make_error(xstudio_error::error, "Bookmark unassociated."));
+                            return;
+                        }
+                        caf::actor owner        = detail.owner_->actor();
+                        auto offscreen_renderer = system().registry().template get<caf::actor>(
+                            offscreen_viewport_registry);
+                        if (not offscreen_renderer) {
+                            rp.deliver(make_error(xstudio_error::error, "Offscreen renderer not available."));
+                            return;
+                        }
+
+                        rp.delegate(
+                            offscreen_renderer,
+                            ui::viewport::render_viewport_to_image_atom_v,
+                            owner,                                 // media used to fetch image
+                            *(detail.logical_start_frame_),        // media frame
+                            thumbnail::THUMBNAIL_FORMAT::TF_RGB24, // format
+                            width,                                 // output width
+                            false, // 'auto scale' (where width is set by source image)
+                            true   // render annotations
+                        );
+                    },
+                    [=](const caf::error &err) mutable { rp.deliver(err); });
+            return rp;
+        }
+
+    };
 }
 
 void BookmarkActor::init() {
@@ -406,8 +448,6 @@ void BookmarkActor::update_properties() {
     set_data_value(bookmark::enabledRole, Bookmark::enabled());
     set_data_value(bookmark::focusRole, Bookmark::has_focus());
     set_data_value(bookmark::visibleRole, Bookmark::visible());
-    set_data_value(bookmark::startRole, timebase::to_seconds(Bookmark::start()));
-    set_data_value(bookmark::durationRole, timebase::to_seconds(Bookmark::duration()));
     set_data_value(bookmark::userTypeRole, Bookmark::user_type());
     set_data_value(
         bookmark::userDataRole, std::make_shared<const std::any>(Bookmark::user_data()));
@@ -427,6 +467,20 @@ void BookmarkActor::update_properties() {
         set_data_value(bookmark::noteRole, note->note());
         set_data_value(bookmark::subjectRole, note->subject());
     }
+
+    mail(bookmark_detail_atom_v).request(caf::actor_cast<caf::actor>(this), infinite).then(
+        [=](const bookmark::BookmarkDetail &detail) {
+            set_data_value(bookmark::startTimecodeRole, detail.start_timecode());
+            set_data_value(bookmark::endTimecodeRole, detail.end_timecode());
+            set_data_value(bookmark::durationTimecodeRole, detail.duration_timecode());
+
+            if (detail.media_reference_) {
+                const auto &media_reference = (*detail.media_reference_);
+                set_data_value(bookmark::startFrameRole, Bookmark::start() / media_reference.duration().rate().to_flicks());
+                set_data_value(bookmark::durationFrameRole, Bookmark::duration() / media_reference.duration().rate().to_flicks());
+                set_data_value(bookmark::endFrameRole, (Bookmark::duration()+Bookmark::start()) / media_reference.duration().rate().to_flicks());
+            }
+        });
 }
 
 void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_data) {
@@ -518,10 +572,91 @@ void BookmarkActor::set_owner(caf::actor owner, const bool dead) {
                 [=](const bool) mutable {
                     mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
                         .send(Bookmark::event_group());
+                    update_properties();
                 },
                 [=](const error &err) mutable {
                     log_caf_error(err);
                 });
         
     }
+}
+
+bool BookmarkActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+
+    // TODO: looking at this makes me feel like the bookmark data should just be stored in the ObjectActor data values
+    // full stop. We can drop bookmark detail and simplify the class massively.
+
+    static const std::set<int> user_set_roles = {startFrameRole, endFrameRole, durationFrameRole, noteRole, subjectRole, colourRole, authorRole, categoryRole};
+    if (user_set_roles.contains(key)) {
+
+        // this bookmark detail business is pretty weird. Why not store it as part of the bookmark itself?
+        mail(media::media_reference_atom_v).request(caf::actor_cast<caf::actor>(this), infinite).then(
+            [=](const utility::MediaReference &media_reference) {
+                
+                bookmark::BookmarkDetail detail;
+
+                if (key == startFrameRole) {
+                    // FIXME - better casting of numbers
+                    try {
+                        // qml passes numbers as double, so we need to handle both int and double types
+                        detail.start_ = media_reference.rate().to_flicks()*int(round(std::any_cast<const double &>(*value)));
+                    } catch (const std::bad_any_cast &e) {
+                        spdlog::warn("Failed to cast value to double: {}", e.what());
+                    }
+                } else if (key == durationFrameRole) {
+                    try {
+                        // qml passes numbers as double, so we need to handle both int and double types
+                        detail.duration_ = media_reference.rate().to_flicks()*int(round(std::any_cast<const double &>(*value)));
+                    } catch (const std::bad_any_cast &e) {
+                        try {
+                            detail.duration_ = media_reference.rate().to_flicks()*(std::any_cast<const int &>(*value));
+                        } catch (const std::bad_any_cast &e) {
+                            spdlog::warn("Failed to cast value to int: {}", e.what());
+                        }
+                    }
+                } else if (key == authorRole && typeid(std::string) == value->type()) {
+                    const std::string &author = std::any_cast<const std::string &>(*value);
+                    detail.author_ = author;
+                } else if (key == noteRole && typeid(std::string) == value->type()) {
+                    const std::string &note = std::any_cast<const std::string &>(*value);
+                    detail.note_ = note;
+                } else if (key == subjectRole && typeid(std::string) == value->type()) {
+                    const std::string &subject = std::any_cast<const std::string &>(*value);
+                    detail.subject_ = subject;
+                } else if (key == colourRole) {
+                    const std::string &colour = std::any_cast<const std::string &>(*value);
+                    detail.colour_ = colour;
+                } else if (key == categoryRole && typeid(std::string) == value->type()) {
+                    const std::string &category = std::any_cast<const std::string &>(*value);
+                    detail.category_ = category;
+                }
+
+                anon_mail(bookmark_detail_atom_v, detail).send(caf::actor_cast<caf::actor>(this));
+
+            },
+            [=](const error &err) mutable {
+                log_caf_error(err);
+            });
+        return false;
+
+    } 
+    return ObjectActor::request_to_set_data_value(key, value);
+}
+
+utility::AnyPtr BookmarkActor::get_data_value(const int key) {
+    
+    if (key == thumbnailRole) {
+
+        mail(render_annotations_atom_v, 256).request(caf::actor_cast<caf::actor>(this), infinite).then(
+            [=](const thumbnail::ThumbnailBufferPtr &thumbnail) {
+
+                set_data_value(thumbnailRole, thumbnail);
+
+            },
+            [=](const error &err) {
+                log_caf_error(err);
+            });
+
+    }    
+    return ObjectActor::get_data_value(key);
 }

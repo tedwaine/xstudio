@@ -34,6 +34,7 @@ CAF_POP_WARNINGS
 #include "xstudio/utility/notification_handler.hpp"
 #include "xstudio/ui/viewport/mask.hpp"
 #include <Imath/ImathVec.h>
+#include <limits>
 
 
 namespace py = pybind11;
@@ -316,19 +317,60 @@ void register_mediareference_class(py::module &m, const std::string &name) {
 
 void register_bookmark_detail_class(py::module &m, const std::string &name) {
     auto str_impl = [](const bookmark::BookmarkDetail &x) { return to_string(x); };
+    auto frame_to_flicks = [](const bookmark::BookmarkDetail &x, int frame) {
+        if (!x.media_reference_)
+            throw py::value_error("BookmarkDetail needs a MediaReference to set frame positions.");
+        const auto rate = x.media_reference_->rate();
+        if (rate.count() <= 0)
+            throw py::value_error("BookmarkDetail MediaReference must have a positive frame rate.");
+        if (frame < 0)
+            throw py::value_error("Bookmark frame positions must be non-negative.");
+        if (frame > std::numeric_limits<timebase::flicks::rep>::max() / rate.count())
+            throw py::value_error("Bookmark frame position is out of range.");
+        return rate.to_flicks() * frame;
+    };
     py::class_<bookmark::BookmarkDetail>(m, name.c_str())
         .def(py::init<>())
         .def("__str__", str_impl)
         .def_readonly("uuid", &bookmark::BookmarkDetail::uuid_)
         .def_readwrite("enabled", &bookmark::BookmarkDetail::enabled_)
+        .def_readwrite("category", &bookmark::BookmarkDetail::category_)
         .def_readwrite("has_focus", &bookmark::BookmarkDetail::has_focus_)
         .def_readwrite("visible", &bookmark::BookmarkDetail::visible_)
         .def_readwrite("start", &bookmark::BookmarkDetail::start_)
         .def_readwrite("duration", &bookmark::BookmarkDetail::duration_)
+        .def_readwrite("media_reference", &bookmark::BookmarkDetail::media_reference_)
+        .def_property(
+            "start_frame",
+            &bookmark::BookmarkDetail::start_frame,
+            [frame_to_flicks](bookmark::BookmarkDetail &x, int frame) {
+                x.start_ = frame_to_flicks(x, frame);
+                std::cerr << "OIOI " << "setting start " << x.start() << " frame " << frame << " " << timebase::to_seconds(x.start()) << "\n";
+            },
+            "Zero-based media-relative start frame. Setting it preserves duration.")
+        .def_property(
+            "end_frame",
+            &bookmark::BookmarkDetail::end_frame,
+            [frame_to_flicks](bookmark::BookmarkDetail &x, int frame) {
+                std::cerr << "OIOI " << frame << "\n";
+                const auto end = frame_to_flicks(x, frame);
+                const auto start = x.start();
+                std::cerr << "OIOI " <<timebase::to_seconds(end) << " " << timebase::to_seconds(start) << "\n";
+
+                if (end < start) {
+                    x.start_    = end;
+                    x.duration_ = timebase::flicks(0);
+                } else {
+                    x.duration_ = end - start;
+                }
+            },
+            "Inclusive zero-based media-relative end frame. Setting it updates duration; "
+            "an end before the start moves the start back and sets duration to zero.")
         .def_readwrite("user_data", &bookmark::BookmarkDetail::user_data_)
         .def_readwrite("author", &bookmark::BookmarkDetail::author_)
         .def_readwrite("owner", &bookmark::BookmarkDetail::owner_)
         .def_readwrite("note", &bookmark::BookmarkDetail::note_)
+        .def_readwrite("colour", &bookmark::BookmarkDetail::colour_)
         .def_readwrite("subject", &bookmark::BookmarkDetail::subject_)
         .def_readwrite("created", &bookmark::BookmarkDetail::created_)
         .def_readonly("has_note", &bookmark::BookmarkDetail::has_note_)

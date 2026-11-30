@@ -472,6 +472,7 @@ ApplicationWindow {
     property alias currentOnScreenMediaData: sessionData.currentOnScreenMediaData
     property alias currentOnScreenMediaSourceData: sessionData.currentOnScreenMediaSourceData
     property alias currentPlayhead: sessionData.currentPlayhead
+    property alias bookmarksModelNew: sessionData.bookmarksModelNew
 
     // Makes these important global items visible in child contexts
     // property alias theSessionData: sessionDataDeprecated.session
@@ -487,7 +488,6 @@ ApplicationWindow {
     property alias singletonsModel: applicationData.singletonsModel
     property alias playlistsPanelBarExtraWidgets: applicationData.playlistsPanelBarExtraWidgets
     property alias globalStoreModel: applicationData.globalStoreModel
-    property alias bookmarkModel: applicationData.bookmarkModel
 
     property var sessionPath: the_session.values.pathRole
     property var sessionPathNative: sessionPath ? helpers.pathFromURL(sessionPath) : ""

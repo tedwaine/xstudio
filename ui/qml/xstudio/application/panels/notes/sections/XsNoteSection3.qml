@@ -164,7 +164,7 @@ Rectangle{
                 text: "Set"
                 onClicked: {
                     if (ownerRole == currentPlayhead.mediaUuid) {
-                        endFrameRole = currentPlayhead.mediaFrame
+                        durationFrameRole = Math.max(0, currentPlayhead.mediaFrame - startFrameRole)
                     }
                 }
 

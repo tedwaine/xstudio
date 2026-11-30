@@ -9,7 +9,6 @@
 #include "xstudio/utility/logging.hpp"
 #include "xstudio/ui/qml/helper_ui.hpp"
 #include "xstudio/ui/qml/session_model_ui.hpp"
-#include "xstudio/ui/qml/QTreeModelToTableModel.hpp"
 #include "xstudio/global_store/global_store.hpp"
 
 

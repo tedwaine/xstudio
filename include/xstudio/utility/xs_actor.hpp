@@ -41,6 +41,8 @@ protected:
 
     friend class Container;
 
+    void on_exit() override;
+
     /** Override this to define the core message handler for your actor implementation. */
     virtual caf::message_handler message_handler() { return caf::message_handler{}; }
 
@@ -61,6 +63,9 @@ protected:
     virtual caf::message_handler extra_message_handlers() {
         return caf::message_handler{};
     }
+
+    /** Called whenever the list of children changes. Override this in derived classes to react to changes in the children list. */
+    virtual void children_changed() {}
 
     void set_data_value(const int key, const AnyPtr &value) {
         if (full_tree_state_.set_data_value_check(key, value)) {

@@ -1587,7 +1587,6 @@ caf::message_handler PlaylistActor::message_handler() {
         [=](reflag_container_atom, const std::string &flag, const utility::Uuid &uuid) -> bool {
 
             if (uuid == Playlist::uuid()) {
-                std::cerr << "FLAGGY!\n";
                 set_data_value(session::flagColourRole, flag);
             }
 
@@ -2183,6 +2182,7 @@ void PlaylistActor::init() {
 void PlaylistActor::on_exit() {
     // shutdown playhead
     send_exit(playhead_.actor(), caf::exit_reason::user_shutdown);
+    ObjectActor::on_exit();
 }
 
 void PlaylistActor::create_container(
@@ -2206,18 +2206,6 @@ void PlaylistActor::create_container(
                 if (detail.type_ == "ContainerDivider") {
                     dividers_.insert(detail.uuid_);
                 }
-
-                mail(uuid_atom_v)
-                    .request(actor, infinite)
-                    .await(
-                        [=](const utility::Uuid &frt) mutable {
-                            std::cerr << "MNASFAS " << to_string(frt) << std::endl;
-                        },
-                        [=](error &err) mutable {
-                            log_caf_error(err, spdlog::level::debug);
-                        });
-
-                std::cerr << "Wangoloon " << to_string(detail.uuid_) << std::endl;
                 
                 anon_mail(utility::add_children_atom_v, UuidActor(detail.uuid_, actor), uuid_before)
                     .send(child_containers_);

@@ -26,8 +26,8 @@ using namespace std::chrono_literals;
 
 namespace {} // namespace
 
-BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::JsonStore &jsn)
-    : utility::ObjectActor(cfg), base_(static_cast<utility::JsonStore>(jsn["base"])) {
+BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::JsonStore &jsn, utility::Uuid &uuid)
+    : utility::ObjectActor(cfg), Bookmarks(static_cast<utility::JsonStore>(jsn["base"])) {
 
     for (const auto &[key, value] : jsn["actors"].items()) {
         try {
@@ -40,11 +40,12 @@ BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::JsonStore 
     }
 
     init();
+    uuid = Bookmarks::uuid();
 }
 
 BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::Uuid &uuid)
-    : utility::ObjectActor(cfg), base_() {
-    base_.set_uuid(uuid);
+    : utility::ObjectActor(cfg), Bookmarks() {
+    Bookmarks::set_uuid(uuid);
     init();
 }
 
@@ -59,6 +60,8 @@ void BookmarksActor::on_exit() {
     for (auto &it : bookmarks_) {
         send_exit(it.second, caf::exit_reason::user_shutdown);
     }
+    bookmarks_.clear();
+    ObjectActor::on_exit();
 }
 
 void BookmarksActor::monitor_bookmark(const caf::actor &actor) {
@@ -70,9 +73,9 @@ void BookmarksActor::monitor_bookmark(const caf::actor &actor) {
         auto it = bookmarks_.begin();
         while (it != bookmarks_.end()) {
             if (addr == it->second) {
-                base_.send_changed();
+                Bookmarks::send_changed();
                 mail(utility::event_atom_v, remove_bookmark_atom_v, it->first)
-                    .send(base_.event_group());
+                    .send(Bookmarks::event_group());
                 it = bookmarks_.erase(it);
             } else {
                 it++;
@@ -193,7 +196,7 @@ caf::message_handler BookmarksActor::message_handler() {
                     .then(
                         [=](std::vector<JsonStore> json) mutable {
                             JsonStore jsn;
-                            jsn["base"]   = base_.serialise();
+                            jsn["base"]   = Bookmarks::serialise();
                             jsn["actors"] = {};
                             for (const auto &j : json) {
                                 if (not j.is_null())
@@ -206,7 +209,7 @@ caf::message_handler BookmarksActor::message_handler() {
                         [=](error &err) mutable { rp.deliver(std::move(err)); });
             } else {
                 JsonStore jsn;
-                jsn["base"]   = base_.serialise();
+                jsn["base"]   = Bookmarks::serialise();
                 jsn["actors"] = {};
                 rp.deliver(jsn);
             }
@@ -398,7 +401,7 @@ caf::message_handler BookmarksActor::message_handler() {
                     utility::event_atom_v,
                     bookmark_change_atom_v,
                     UuidActor(uuid, bookmark->second))
-                    .send(base_.event_group());
+                    .send(Bookmarks::event_group());
             }
         },
 
@@ -513,9 +516,9 @@ caf::message_handler BookmarksActor::message_handler() {
         [=](add_bookmark_atom, const UuidActorVector &bookmarks) -> bool {
             for (const auto &i : bookmarks) {
                 attach_bookmark(i);
-                mail(utility::event_atom_v, add_bookmark_atom_v, i).send(base_.event_group());
+                mail(utility::event_atom_v, add_bookmark_atom_v, i).send(Bookmarks::event_group());
             }
-            base_.send_changed();
+            Bookmarks::send_changed();
             return true;
         },
 
@@ -523,12 +526,12 @@ caf::message_handler BookmarksActor::message_handler() {
         [=](add_bookmark_atom, const UuidActor &assign, const UuidActorVector &bookmarks) -> bool {
             for (const auto &i : bookmarks) {
                 attach_bookmark(i);
-                mail(utility::event_atom_v, add_bookmark_atom_v, i).send(base_.event_group());
+                mail(utility::event_atom_v, add_bookmark_atom_v, i).send(Bookmarks::event_group());
                 BookmarkDetail bd;
                 bd.owner_ = assign;
                 anon_mail(bookmark_detail_atom_v, bd).send(i.actor());
             }
-            base_.send_changed();
+            Bookmarks::send_changed();
             return true;
         },
 
@@ -579,9 +582,9 @@ caf::message_handler BookmarksActor::message_handler() {
 
             attach_bookmark(UuidActor(uuid, actor));
 
-            base_.send_changed();
+            Bookmarks::send_changed();
             mail(utility::event_atom_v, add_bookmark_atom_v, UuidActor(uuid, actor))
-                .send(base_.event_group());
+                .send(Bookmarks::event_group());
 
             return UuidActor(uuid, actor);
         },
@@ -592,9 +595,9 @@ caf::message_handler BookmarksActor::message_handler() {
 
             attach_bookmark(UuidActor(uuid, actor));
 
-            base_.send_changed();
+            Bookmarks::send_changed();
             mail(utility::event_atom_v, add_bookmark_atom_v, UuidActor(uuid, actor))
-                .send(base_.event_group());
+                .send(Bookmarks::event_group());
 
             return UuidActor(uuid, actor);
         },
@@ -628,10 +631,10 @@ caf::message_handler BookmarksActor::message_handler() {
 
                 auto actor                = spawn<BookmarkActor>(bookmark_serialised_data);
                 attach_bookmark(UuidActor(bookmark_uuid, actor));
-                base_.send_changed();
+                Bookmarks::send_changed();
                 mail(
                     utility::event_atom_v, add_bookmark_atom_v, UuidActor(bookmark_uuid, actor))
-                    .send(base_.event_group());
+                    .send(Bookmarks::event_group());
                 anon_mail(associate_bookmark_atom_v, true).send(actor);
                 rp.deliver(UuidActor(bookmark_uuid, actor));
             }
@@ -874,8 +877,8 @@ caf::message_handler BookmarksActor::message_handler() {
 
 
 void BookmarksActor::init() {
-    print_on_create(this, base_);
-    print_on_exit(this, base_);
+    print_on_create(this, *this);
+    print_on_exit(this, *this);
 }
 
 void csv_exporter(

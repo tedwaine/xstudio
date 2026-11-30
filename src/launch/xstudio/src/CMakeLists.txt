@@ -88,7 +88,6 @@ target_link_libraries(${PROJECT_NAME}
 		xstudio::global
 		xstudio::ui::model_data
 		xstudio::ui::opengl::viewport
-		xstudio::ui::qml::bookmark
 		xstudio::ui::qml::conform
 		xstudio::ui::qml::embedded_python
 		xstudio::ui::qml::global_store

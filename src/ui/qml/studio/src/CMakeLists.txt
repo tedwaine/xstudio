@@ -2,7 +2,6 @@ SET(LINK_DEPS
 	CAF::core
 	Qt6::Core
 	Qt6::OpenGLWidgets
-	xstudio::ui::qml::bookmark
 	xstudio::ui::qml::conform
 	xstudio::ui::qml::embedded_python
 	xstudio::ui::qml::global_store

@@ -9,6 +9,9 @@ namespace {
         return n ? *n : "";
 }
 
+static int count = 0;
+static std::mutex count_mutex;
+std::map<caf::actor, std::string> actor_names;
 
 }
 
@@ -23,6 +26,28 @@ ObjectActor::ObjectActor(caf::actor_config &cfg, const std::string &name, const 
     set_data_value(session::nameRole, name);
     set_data_value(session::uuidRole, uuid);
     set_data_value(session::actorRole, caf::actor_cast<caf::actor_addr>(this));
+
+    /*td::lock_guard<std::mutex> lock(count_mutex);
+    ++count;
+    std::cout << "Created ObjectActor with name: " << name << " (count: " << count << ")" << std::endl;    
+    actor_names[caf::actor_cast<caf::actor>(this)] = name;*/
+}
+
+void ObjectActor::on_exit() {
+
+    /*std::lock_guard<std::mutex> lock(count_mutex);
+    std::cout << "Exiting ObjectActor with name: " << get_name(full_tree_state_) << " (count: " << count << ")" << std::endl;
+    --count;    
+    children_.clear();
+    for (const auto &cf: actor_names) {
+        std::cout << "Remaining ObjectActor with name: " << cf.second << std::endl;
+    }
+    actor_names.erase(actor_names.find(caf::actor_cast<caf::actor>(this)));*/
+
+
+
+    properties_events_group_ = caf::actor();
+    full_tree_state_.clear();
 
 }
 
@@ -51,17 +76,9 @@ void ObjectActor::add_child(const UuidActor &child, const Uuid & before) {
     });
     const int insert_index = std::distance(children_.begin(), it);
     children_.insert(it, child);
+    children_changed();
 
-    // join the child'd property events broadcast group
-    self()->mail(property_atom_v, broadcast::join_broadcast_atom_v, caf::actor_cast<caf::actor>(this)).request(child, infinite).then(
-        [=](const bool) {
-            // handle response if needed
-        },
-        [=](const caf::error &err) {
-            log_caf_error(err, spdlog::level::warn, "Error while joining broadcast");
-        }
-    );
-
+    // join the child'd property events broadcast group and get back its full state
     scoped_actor sys(system());
     auto child_data = request_receive<ObjectDataTreePtr>(*sys, child, property_atom_v, caf::actor_cast<caf::actor>(this));
     full_tree_state_.insert_node(child_data->deep_copy(), insert_index);
@@ -108,6 +125,7 @@ void ObjectActor::child_moved(const Uuid &child_id, const Uuid &before_child_id)
                 children_.insert(children_.begin() + before_cidx, to_move);
             }
         }
+        children_changed();
         // notify down the tree that a child has been moved
         mail(
             event_atom_v,
@@ -144,6 +162,7 @@ void ObjectActor::remove_child(const UuidActor &child) {
     int cidx = child_index(child);
     if (cidx != -1) {
         children_.erase(children_.begin() + cidx);
+        children_changed();
         full_tree_state_.remove_node(cidx);
         anon_mail(
             property_atom_v, broadcast::leave_broadcast_atom_v, caf::actor_cast<caf::actor>(this))
@@ -360,14 +379,6 @@ caf::message_handler ObjectActor::private_message_handler() {
 
         },
         [=](event_atom, property_atom, std::vector<int> index_in_tree, const int key, const AnyPtr &value) {
-
-
-            if (key == session::selectionIndexRole) {
-                static std::mutex m;
-                std::lock_guard<std::mutex> lock(m);
-                static int ct = 0;
-                std::cerr << ct++ << " ";
-            }
 
             // A child's data has been updated.
             // what's the index of the child that sent this?

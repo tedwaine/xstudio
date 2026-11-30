@@ -38,7 +38,10 @@ PlayheadSelectionActor::PlayheadSelectionActor(
     init();
 }
 
-void PlayheadSelectionActor::on_exit() { playlist_ = caf::actor(); }
+void PlayheadSelectionActor::on_exit() {
+    playlist_ = caf::actor();
+    ObjectActor::on_exit();
+}
 
 caf::message_handler PlayheadSelectionActor::message_handler() {
     return caf::message_handler{

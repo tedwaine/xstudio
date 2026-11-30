@@ -1,5 +1,4 @@
 #include "xstudio/ui/mouse.hpp"
-#include "xstudio/ui/qml/bookmark_model_ui.hpp"      //NOLINT
 #include "xstudio/ui/qml/conform_ui.hpp"             //NOLINT
 #include "xstudio/ui/qml/embedded_python_ui.hpp"     //NOLINT
 #include "xstudio/ui/qml/global_store_model_ui.hpp"  //NOLINT
@@ -9,7 +8,6 @@
 #include "xstudio/ui/qml/model_data_ui.hpp"          //NOLINT
 #include "xstudio/ui/qml/module_data_ui.hpp"         //NOLINT
 #include "xstudio/ui/qml/qml_viewport.hpp"           //NOLINT
-#include "xstudio/ui/qml/QTreeModelToTableModel.hpp" //NOLINT
 #include "xstudio/ui/qml/session_model_ui.hpp"       //NOLINT
 #include "xstudio/ui/qml/new_session_model_ui.hpp"   //NOLINT
 #include "xstudio/ui/qml/shotgun_provider_ui.hpp"
@@ -35,12 +33,6 @@ void xstudio::ui::qml::setup_xstudio_qml_emgine(QQmlEngine *engine, caf::actor_s
 
     qmlRegisterType<QMLViewport>("xstudio.qml.viewport", 1, 0, "Viewport");
 
-    qmlRegisterType<BookmarkCategoryModel>(
-        "xstudio.qml.bookmarks", 1, 0, "XsBookmarkCategories");
-    qmlRegisterType<BookmarkModel>("xstudio.qml.bookmarks", 1, 0, "XsBookmarkModel");
-    qmlRegisterType<BookmarkFilterModel>(
-        "xstudio.qml.bookmarks", 1, 0, "XsBookmarkFilterModel");
-
     qmlRegisterType<EmbeddedPythonUI>("xstudio.qml.embedded_python", 1, 0, "EmbeddedPython");
 
     qmlRegisterType<QMLUuid>("xstudio.qml.uuid", 1, 0, "QMLUuid");
@@ -63,9 +55,6 @@ void xstudio::ui::qml::setup_xstudio_qml_emgine(QQmlEngine *engine, caf::actor_s
     qmlRegisterType<ModelNestedPropertyMap>(
         "xstudio.qml.helpers", 1, 0, "XsModelNestedPropertyMap");
     qmlRegisterType<ModelPropertyTree>("xstudio.qml.helpers", 1, 0, "XsModelPropertyTree");
-    qmlRegisterType<QTreeModelToTableModel>(
-        "xstudio.qml.helpers", 1, 0, "QTreeModelToTableModel");
-
 
     qmlRegisterType<ConformEngineUI>("xstudio.qml.conform", 1, 0, "XsConformEngine");
 
@@ -75,6 +64,9 @@ void xstudio::ui::qml::setup_xstudio_qml_emgine(QQmlEngine *engine, caf::actor_s
     qmlRegisterType<SessionModelNode>("xstudio.qml.session", 1, 0, "XsSessionModelNode");
 
     qmlRegisterType<AttributesModelData>("xstudio.qml.models", 1, 0, "XsModuleData");
+    qmlRegisterType<BookmarksModel>("xstudio.qml.bookmarks", 1, 0, "XsBookmarksModelNew");
+    qmlRegisterType<BookmarksFilterModel>(
+        "xstudio.qml.bookmarks", 1, 0, "XsBookmarksFilterModelNew");
 
     qmlRegisterType<MenusModelData>("xstudio.qml.models", 1, 0, "XsMenusModel");
     //qmlRegisterType<ModulesModelData>("xstudio.qml.models", 1, 0, "XsModuleData");

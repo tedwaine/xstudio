@@ -10,7 +10,7 @@
 
 namespace xstudio::bookmark {
 
-class BookmarkActor : public utility::ObjectActor, private Bookmark {
+class BookmarkActor : public utility::ObjectActor, public Bookmark {
   public:
     BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &jsn);
     BookmarkActor(
@@ -23,6 +23,11 @@ class BookmarkActor : public utility::ObjectActor, private Bookmark {
     [[nodiscard]] const char *name() const override { return NAME.c_str(); }
 
     void on_exit() override;
+
+  protected:
+
+    bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
+    utility::AnyPtr get_data_value(const int key) override;
 
   private:
     inline static const std::string NAME = "BookmarkActor";

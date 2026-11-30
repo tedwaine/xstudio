@@ -128,6 +128,8 @@ bool xstudio::global_store::preference_load_defaults(
     try {
         for (const auto &entry : fs::directory_iterator(path)) {
 
+            std::cerr << "Processing preference file: " << entry.path().string() << std::endl;
+
             if (not fs::is_regular_file(entry.status()) or
                 not(get_path_extension(entry.path()) == ".json")) {
                 continue;

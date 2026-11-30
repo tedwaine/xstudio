@@ -15,6 +15,7 @@
 #include <QAbstractListModel>
 #include <QString>
 #include <QDateTime>
+#include <QPointer>
 #include <QList>
 #include <QUrl>
 
@@ -124,6 +125,9 @@ namespace sinks {
 
       protected:
         void sink_it_(const details::log_msg &msg) override {
+            if (!qt_object_)
+                return;
+
             memory_buf_t formatted;
             base_sink<Mutex>::formatter_->format(msg, formatted);
             // string_view_t str = string_view_t(formatted.data(), formatted.size());
@@ -156,7 +160,7 @@ namespace sinks {
         void flush_() override {}
 
       private:
-        QObject *qt_object_ = nullptr;
+        QPointer<QObject> qt_object_;
     };
 
 #include "spdlog/details/null_mutex.h"

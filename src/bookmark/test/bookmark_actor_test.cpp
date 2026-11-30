@@ -94,8 +94,6 @@ TEST(BookmarkActorTest, PublishesAndUpdatesBookmarkProperties) {
     EXPECT_EQ(snapshot->get_data_value<bool>(bookmark::enabledRole), false);
     EXPECT_EQ(snapshot->get_data_value<bool>(bookmark::focusRole), true);
     EXPECT_EQ(snapshot->get_data_value<bool>(bookmark::visibleRole), false);
-    EXPECT_EQ(snapshot->get_data_value<double>(bookmark::startRole), 1.5);
-    EXPECT_EQ(snapshot->get_data_value<double>(bookmark::durationRole), 2.5);
     EXPECT_EQ(snapshot->get_data_value<std::string>(bookmark::userTypeRole), "Review");
     EXPECT_EQ(snapshot->get_data_value<JsonStore>(bookmark::userDataRole), detail.user_data_);
     EXPECT_EQ(snapshot->get_data_value<bool>(bookmark::hasNoteRole), true);

@@ -272,4 +272,177 @@ class AttributesModelData : public SessionModelRoot {
 
 };
 
+class BookmarksModel : public SessionModelNode {
+
+Q_OBJECT
+
+  public:
+
+    using super = SessionModelNode;
+
+    BookmarksModel(QObject *parent = nullptr);
+    ~BookmarksModel() override = default;
+
+  signals:
+
+  private:
+
+};
+
+class BookmarksFilterModel : public QSortFilterProxyModel {
+    Q_OBJECT
+
+    Q_PROPERTY(
+        QVariantList mediaOrder READ mediaOrder WRITE setMediaOrder NOTIFY mediaOrderChanged)
+    Q_PROPERTY(
+        QVariant currentMedia READ currentMedia WRITE setCurrentMedia NOTIFY
+            currentMediaChanged)
+
+    Q_PROPERTY(int depth READ depth WRITE setDepth NOTIFY depthChanged)
+    Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
+    Q_PROPERTY(
+        QString showUserType READ showUserType WRITE setShowUserType NOTIFY showUserTypeChanged)
+    Q_PROPERTY(
+        QStringList excludedCategories READ excludedCategories WRITE setExcludedCategories
+            NOTIFY excludedCategoriesChanged)
+    Q_PROPERTY(
+        QStringList includedCategories READ includedCategories WRITE setIncludedCategories
+            NOTIFY includedCategoriesChanged)
+    Q_PROPERTY(
+        bool sortbyCreated READ sortbyCreated WRITE setsortbyCreated NOTIFY
+            sortbyCreatedChanged)
+    Q_PROPERTY(int length READ length NOTIFY lengthChanged)
+
+
+  public:
+    BookmarksFilterModel(QObject *parent = nullptr);
+
+    Q_INVOKABLE [[nodiscard]] QModelIndex
+    nextBookmark(const int mediaFrame, const QUuid &ownerUuid) const;
+
+    Q_INVOKABLE [[nodiscard]] QModelIndex
+    previousBookmark(const int mediaFrame, const QUuid &ownerUuid) const;
+
+    [[nodiscard]] QVariantList mediaOrder() const { return media_order_; }
+    [[nodiscard]] int depth() const { return depth_; }
+    [[nodiscard]] QVariant currentMedia() const { return QVariant::fromValue(current_media_); }
+    [[nodiscard]] bool showHidden() const { return showHidden_; }
+    [[nodiscard]] QString showUserType() const { return showUserType_; }
+    [[nodiscard]] QStringList excludedCategories() const { return excluded_categories_; }
+    [[nodiscard]] QStringList includedCategories() const { return included_categories_; }
+    [[nodiscard]] bool sortbyCreated() const { return sortbyCreated_; }
+    [[nodiscard]] int length() const { return rowCount(); }
+
+    void setMediaOrder(const QVariantList &mo);
+    void setDepth(const int value);
+    void setCurrentMedia(const QVariant &value);
+    void setShowHidden(const bool value);
+    void setShowUserType(const QString &value);
+    void setExcludedCategories(const QStringList value);
+    void setIncludedCategories(const QStringList value);
+    void setsortbyCreated(const bool value);
+
+    Q_INVOKABLE bool
+    removeRows(int row, int count, const QModelIndex &parent = QModelIndex()) override {
+        return QSortFilterProxyModel::removeRows(row, count, parent);
+    }
+    [[nodiscard]] QModelIndex
+    index(int row, int column, const QModelIndex &parent = QModelIndex()) const override {
+        return QSortFilterProxyModel::index(row, column, parent);
+    }
+
+
+  protected:
+    [[nodiscard]] bool
+    filterAcceptsRow(int source_row, const QModelIndex &source_parent) const override;
+    [[nodiscard]] bool
+    lessThan(const QModelIndex &source_left, const QModelIndex &source_right) const override;
+
+  signals:
+    void mediaOrderChanged();
+    void depthChanged();
+    void lengthChanged();
+    void currentMediaChanged();
+    void showHiddenChanged();
+    void showUserTypeChanged();
+    void excludedCategoriesChanged();
+    void includedCategoriesChanged();
+    void sortbyCreatedChanged();
+
+  private:
+    QVariantList media_order_;
+    QUuid current_media_;
+    int depth_{0};
+    bool showHidden_{false};
+    QString showUserType_;
+    QStringList excluded_categories_;
+    QStringList included_categories_;
+    bool sortbyCreated_{false};
+};
+
+class MediaListFilterModel : public QSortFilterProxyModel {
+
+    Q_OBJECT
+
+    Q_PROPERTY(
+        QString searchString READ searchString WRITE setSearchString NOTIFY searchStringChanged)
+    Q_PROPERTY(QModelIndexList selectedSourceIndexes READ selectedSourceIndexes NOTIFY
+                   selectedSourceIndexesChanged)
+
+    Q_PROPERTY(QVariantList visibleMediaUUIDs READ visibleMediaUUIDs NOTIFY
+                   visibleMediaUUIDsChanged)
+
+  public:
+    using super = QSortFilterProxyModel;
+
+    MediaListFilterModel(QObject *parent = nullptr);
+
+    [[nodiscard]] const QString &searchString() const { return search_string_; }
+    [[nodiscard]] QModelIndexList selectedSourceIndexes() const { return selected_source_indexes_; }
+    [[nodiscard]] QVariantList visibleMediaUUIDs() const { return visible_media_uuids_; }
+
+    void setSearchString(const QString &ss) {
+        if (ss != search_string_) {
+            search_string_ = ss;
+            emit searchStringChanged();
+            invalidateFilter();
+        }
+    }
+
+    [[nodiscard]] QHash<int, QByteArray> roleNames() const override {
+        if (!sourceModel())
+            return QHash<int, QByteArray>();
+        return sourceModel()->roleNames();
+    }
+
+    Q_INVOKABLE void setData(const int row, const QVariant &value, const QString &role) const;
+
+    Q_INVOKABLE QVariant getData(const int row, const QString &role) const;
+
+    Q_INVOKABLE [[nodiscard]] QModelIndex rowToSourceIndex(const int row) const;
+
+    Q_INVOKABLE [[nodiscard]] int sourceIndexToRow(const QModelIndex &) const;
+
+    Q_INVOKABLE [[nodiscard]] int
+    getRowWithMatchingUuid(const QVariant &uuidValue) const;
+
+  protected:
+    [[nodiscard]] bool
+    filterAcceptsRow(int source_row, const QModelIndex &source_parent) const override;
+
+  protected slots:
+
+    void updateSelectedSourceIndexes();
+
+  signals:
+    void searchStringChanged();
+    void selectedSourceIndexesChanged();
+    void visibleMediaUUIDsChanged();
+
+  private:
+    QString search_string_;
+    QModelIndexList selected_source_indexes_;
+    QVariantList visible_media_uuids_;
+};
+
 } // namespace xstudio::ui::qml

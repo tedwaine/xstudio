@@ -3201,6 +3201,7 @@ bool TimelineActor::remove_media(caf::actor actor, const Uuid &uuid) {
 void TimelineActor::on_exit() {
     for (const auto &i : item_actors_)
         send_exit(i.second, caf::exit_reason::user_shutdown);
+    ObjectActor::on_exit();
 }
 
 // void TimelineActor::deliver_media_pointer(
