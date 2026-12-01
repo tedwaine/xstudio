@@ -10,7 +10,7 @@ def sort_session(session):
            session (object): Session object.
     """
 
-    children = session.playlist_tree.children
+    children = session.containers
 
     names = sorted(children, key=lambda x: x.name)
 

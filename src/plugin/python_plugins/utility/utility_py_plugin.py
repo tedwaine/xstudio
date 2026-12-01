@@ -3,7 +3,7 @@
 
 import numpy as np
 
-from xstudio.core import AttributeRole, Uuid, PlaylistTree, FrameRate
+from xstudio.core import AttributeRole, Uuid, FrameRate
 from xstudio.core import actor_from_string, uuid_atom, URI
 from xstudio.plugin import PluginBase
 from xstudio.api.session import Container
@@ -114,34 +114,9 @@ class UtilityPythonPlugin(PluginBase):
         playlist.playhead_selection.set_selection([media.uuid])
         playlist.playhead.playing = True
 
-    def remove_session_items(self, *args):
-        """Remove session items based on their UUIDs. Items
-        can be playlists, subsets, contact sheets, timelines etc.
-
-        Args:
-            session_items_uuids (list): List of UUIDs of session items to remove.
-        """
-
-    def __object_uuid_to_container_uuid(self, tree, items_uuids):
-        """Convert object UUIDs to their corresponding container UUIDs."""
-        # More than awkward! We need to get the container uuid
-        # for the session items. A Playlist has two Uuids, it's
-        # 'own' uuid and that of its container in the PlaylsitTree. 
-        # Why? I don't know.
-        def get_container_uuids(tree_branch, item_uuids):
-            if not hasattr(tree_branch, "children"):
-                return []
-            container_uuids = []
-            for child in tree_branch.children:
-                if child.value_uuid in items_uuids:
-                    container_uuids.append(child.uuid)
-                elif child.uuid in items_uuids:
-                    container_uuids.append(child.uuid)
-                else:
-                    container_uuids.extend(get_container_uuids(child, item_uuids))
-            return container_uuids
-
-        return get_container_uuids(tree, items_uuids)
+    @staticmethod
+    def __object_uuid_to_container_uuid(containers, items_uuids):
+        return [item.uuid for item in containers if item.uuid in items_uuids]
 
     def remove_session_items(self, *args):
         """Remove session items based on their UUIDs. Items
@@ -155,7 +130,7 @@ class UtilityPythonPlugin(PluginBase):
         """
         object_uuids = [Uuid(a) for a in args]
         container_uuids = self.__object_uuid_to_container_uuid(
-            self.connection.api.session.playlist_tree,
+            self.connection.api.session.containers,
             object_uuids)
 
         for uuid in container_uuids:
@@ -163,7 +138,7 @@ class UtilityPythonPlugin(PluginBase):
 
         for p in self.connection.api.session.playlists:
             container_uuids = self.__object_uuid_to_container_uuid(
-                p.playlist_tree,
+                p.containers,
                 object_uuids)
             for uuid in container_uuids:
                 p.remove_container(uuid)
@@ -185,14 +160,14 @@ class UtilityPythonPlugin(PluginBase):
         object_uuids = [Uuid(a) for a in items_to_move]
         parent = None
         container_uuids = self.__object_uuid_to_container_uuid(
-            self.connection.api.session.playlist_tree,
+            self.connection.api.session.containers,
             object_uuids)
         if container_uuids:
             parent = self.connection.api.session
         else:
             for p in self.connection.api.session.playlists:
                 container_uuids = self.__object_uuid_to_container_uuid(
-                    p.playlist_tree,
+                    p.containers,
                     object_uuids
                     )
                 if container_uuids:
@@ -206,7 +181,7 @@ class UtilityPythonPlugin(PluginBase):
             target_uuid = Uuid()
         else:
             target_uuid = self.__object_uuid_to_container_uuid(
-                parent.playlist_tree,
+                parent.containers,
                 [Uuid(move_before_this_item)]
             )
             if not target_uuid:

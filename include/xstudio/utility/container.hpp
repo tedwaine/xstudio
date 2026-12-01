@@ -8,6 +8,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <vector>
 
 #include <caf/actor_companion.hpp>
 #include <caf/event_based_actor.hpp>
@@ -50,12 +51,14 @@ struct ContainerDetail {
         const std::string type = "",
         const Uuid uuid        = Uuid(),
         caf::actor actor       = caf::actor(),
-        caf::actor group       = caf::actor())
+        caf::actor group       = caf::actor(),
+        const std::string flag = "#00000000")
         : name_(std::move(name)),
           type_(std::move(type)),
           uuid_(std::move(uuid)),
           actor_(std::move(actor)),
-          group_(std::move(group)) {}
+          group_(std::move(group)),
+          flag_(std::move(flag)) {}
 
     template <class Inspector> friend bool inspect(Inspector &f, ContainerDetail &x) {
         return f.object(x).fields(
@@ -63,7 +66,8 @@ struct ContainerDetail {
             f.field("type", x.type_),
             f.field("uuid", x.uuid_),
             f.field("actor", x.actor_),
-            f.field("group", x.group_));
+            f.field("group", x.group_),
+            f.field("flag", x.flag_));
     }
 
     std::string name_;
@@ -71,9 +75,38 @@ struct ContainerDetail {
     Uuid uuid_;
     caf::actor actor_;
     caf::actor group_;
+    std::string flag_;
 };
 
 class ObjectActor;
+
+struct LegacyContainerRecord {
+    Uuid uuid_;
+    std::string name_;
+    std::string type_;
+    std::string flag_ = "#00000000";
+
+    bool operator==(const LegacyContainerRecord &rhs) const {
+        return uuid_ == rhs.uuid_ && name_ == rhs.name_ && type_ == rhs.type_ &&
+               flag_ == rhs.flag_;
+    }
+};
+
+std::vector<LegacyContainerRecord>
+deserialise_legacy_container_order(const JsonStore &jsn);
+
+JsonStore serialise_legacy_container_order(
+    const std::string &root_name,
+    const std::string &root_type,
+    const Uuid &root_uuid,
+    const std::vector<LegacyContainerRecord> &children);
+
+template <typename V> class UuidTree;
+
+template <typename V> inline std::ostream &operator<<(
+    std::ostream &out, const UuidTree<V> &rhs) {
+    return rhs.dump(out);
+}
 
 class Container {
   public:
@@ -98,6 +131,7 @@ class Container {
     [[nodiscard]] utility::Uuid uuid() const { return uuid_; }
     [[nodiscard]] std::string name() const { return name_; }
     [[nodiscard]] std::string type() const { return type_; }
+    [[nodiscard]] std::string flag() const { return flag_; }
     [[nodiscard]] semver::version file_version() const { return file_version_; }
     [[nodiscard]] semver::version version() const { return version_; }
     [[nodiscard]] time_point last_changed() const { return last_changed_; }
@@ -105,13 +139,15 @@ class Container {
         last_changed_ = std::move(last_changed);
     }
     void set_name(const std::string &name) { name_ = name; }
+    void set_flag(const std::string &flag) { flag_ = flag; }
     void set_uuid(const utility::Uuid &uuid) { uuid_ = uuid; }
     void set_version(const std::string &version) { version_.from_string(version); }
     void set_file_version(const std::string &version, bool warn = false);
     void override_type(const std::string &type) { type_ = type; }
 
     [[nodiscard]] ContainerDetail detail(caf::actor act, caf::actor group) const {
-        return ContainerDetail(name_, type_, uuid_, std::move(act), std::move(group));
+        return ContainerDetail(
+            name_, type_, uuid_, std::move(act), std::move(group), flag_);
     }
 
     [[nodiscard]] virtual utility::JsonStore serialise() const;
@@ -257,6 +293,7 @@ class Container {
     caf::actor event_group_;
     std::string name_;
     std::string type_;
+    std::string flag_ = {"#00000000"};
     utility::Uuid uuid_;
     semver::version version_;
     semver::version file_version_;
@@ -270,75 +307,6 @@ std::ostream &operator<<(std::ostream &out, const Container &rhs) {
     return out << to_string(rhs.uuid_) << " " << rhs.name_ << " " << rhs.type_;
 }
 
-
-class PlaylistItem {
-  public:
-    PlaylistItem(
-        const std::string name   = "",
-        const std::string type   = "",
-        const utility::Uuid uuid = utility::Uuid::generate(),
-        const std::string flag   = "#00000000")
-        : name_(std::move(name)),
-          type_(std::move(type)),
-          flag_(std::move(flag)),
-          uuid_(std::move(uuid)) {}
-
-    explicit PlaylistItem(const utility::JsonStore &jsn);
-    virtual ~PlaylistItem() = default;
-
-    [[nodiscard]] utility::Uuid uuid() const { return uuid_; }
-    [[nodiscard]] std::string name() const { return name_; }
-    [[nodiscard]] std::string type() const { return type_; }
-    [[nodiscard]] std::string flag() const { return flag_; }
-    void set_name(const std::string &name) { name_ = name; }
-    void set_flag(const std::string &flag) { flag_ = flag; }
-    void set_uuid(const utility::Uuid &uuid) { uuid_ = uuid; }
-
-    [[nodiscard]] virtual utility::JsonStore serialise() const;
-
-    bool operator==(const PlaylistItem &other) const {
-        return name_ == other.name_ and type_ == other.type_ and flag_ == other.flag_ and
-               uuid_ == other.uuid_;
-    }
-
-    bool operator!=(const PlaylistItem &other) const {
-        return not(
-            name_ == other.name_ and type_ == other.type_ and flag_ == other.flag_ and
-            uuid_ == other.uuid_);
-    }
-
-    inline friend std::ostream &operator<<(std::ostream &os, const PlaylistItem &ct);
-
-    template <class Inspector> friend bool inspect(Inspector &f, PlaylistItem &x) {
-        return f.object(x).fields(
-            f.field("name", x.name_),
-            f.field("type", x.type_),
-            f.field("flag", x.flag_),
-            f.field("uuid", x.uuid_));
-    }
-
-  private:
-    std::string name_;
-    std::string type_;
-    std::string flag_;
-    utility::Uuid uuid_;
-};
-
-inline std::string to_string(const PlaylistItem &pli) {
-    return std::string(
-        fmt::format(
-            "uuid: {} name: {} type: {} flag: {}",
-            to_string(pli.uuid()),
-            pli.name(),
-            pli.type(),
-            pli.flag()));
-}
-
-
-std::ostream &operator<<(std::ostream &out, const PlaylistItem &rhs) {
-    return out << to_string(rhs.uuid_) << " " << rhs.name_ << " " << rhs.type_ << " "
-               << rhs.flag_;
-}
 
 template <typename V> class UuidTree {
   public:
@@ -424,109 +392,37 @@ template <typename V> class UuidTree {
     std::list<UuidTree<V>> children_;
 };
 
-class PlaylistTree : public UuidTree<PlaylistItem> {
-  public:
-    PlaylistTree(const utility::JsonStore &jsn) : UuidTree<PlaylistItem>(jsn) {}
-
-    PlaylistTree(
-        const std::string name   = "",
-        const std::string type   = "",
-        const utility::Uuid uuid = utility::Uuid())
-        : UuidTree<PlaylistItem>(
-              PlaylistItem(std::move(name), std::move(type), std::move(uuid))) {}
-    PlaylistTree(const UuidTree<PlaylistItem> &t) : UuidTree<PlaylistItem>(t) {}
-
-    ~PlaylistTree() override = default;
-
-    [[nodiscard]] std::string name() const { return value_.name(); }
-    [[nodiscard]] utility::Uuid value_uuid() const { return value_.uuid(); }
-    [[nodiscard]] std::string type() const { return value_.type(); }
-    [[nodiscard]] std::string flag() const { return value_.flag(); }
-
-    void set_flag(const std::string &flag) { value_.set_flag(flag); }
-    void set_name(const std::string &name) { value_.set_name(name); }
-
-    bool
-    rename(const std::string &name, const utility::Uuid &uuid, UuidTree<PlaylistItem> &child);
-    bool rename(const std::string &name, const utility::Uuid &uuid) {
-        return rename(name, uuid, *this);
-    }
-
-    bool
-    reflag(const std::string &flag, const utility::Uuid &uuid, UuidTree<PlaylistItem> &child);
-    bool reflag(const std::string &flag, const utility::Uuid &uuid) {
-        return reflag(flag, uuid, *this);
-    }
-
-    template <class Inspector> friend bool inspect(Inspector &f, PlaylistTree &x) {
-        return f.object(x).fields(
-            f.field("uuid", x.uuid_),
-            f.field("value", x.value_),
-            f.field("children", x.children_));
-    }
-    [[nodiscard]] utility::UuidVector
-    children_uuid(const UuidTree<PlaylistItem> &child, const bool recursive = false) const;
-    [[nodiscard]] utility::UuidVector children_uuid(const bool recursive = false) const {
-        return children_uuid(*this, recursive);
-    }
-
-    [[nodiscard]] std::optional<UuidTree<PlaylistItem> *> find_value(const utility::Uuid &uuid);
-    [[nodiscard]] std::optional<const UuidTree<PlaylistItem> *>
-    cfind_value(const utility::Uuid &uuid) const;
-
-    [[nodiscard]] std::optional<UuidTree<PlaylistItem> *> find_any(const utility::Uuid &uuid);
-    [[nodiscard]] std::optional<const UuidTree<PlaylistItem> *>
-    cfind_any(const utility::Uuid &uuid) const;
-
-    [[nodiscard]] std::optional<Uuid>
-    find_next_value_at_same_depth(const utility::Uuid &uuid) const;
-};
-
-inline std::string to_string(const PlaylistTree &plt) {
-    std::string children = "";
-    for (const auto &i : plt.children_ref()) {
-        children += "{" + to_string(i) + "}";
-    }
-    return std::string(
-        fmt::format(
-            "uuid: {} value: {} children: {}",
-            to_string(plt.uuid()),
-            to_string(plt.value()),
-            children));
-}
-
-template <typename U> std::ostream &operator<<(std::ostream &out, const UuidTree<U> &rhs) {
-    return rhs.dump(out);
-}
-
 struct CopyResult {
     CopyResult()  = default;
     ~CopyResult() = default;
     CopyResult(
-        utility::PlaylistTree tree,
+        utility::UuidVector container_uuids,
         utility::UuidActorVector containers,
         utility::UuidActorVector media,
         utility::UuidUuidMap media_map)
-        : tree_(std::move(tree)),
+        : container_uuids_(std::move(container_uuids)),
           containers_(std::move(containers)),
           media_(std::move(media)),
           media_map_(std::move(media_map)) {}
 
-    utility::PlaylistTree tree_;
+    utility::UuidVector container_uuids_;
     utility::UuidActorVector containers_;
     utility::UuidActorVector media_;
     utility::UuidUuidMap media_map_;
 
     template <class Inspector> friend bool inspect(Inspector &f, CopyResult &x) {
         return f.object(x).fields(
-            f.field("t", x.tree_),
+            f.field("u", x.container_uuids_),
             f.field("c", x.containers_),
             f.field("m", x.media_),
             f.field("mm", x.media_map_));
     }
 
     void push_back(struct CopyResult cr) {
-        tree_.insert(cr.tree_);
+        container_uuids_.insert(
+            container_uuids_.end(),
+            cr.container_uuids_.begin(),
+            cr.container_uuids_.end());
         containers_.insert(containers_.end(), cr.containers_.begin(), cr.containers_.end());
         media_.insert(media_.end(), cr.media_.begin(), cr.media_.end());
         media_map_.merge(cr.media_map_);

@@ -30,39 +30,15 @@ class Session : public utility::Container {
 
     [[nodiscard]] bool empty() const { return playlists_.size() <= 1; }
 
-    [[nodiscard]] const utility::PlaylistTree &containers() const { return playlists_; }
-    std::optional<utility::Uuid>
-    insert_group(const std::string &name, const utility::Uuid &uuid_before = utility::Uuid());
-    std::optional<utility::Uuid> insert_divider(
-        const std::string &name,
-        const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false);
-
-    bool rename_container(const std::string &name, const utility::Uuid &uuid);
-    bool reflag_container(const std::string &flag, const utility::Uuid &uuid);
-
-    // bool insert_container(const utility::Uuid &uuid, const utility::Uuid
-    // &uuid_before=utility::Uuid(), const bool into=false);
-    std::optional<utility::Uuid> insert_container(
-        const utility::PlaylistItem &container,
-        const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false);
+    [[nodiscard]] const utility::UuidVector &containers() const { return playlists_; }
     bool insert_container(
-        utility::PlaylistTree container,
-        const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false);
+        const utility::Uuid &uuid,
+        const utility::Uuid &uuid_before = utility::Uuid());
     bool remove_container(const utility::Uuid &uuid);
-    [[nodiscard]] std::optional<utility::UuidVector>
-    container_children(const utility::Uuid &uuid) const;
     bool move_container(
         const utility::Uuid &uuid,
-        const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false);
-
-    [[nodiscard]] std::optional<const utility::UuidTree<utility::PlaylistItem> *>
-    cfind(const utility::Uuid &uuid) const {
-        return playlists_.cfind(uuid);
-    }
+        const utility::Uuid &uuid_before = utility::Uuid());
+    [[nodiscard]] bool has_container(const utility::Uuid &uuid) const;
     [[nodiscard]] utility::FrameRate media_rate() const { return media_rate_; }
     [[nodiscard]] utility::FrameRate playhead_rate() const { return playhead_rate_; }
     [[nodiscard]] bool push_to_current_playlist() const { return push_to_current_; }
@@ -87,10 +63,10 @@ class Session : public utility::Container {
     [[nodiscard]] caf::uri filepath() const { return filepath_; }
     [[nodiscard]] fs::file_time_type session_file_mtime() const { return session_file_mtime_; }
 
-    void set_container(const utility::PlaylistTree &pl) { playlists_ = pl; }
+    void set_containers(const utility::UuidVector &containers) { playlists_ = containers; }
 
   private:
-    utility::PlaylistTree playlists_;
+    utility::UuidVector playlists_;
     utility::FrameRate media_rate_;
     utility::FrameRate playhead_rate_;
     utility::Uuid current_playlist_uuid_;

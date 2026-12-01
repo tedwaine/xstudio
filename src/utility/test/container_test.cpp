@@ -52,92 +52,41 @@ TEST(ContainerTest, Test) {
     EXPECT_EQ(c.uuid(), c.uuid());
 }
 
-TEST(PlaylistTreeTest, Test) {
-    Uuid u1 = Uuid::generate();
-    PlaylistTree r("root", "", u1);
+TEST(LegacyContainerOrderTest, RoundTrip) {
+    const auto root = Uuid::generate();
+    const auto playlist = Uuid::generate();
+    std::vector<LegacyContainerRecord> records{
+        {playlist, "Review", "Playlist", "#FF0000FF"}};
 
-    EXPECT_TRUE(r.empty());
-    EXPECT_EQ(r.name(), "root");
-
-    auto u2 = r.insert(PlaylistItem("test1"));
-    EXPECT_TRUE(u2);
-
-    EXPECT_FALSE(r.insert(PlaylistItem("test1"), Uuid::generate()));
-
-    EXPECT_FALSE(r.empty());
-    EXPECT_TRUE(r.count(r.uuid()));
-    EXPECT_TRUE(r.count(*u2));
-
-    EXPECT_TRUE(r.insert(PlaylistItem("test2"), *u2));
-    EXPECT_TRUE(r.rename("hello", *u2));
-    EXPECT_EQ((*r.find(*u2))->value().name(), "hello");
-
-
-    PlaylistTree r2(r.serialise());
-    EXPECT_EQ(r.name(), r2.name());
-
-    static_cast<void>(r2.children_uuid(true));
-    static_cast<void>(r.children_uuid(true));
-    r2.reset_uuid(true);
-
-    PlaylistTree r4(**r.find(*u2));
-
-    // EXPECT_TRUE(r.insert(PlaylistTree("test3", "", tu3), tu2, true));
-    // EXPECT_TRUE(r.insert(PlaylistTree("test4", "", tu4), tu2, true));
-
-    // EXPECT_TRUE(r.move(tu4));
-    // EXPECT_TRUE(r.move(tu4, tu2));
-
-    // EXPECT_TRUE(r.move(tu4, tu2, true));
-    // EXPECT_FALSE(r.move(tu2, tu4, true));
-
-    // EXPECT_TRUE(r.remove(tu4, true));
-    // EXPECT_TRUE(r.remove(tu1));
-    // EXPECT_TRUE(r.remove(tu3, true));
-
-    // EXPECT_FALSE(r.rename("test",tu3));
-    // EXPECT_TRUE(r.rename("test",tu2));
-
-    // PlaylistTree r2{r.serialise()};
-    // EXPECT_FALSE(r2.empty());
+    const auto json = serialise_legacy_container_order(
+        "Session", "Session", root, records);
+    EXPECT_EQ(json.at("uuid").get<Uuid>(), root);
+    EXPECT_EQ(json.at("value").at("uuid").get<Uuid>(), root);
+    EXPECT_EQ(json.at("children").at(0).at("uuid").get<Uuid>(), playlist);
+    EXPECT_EQ(deserialise_legacy_container_order(json), records);
 }
 
-TEST(PlaylistTreeTest2, Test) {
-    Uuid u1 = Uuid::generate();
-    PlaylistTree r("root", "", u1);
+TEST(LegacyContainerOrderTest, IgnoresOldNodeUuid) {
+    const auto actor_uuid = Uuid::generate();
+    auto json = serialise_legacy_container_order(
+        "Playlist", "Playlist", Uuid::generate(),
+        {{actor_uuid, "Divider", "ContainerDivider", "#00FF00FF"}});
+    json["children"][0]["uuid"] = Uuid::generate();
 
-    auto u2 = r.insert(PlaylistItem("test1"));
-    EXPECT_TRUE(u2);
+    const auto records = deserialise_legacy_container_order(json);
+    ASSERT_EQ(records.size(), 1);
+    EXPECT_EQ(records[0].uuid_, actor_uuid);
+}
 
-    auto u3 = r.insert(PlaylistItem("test2"));
-    EXPECT_TRUE(u3);
+TEST(LegacyContainerOrderTest, RejectsGroupsAndNesting) {
+    const auto json = serialise_legacy_container_order(
+        "Session", "Session", Uuid::generate(),
+        {{Uuid::generate(), "Group", "ContainerGroup", "#00000000"}});
+    EXPECT_THROW(deserialise_legacy_container_order(json), std::runtime_error);
 
-    EXPECT_TRUE(r.count(r.uuid()));
-    EXPECT_TRUE(r.count(*u2));
-    EXPECT_TRUE(r.count(*u3));
-
-    auto t2 = *(r.intersect({*u2}));
-
-    EXPECT_TRUE(t2.count(r.uuid()));
-    EXPECT_TRUE(t2.count(*u2));
-    EXPECT_FALSE(t2.count(*u3));
-
-    // EXPECT_TRUE(r.insert(PlaylistTree("test3", "", tu3), tu2, true));
-    // EXPECT_TRUE(r.insert(PlaylistTree("test4", "", tu4), tu2, true));
-
-    // EXPECT_TRUE(r.move(tu4));
-    // EXPECT_TRUE(r.move(tu4, tu2));
-
-    // EXPECT_TRUE(r.move(tu4, tu2, true));
-    // EXPECT_FALSE(r.move(tu2, tu4, true));
-
-    // EXPECT_TRUE(r.remove(tu4, true));
-    // EXPECT_TRUE(r.remove(tu1));
-    // EXPECT_TRUE(r.remove(tu3, true));
-
-    // EXPECT_FALSE(r.rename("test",tu3));
-    // EXPECT_TRUE(r.rename("test",tu2));
-
-    // PlaylistTree r2{r.serialise()};
-    // EXPECT_FALSE(r2.empty());
+    auto nested = serialise_legacy_container_order(
+        "Session", "Session", Uuid::generate(),
+        {{Uuid::generate(), "Playlist", "Playlist", "#00000000"}});
+    nested["children"][0]["children"].push_back(nlohmann::json::object());
+    EXPECT_THROW(deserialise_legacy_container_order(nested), std::runtime_error);
 }

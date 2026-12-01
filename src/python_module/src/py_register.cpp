@@ -42,16 +42,7 @@ namespace py = pybind11;
 using namespace xstudio;
 namespace caf::python {
 
-void register_playlistitem_class(py::module &m, const std::string &name) {
-    // auto str_impl = [](const utility::PlaylistItem& x) { return to_string(x); };
-    py::class_<utility::PlaylistItem>(m, name.c_str())
-        .def(py::init<>())
-        // .def("__str__", str_impl)
-        .def("name", &utility::PlaylistItem::name)
-        .def("type", &utility::PlaylistItem::type)
-        .def("flag", &utility::PlaylistItem::flag)
-        .def("uuid", &utility::PlaylistItem::uuid);
-}
+
 
 void register_abs_class(py::module &m, const std::string &name) {
     auto str_impl = [](const utility::absolute_receive_timeout &x) { return to_string(x); };
@@ -181,53 +172,6 @@ void XSTUDIO_REGISTER_PLUGINdetail_class(py::module &m, const std::string &name)
         .def("uuid", [](const plugin_manager::PluginDetail &x) { return x.uuid_; });
 }
 
-
-void register_playlistcontainer_class(py::module &m, const std::string &name) {
-    auto str_impl = [](const xstudio::utility::UuidTree<xstudio::utility::PlaylistItem> &x) {
-        return to_string(x);
-    };
-    py::class_<xstudio::utility::UuidTree<xstudio::utility::PlaylistItem>>(m, name.c_str())
-        .def(py::init<>())
-        .def("__str__", str_impl)
-        // .def("name", &PlaylistTree::name)
-        // .def("type", &PlaylistTree::type)
-        // .def("flag", &PlaylistTree::flag)
-        // .def("value_uuid", &PlaylistTree::value_uuid)
-        // .def("empty", &PlaylistTree::empty)
-        // .def("size", &PlaylistTree::size)
-        .def("children", &xstudio::utility::UuidTree<xstudio::utility::PlaylistItem>::children)
-        // .def("value", &UuidTree::value)
-        .def(
-            "name",
-            [](const xstudio::utility::UuidTree<xstudio::utility::PlaylistItem> &x) {
-                return x.value().name();
-            })
-        .def(
-            "value_uuid",
-            [](const xstudio::utility::UuidTree<xstudio::utility::PlaylistItem> &x) {
-                return x.value().uuid();
-            })
-        .def("uuid", [](const xstudio::utility::UuidTree<xstudio::utility::PlaylistItem> &x) {
-            return x.uuid();
-        });
-}
-
-
-void register_playlisttree_class(py::module &m, const std::string &name) {
-    auto str_impl = [](const utility::PlaylistTree &x) { return to_string(x); };
-    py::class_<utility::PlaylistTree>(m, name.c_str())
-        .def(py::init<>())
-        .def("__str__", str_impl)
-        .def("name", &utility::PlaylistTree::name)
-        .def("type", &utility::PlaylistTree::type)
-        .def("flag", &utility::PlaylistTree::flag)
-        .def("value_uuid", &utility::PlaylistTree::value_uuid)
-        .def("empty", &utility::PlaylistTree::empty)
-        .def("size", &utility::PlaylistTree::size)
-        .def("children", &utility::PlaylistTree::children)
-        // .def("value", &UuidTree::value)
-        .def("uuid", &utility::PlaylistTree::uuid);
-}
 
 void register_thumbnailbuffer_class(py::module &m, const std::string &name) {
     py::class_<thumbnail::ThumbnailBuffer, std::shared_ptr<thumbnail::ThumbnailBuffer>>(

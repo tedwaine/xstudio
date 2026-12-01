@@ -131,28 +131,6 @@ TEST(MediaReferenceSerializerTest, Test) {
     EXPECT_EQ(u1, u2) << "Creation from string should be equal";
 }
 
-TEST(PlaylistTreeSerializerTest, Test) {
-    fixture f;
-
-    binary_serializer::container_type buf;
-    binary_serializer bs{f.system, buf};
-    PlaylistTree u1("Test Tree");
-    u1.insert(PlaylistItem("test2"));
-    PlaylistTree u2;
-
-    // EXPECT_NE(u1, u2);
-    EXPECT_EQ(u1, u1);
-
-    auto e = bs.apply(u1);
-    EXPECT_TRUE(e) << "unable to serialize" << to_string(bs.get_error()) << std::endl;
-
-    binary_deserializer bd{f.system, buf};
-    e = bd.apply(u2);
-    EXPECT_TRUE(e) << "unable to deserialize" << to_string(bd.get_error()) << std::endl;
-
-    EXPECT_EQ(u1, u2) << "Creation from string should be equal";
-}
-
 TEST(UriSerializerTest, Test) {
     fixture f;
 

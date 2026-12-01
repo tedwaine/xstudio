@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <array>
 #include <limits>
 #include <caf/actor_registry.hpp>
 
@@ -86,10 +87,17 @@ GradingColourOperator::update_shader_uniforms(const media_reader::ImageBufPtr &i
     uniforms_dict["grade_count"] = 0;
     uniforms_dict["tool_active"] = false;
 
-    if (bypass_) {
-        return uniforms_dict;
-    }
+    // Samplers of the 'masks' array that don't get a mask texture bound to them
+    // (see GradingMaskRenderer::render_grading_data_masks) must be explicitly
+    // initialised, otherwise the macOS GL driver warns about an unloadable
+    // texture on a unit it picks for the unset samplers.
+    constexpr size_t max_masks = 8;
+    std::array<bool, max_masks> has_mask_texture{};
 
+    for (size_t i = 0; i < max_masks; ++i) {
+        uniforms_dict[fmt::format("masks[{}]", i)] = 0;
+    }
+    
     size_t grade_count = 0;
     auto active_grades = get_active_grades(image);
     for (const auto grade_info : active_grades) {
@@ -105,6 +113,9 @@ GradingColourOperator::update_shader_uniforms(const media_reader::ImageBufPtr &i
         uniforms_dict[grade_str + "color_space"] =
             grade_data->colour_space() == "compositing_log" ? 1 : 0;
         uniforms_dict[grade_str + "mask_active"] = !grade_data->mask().empty();
+        if (grade_count < max_masks) {
+            has_mask_texture[grade_count] = !grade_data->mask().empty();
+        }
 
         // NOTE (Ted) ..
         // When grade_data->mask_editing() is true, the mask is drawn applied
@@ -146,6 +157,12 @@ GradingColourOperator::update_shader_uniforms(const media_reader::ImageBufPtr &i
     if (grade_count) {
         uniforms_dict["grade_count"] = grade_count;
         uniforms_dict["tool_active"] = true;
+    }
+
+    for (size_t i = 0; i < max_masks; ++i) {
+        if (!has_mask_texture[i]) {
+            uniforms_dict[fmt::format("masks[{}]", i)] = 0;
+        }
     }
 
     // std::cerr << uniforms_dict.dump() << "\n";

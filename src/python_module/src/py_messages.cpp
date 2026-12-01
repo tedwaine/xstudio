@@ -33,7 +33,6 @@ namespace caf::python {
 extern void register_abs_class(py::module &m, const std::string &name);
 extern void register_uuid_class(py::module &m, const std::string &name);
 extern void XSTUDIO_REGISTER_PLUGINdetail_class(py::module &m, const std::string &name);
-extern void register_playlisttree_class(py::module &m, const std::string &name);
 extern void register_thumbnailbuffer_class(py::module &m, const std::string &name);
 extern void register_streamdetail_class(py::module &m, const std::string &name);
 extern void register_timecode_class(py::module &m, const std::string &name);
@@ -164,8 +163,6 @@ void py_config::add_messages() {
         "AVFrameID", "xstudio::media::AVFrameID", &register_mediapointer_class);
     add_message_type<media::MediaKey>(
         "MediaKey", "xstudio::media::MediaKey", &register_mediakey_class);
-    add_message_type<utility::PlaylistTree>(
-        "PlaylistTree", "xstudio::utility::PlaylistTree", &register_playlisttree_class);
     add_message_type<utility::Timecode>(
         "Timecode", "xstudio::utility::Timecode", &register_timecode_class);
     add_message_type<utility::TimeSourceMode>(

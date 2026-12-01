@@ -380,16 +380,6 @@ class SESSION_QML_EXPORT SessionModel : public caf::mixin::actor_object<JSONTree
         return insertRows(row, count, type, rate, name, parent, true);
     }
 
-    static nlohmann::json sessionTreeToJson(
-        const utility::PlaylistTree &tree,
-        caf::actor_system &sys,
-        const utility::UuidActorMap &uuid_actors);
-
-    static nlohmann::json playlistTreeToJson(
-        const utility::PlaylistTree &tree,
-        caf::actor_system &sys,
-        const utility::UuidActorMap &uuid_actors);
-
     static nlohmann::json
     containerDetailToJson(const utility::ContainerDetail &detail, caf::actor_system &sys);
 

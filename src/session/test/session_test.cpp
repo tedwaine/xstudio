@@ -22,8 +22,17 @@ TEST(SessionTest, Test) {
     s.set_media_rate(FrameRate(1.0 / 30.0));
     EXPECT_EQ(s.media_rate().to_seconds(), FrameRate(1.0 / 30.0).to_seconds());
 
+    const auto first  = Uuid::generate();
+    const auto second = Uuid::generate();
+    EXPECT_TRUE(s.insert_container(first));
+    EXPECT_TRUE(s.insert_container(second, first));
+    EXPECT_TRUE(s.move_container(first));
+    EXPECT_EQ(s.containers(), UuidVector({second, first}));
+    EXPECT_TRUE(s.remove_container(second));
+
     Session s2{s.serialise()};
     EXPECT_EQ(s2.name(), "test");
-    EXPECT_TRUE(s2.empty());
+    EXPECT_TRUE(s2.has_container(first));
+    EXPECT_EQ(s2.containers(), UuidVector({first}));
     EXPECT_EQ(s2.media_rate().to_seconds(), FrameRate(1.0 / 30.0).to_seconds());
 }

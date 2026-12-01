@@ -69,24 +69,20 @@ namespace playlist {
         void copy_container(
             const std::vector<utility::Uuid> &cuuids,
             caf::actor bookmarks,
-            caf::typed_response_promise<utility::CopyResult> rp) const;
+            caf::typed_response_promise<utility::CopyResult> rp);
 
-        utility::UuidActorVector
-        copy_tree(utility::UuidTree<utility::PlaylistItem> &tree) const;
-        utility::UuidActorVector
-        get_containers(utility::UuidTree<utility::PlaylistItem> &tree) const;
         void duplicate_container(
             caf::typed_response_promise<utility::UuidVector> rp,
             const utility::Uuid &uuid,
             const utility::Uuid &uuid_before = utility::Uuid(),
             const bool into                  = false);
-        void duplicate_tree(utility::UuidTree<utility::PlaylistItem> &tree);
-        void notify_tree(const utility::UuidTree<utility::PlaylistItem> &tree);
         // void load_from_path(const caf::uri &path, const bool recursive=true);
         void open_media_readers();
         void open_media_reader(caf::actor media_actor);
         void send_content_changed_event(const bool queue = true);
         void sort_by_media_display_info(const int sort_column_index, const bool ascending);
+        std::vector<utility::LegacyContainerRecord> legacy_container_records() const;
+        utility::JsonStore container_model_json() const;
 
         void duplicate(
             caf::typed_response_promise<utility::UuidActor> rp,
