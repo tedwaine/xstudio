@@ -22,6 +22,7 @@ class AttributeWatcherActor : public utility::ObjectActor {
         caf::actor_config &cfg,
         const utility::PropertyMap &attribute_data,
         const utility::Uuid &attribute_uuid,
+        const std::string &module_name,
         caf::actor module);
 
     void on_exit() override;

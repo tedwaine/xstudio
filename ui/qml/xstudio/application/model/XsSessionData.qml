@@ -21,7 +21,6 @@ Item {
         rootActor: inspectedContainerActor
         property var selectedMediaUuids: values.selectedMediaRole
         function setMediaSelection(selectedMedia) {
-            console.log("Setting media selection to: ", selectedMedia);
             values.selectedMediaRole = selectedMedia
         }
     }

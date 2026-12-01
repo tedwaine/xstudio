@@ -425,17 +425,7 @@ ApplicationWindow {
             conformTool__ = conform_tool_loader.item
         }
     }
-
-    // inhibit screensaver on playback
-    Connections {
-        target: sessionData.current_playhead
-        function onPlayingChanged() {
-            if(sessionData.current_playhead.playing)
-                Future.promise(helpers.inhibitScreenSaverFuture()).then(function(result){})
-            else
-                Future.promise(helpers.inhibitScreenSaverFuture(false)).then(function(result){})
-        }
-   }
+    
     XsPreference {
         id: stopPlaybackOnMinimise
         path: "/ui/qml/stop_playing_when_not_visible"
@@ -445,13 +435,13 @@ ApplicationWindow {
     onVisibilityChanged: (visibility)=> {
         if(visibility == 3) {
             if (stopPlaybackOnMinimise.value) {
-                sessionData.current_playhead.playing = false
+                currentPlayhead.playing = false
             }
             // we must still disable screensaver inhibition if xstudio goes
             // offscreen otherwise security lock-out on user inactivity won't
             // happen while xstudio continues to play in the background
             Future.promise(helpers.inhibitScreenSaverFuture(false)).then(function(result){})
-        } else if (sessionData.current_playhead.playing) {
+        } else if (currentPlayheadPlaying) {
             Future.promise(helpers.inhibitScreenSaverFuture()).then(function(result){})
         }
     }
@@ -492,14 +482,19 @@ ApplicationWindow {
     property var sessionPath: the_session.values.pathRole
     property var sessionPathNative: sessionPath ? helpers.pathFromURL(sessionPath) : ""
 
-    onSessionPathChanged: {
-        console.log("Session path changed: " + sessionPath)
-    }
-
     property var child_dividers: []
 
     property var layouts_model
     property var layouts_model_root_index
+
+    // inhibit screensaver on playback
+    property var currentPlayheadPlaying: currentPlayhead.playing
+    onCurrentPlayheadPlayingChanged: {
+        if(currentPlayheadPlaying)
+            Future.promise(helpers.inhibitScreenSaverFuture()).then(function(result){})
+        else
+            Future.promise(helpers.inhibitScreenSaverFuture(false)).then(function(result){})
+    }
 
     XsSessionFunctions {
         id: sessionFunctions

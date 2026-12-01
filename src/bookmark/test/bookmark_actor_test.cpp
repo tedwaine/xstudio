@@ -186,9 +186,9 @@ TEST(BookmarkActorTest, BookmarkChildrenTrackAdditionAndExitInAncestorSnapshots)
     fixture f;
     const auto manager_uuid = Uuid::generate();
     const auto manager = f.self->spawn<BookmarksActor>(manager_uuid);
-    const auto root = f.self->spawn<ObjectActor>("root", Uuid::generate());
+    const auto root = f.self->spawn<ObjectActor>("test", "root", Uuid::generate());
     const auto sibling_uuid = Uuid::generate();
-    const auto sibling = f.self->spawn<ObjectActor>("sibling", sibling_uuid);
+    const auto sibling = f.self->spawn<ObjectActor>("test", "sibling", sibling_uuid);
     ActorCleanup cleanup{f.self, {root, sibling, manager}};
     EXPECT_TRUE(request_receive_wait<bool>(
         *f.self, root, 5s, add_children_atom_v, UuidActor(sibling_uuid, sibling)));

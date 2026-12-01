@@ -29,7 +29,7 @@ allowing us to automatically update the UI and other dependent components.
 class ObjectActor : public caf::event_based_actor {
 public:
 
-    ObjectActor(caf::actor_config &cfg, const std::string &name="", const utility::Uuid &uuid = utility::Uuid());
+    ObjectActor(caf::actor_config &cfg, const std::string &type, const std::string &name="", const utility::Uuid &uuid = utility::Uuid());
 
     virtual ~ObjectActor() = default;
 

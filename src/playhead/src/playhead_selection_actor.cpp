@@ -17,7 +17,7 @@ using namespace caf;
 
 PlayheadSelectionActor::PlayheadSelectionActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor monitored_playlist)
-    : utility::ObjectActor(cfg),
+    : utility::ObjectActor(cfg, "PlayheadSelectionActor"),
       PlayheadSelection(static_cast<utility::JsonStore>(jsn["base"])),
       playlist_(std::move(monitored_playlist)) {
 
@@ -32,7 +32,7 @@ PlayheadSelectionActor::PlayheadSelectionActor(
 
 PlayheadSelectionActor::PlayheadSelectionActor(
     caf::actor_config &cfg, const std::string &name, caf::actor monitored_playlist)
-    : utility::ObjectActor(cfg, name),
+    : utility::ObjectActor(cfg, "PlayheadSelectionActor", name),
       PlayheadSelection(name, "PlayheadSelection"),
       playlist_(std::move(monitored_playlist)) {
     init();
@@ -278,7 +278,6 @@ void PlayheadSelectionActor::select_media(
 
     // build list of selected / deselected
 
-    spdlog::warn("select_media ");
     // for(const auto &i: media_uuids)
     //     spdlog::warn("{}", to_string(i));
 
@@ -499,7 +498,6 @@ void PlayheadSelectionActor::insert_actor(
 
 void PlayheadSelectionActor::update_selection_indeces() {
 
-    spdlog::warn("Updating selection indices");
     set_data_value(session::selectedMediaRole, PlayheadSelection::items_vec());
 
      // fetch all the media in the playlist
@@ -523,7 +521,6 @@ void PlayheadSelectionActor::update_selection_indeces() {
                             .send(item);
                     }
                 }
-                spdlog::warn("Finished select_media ");
             },
             [=](error &err) mutable {
                 log_caf_error(err, spdlog::level::err);

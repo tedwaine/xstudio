@@ -50,9 +50,7 @@ Item{
     signal frameSelectedMedia()
 
     // object in which to store container scroll positions
-    property var scrollKeeper
-    Component.onCompleted: scrollKeeper = new Object()
-
+    property var scrollKeeper: {}
 
     /**************************************************************
     HotKeys

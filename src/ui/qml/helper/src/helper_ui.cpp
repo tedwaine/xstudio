@@ -181,6 +181,10 @@ nlohmann::json xstudio::ui::qml::qvariant_to_json(const QVariant &var) {
     case QMetaType::QByteArray:
         return nlohmann::json::parse(var.toByteArray().toStdString());
         break;
+    case QMetaType::QVector4D: {
+        auto p = var.value<QVector4D>();
+        return nlohmann::json(Imath::V4f(p.x(), p.y(), p.z(), p.w()));
+    } break;
     case QMetaType::QVariantMap: {
         const QVariantMap m = var.toMap();
         auto rt             = R"({})"_json;

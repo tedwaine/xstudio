@@ -38,7 +38,8 @@ AttributeWatcherActor::AttributeWatcherActor(
     caf::actor_config &cfg,
     const utility::PropertyMap &attribute_data,
     const utility::Uuid &attribute_uuid,
-    caf::actor module): utility::ObjectActor(cfg, to_string(attribute_uuid)), attribute_uuid_(attribute_uuid), module(module) {
+    const std::string &module_name,
+    caf::actor module): utility::ObjectActor(cfg, "AttributeWatcherActor", module_name+"_"+to_string(attribute_uuid)), attribute_uuid_(attribute_uuid), module(module) {
     for (const auto &p: attribute_data) {
         // Process each role data entry here
         set_data_value(p.first, p.second);
@@ -83,8 +84,9 @@ Module::Module(const std::string name, const utility::Uuid &uuid)
 
 Module::~Module() {
 
-    disconnect_from_ui();
+    parent_actor_exiting();
     keypress_monitor_actor_ = caf::actor();
+    
 }
 
 void Module::parent_actor_exiting() {
@@ -2517,6 +2519,7 @@ void Module::register_attribute_in_ui_models(Attribute *attr) {
             attr->set_watcher(sys->spawn<AttributeWatcherActor>(
                 attr->data_map(),
                 attr->uuid(),
+                Module::name(),
                 self()));
         }
 

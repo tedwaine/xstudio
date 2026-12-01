@@ -229,7 +229,7 @@ void blocking_loader_other(
 
 PlaylistActor::PlaylistActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, const caf::actor &session)
-    : xstudio::utility::ObjectActor(cfg),
+    : xstudio::utility::ObjectActor(cfg, "PlaylistActor"),
       Playlist(JsonStore(jsn.at("base"))),
       session_(caf::actor_cast<caf::actor_addr>(session)) {
     // deserialize actors..
@@ -349,7 +349,7 @@ PlaylistActor::PlaylistActor(
     const std::string &name,
     const utility::Uuid &uuid,
     const caf::actor &session)
-    : xstudio::utility::ObjectActor(cfg),
+    : xstudio::utility::ObjectActor(cfg, "PlaylistActor", name, uuid),
       Playlist(name),
       session_(caf::actor_cast<caf::actor_addr>(session)) {
 
@@ -2120,8 +2120,9 @@ void PlaylistActor::init() {
     // media items in this playlist. This allows us to separate from other children, namely sub-containers
     // like Subset, COntactSheet, Timeline etc.
     const auto media_list_uuid = utility::Uuid::generate();
-    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::ObjectActor>("Media List", media_list_uuid));
+    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::ObjectActor>("MediaList", "Media List", media_list_uuid));
     add_child(utility::UuidActor(media_list_uuid, media_list_));
+    link_to(media_list_.actor());
 
     // we need to add media already added to the PlaylistActor (in the constructor) to the media_list_ (if any)
     utility::UuidActorVector all_media;
@@ -2131,8 +2132,9 @@ void PlaylistActor::init() {
     anon_mail(utility::add_children_atom_v, all_media).send(media_list_);
 
     const auto child_containers_uuid = utility::Uuid::generate();
-    child_containers_ = utility::UuidActor(child_containers_uuid, spawn<utility::ObjectActor>("Child Containers", child_containers_uuid));
+    child_containers_ = utility::UuidActor(child_containers_uuid, spawn<utility::ObjectActor>("ChildContainers", "Child Containers", child_containers_uuid));
     add_child(utility::UuidActor(child_containers_uuid, child_containers_));
+    link_to(child_containers_.actor());
 
     // Add all child containers (that may have been added in the constructor if the PlaylistActor
     // was constructed from JsonStore serialisation) to the child_containers_ ObjectActor.

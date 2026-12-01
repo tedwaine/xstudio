@@ -26,7 +26,15 @@ Item {
             return
         if (!previous)
             previous = inspectedContainerActor
-        scrollKeeper[previous] = contentY
+
+        if (scrollKeeper) {
+            let v = scrollKeeper
+            v[previous] = contentY
+            scrollKeeper = v
+        } else {
+            scrollKeeper = {previous: contentY}
+        }
+
         if (typeof scrollKeeper == "object" && scrollKeeper.hasOwnProperty(inspectedContainerActor)) {
              callbackTimer.setTimeout(function() { return function() {
                 contentY = scrollKeeper[inspectedContainerActor]

@@ -119,7 +119,7 @@ utility::UuidVector to_uuid_vector(const utility::UuidActorVector &v) {
 
 
 PlayheadActor::PlayheadActor(caf::actor_config &cfg, const std::string &name)
-    : utility::ObjectActor(cfg, name),
+    : utility::ObjectActor(cfg, "PlayheadActor", name),
       PlayheadBase(name, std::move(utility::Uuid::generate())),
       offscreen_only_(true),
       audio_path_(NO_AUDIO) {
@@ -137,7 +137,7 @@ PlayheadActor::PlayheadActor(
     caf::actor playlist_selection,
     const utility::Uuid uuid,
     caf::actor_addr parent_playlist)
-    : utility::ObjectActor(cfg, name, uuid),
+    : utility::ObjectActor(cfg, "PlayheadActor", name, uuid),
       PlayheadBase(name, uuid),
       parent_playlist_(std::move(parent_playlist)),
       audio_path_(audio_path) {
@@ -204,7 +204,7 @@ void PlayheadActor::init() {
     // ensure we have a source and a child playhead, due to many messages
     // delagated to the child playhead
     empty_clip_ = utility::UuidActor(utility::Uuid::generate(), spawn<media::MediaActor>());
-    // link_to(empty_clip_.actor());
+    link_to(empty_clip_.actor());
     make_child_playhead(empty_clip_);
     switch_key_playhead(0);
 
@@ -250,6 +250,7 @@ void PlayheadActor::init() {
             attr_watcher = utility::UuidActor(attr->uuid(), spawn<module::AttributeWatcherActor>(
                 attr->data_map(),
                 attr->uuid(),
+                Module::name(),
                 caf::actor_cast<caf::actor>(this)));
             attr->set_watcher(attr_watcher.actor());
             link_to(attr_watcher.actor());

@@ -27,8 +27,8 @@ Item {
     id: control
     width: crosshair_size
     height: crosshair_size
-    x: wipe_position.x*parent.width-crosshair_size/2
-    y: wipe_position.y*parent.height-crosshair_size/2
+    x: wipe_position ? wipe_position.x*parent.width-crosshair_size/2 : 0
+    y: wipe_position ? wipe_position.y*parent.height-crosshair_size/2 : 0
     property bool hovered: ma.containsMouse || ma.pressed
 
     visible: title == viewportPlayhead.compare_mode && viewportPlayhead.numSubPlayheads > 1
@@ -85,9 +85,7 @@ Item {
                     var pt = mapToItem(view, mouse.x-x0, mouse.y-y0);
                     pt.x = Math.max(0.01, Math.min(0.99, pt.x/view.width))
                     pt.y = Math.max(0.01, Math.min(0.99, pt.y/view.height))
-                    var a = wipe_position
-                    a.x = pt.x
-                    a.y = pt.y
+                    var a = Qt.vector4d(pt.x, pt.y, 0.0, 1)
                     wipe_position = a
                 }
             }

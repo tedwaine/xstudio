@@ -520,7 +520,7 @@ SessionActor::~SessionActor() { spdlog::debug("{}", __PRETTY_FUNCTION__); }
 
 SessionActor::SessionActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, const caf::uri &path)
-    : utility::ObjectActor(cfg), Session(static_cast<utility::JsonStore>(jsn["base"]), path) {
+    : utility::ObjectActor(cfg, "SessionActor"), Session(static_cast<utility::JsonStore>(jsn["base"]), path) {
     // deserialize actors..
     // and inject into maps..
 
@@ -613,7 +613,7 @@ SessionActor::SessionActor(
 }
 
 SessionActor::SessionActor(caf::actor_config &cfg, const std::string &name)
-    : utility::ObjectActor(cfg), Session(name) {
+    : utility::ObjectActor(cfg, "SessionActor", name), Session(name) {
 
     try {
 
@@ -657,7 +657,7 @@ void SessionActor::init() {
 
     // This object actor acts as the root for all playlists within the session.
     const utility::Uuid root_uuid = utility::Uuid::generate();
-    playlists_root_ = utility::UuidActor(root_uuid, spawn<utility::ObjectActor>("PlaylistsRoot", root_uuid));
+    playlists_root_ = utility::UuidActor(root_uuid, spawn<utility::ObjectActor>("PlaylistsRoot", "PlaylistsRoot", root_uuid));
     add_child(playlists_root_);
     link_to(playlists_root_.actor());
 

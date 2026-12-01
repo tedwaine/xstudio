@@ -47,7 +47,7 @@ caf::message_handler MediaSourceActor::default_event_handler() {
 }
 
 MediaSourceActor::MediaSourceActor(caf::actor_config &cfg, const JsonStore &jsn)
-    : utility::ObjectActor(cfg), MediaSource(static_cast<JsonStore>(jsn["base"])), parent_() {
+    : utility::ObjectActor(cfg, "MediaSourceActor"), MediaSource(static_cast<JsonStore>(jsn["base"])), parent_() {
     if (not jsn.count("store") or jsn["store"].is_null()) {
         json_store_ = spawn<json_store::JsonStoreActor>(
             utility::Uuid::generate(),
@@ -107,7 +107,7 @@ MediaSourceActor::MediaSourceActor(
     const utility::FrameRate &rate,
     const utility::Uuid &uuid,
     const utility::JsonStore &initial_json)
-    : utility::ObjectActor(cfg, name, uuid), MediaSource(name, _uri, frame_list), parent_() {
+    : utility::ObjectActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, _uri, frame_list), parent_() {
     if (not uuid.is_null())
         MediaSource::set_uuid(uuid);
 
@@ -132,7 +132,7 @@ MediaSourceActor::MediaSourceActor(
     const utility::FrameRate &rate,
     const utility::Uuid &uuid,
     const utility::JsonStore &initial_json)
-    : utility::ObjectActor(cfg, name, uuid), MediaSource(name, _uri), parent_() {
+    : utility::ObjectActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, _uri), parent_() {
     if (not uuid.is_null())
         MediaSource::set_uuid(uuid);
     json_store_ = spawn<json_store::JsonStoreActor>(
@@ -156,7 +156,7 @@ MediaSourceActor::MediaSourceActor(
     const utility::Uuid &uuid,
     const utility::JsonStore &initial_json)
 
-    : utility::ObjectActor(cfg, name, uuid), MediaSource(name, media_reference), parent_() {
+    : utility::ObjectActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, media_reference), parent_() {
     if (not uuid.is_null())
         MediaSource::set_uuid(uuid);
     MediaSource::set_reader(reader);

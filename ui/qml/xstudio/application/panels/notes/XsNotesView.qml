@@ -296,9 +296,6 @@ Item{
         showHidden: true
         depth: dropdownNoteScope.currentIndex
         mediaOrder: filteredmediaModelData.visibleMediaUUIDs
-        onMediaOrderChanged: {
-            console.log("Media order changed:", filteredmediaModelData.visibleMediaUUIDs)
-        }
     }
 
 }
