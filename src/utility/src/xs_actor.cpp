@@ -5,17 +5,14 @@
 using namespace xstudio::utility;
 namespace {
     std::string get_name(const ObjectDataTree &node) {
+        auto t = node.get_data_value<std::string>(xstudio::session::typeRole);
         auto n = node.get_data_value<std::string>(xstudio::session::nameRole);
-        return n ? *n : "";
+        return (n ? *n : "") + (t ? " (" + *t + ")" : "");
 }
-
-static int count = 0;
-static std::mutex count_mutex;
-std::map<caf::actor, std::string> actor_names;
 
 }
 
-ObjectActor::ObjectActor(caf::actor_config &cfg, const std::string &name, const Uuid &uuid) : caf::event_based_actor(cfg) {
+ObjectActor::ObjectActor(caf::actor_config &cfg, const std::string &type, const std::string &name, const Uuid &uuid) : caf::event_based_actor(cfg) {
 
     properties_events_group_ = spawn<broadcast::BroadcastActor>(this);
     link_to(properties_events_group_);
@@ -23,29 +20,16 @@ ObjectActor::ObjectActor(caf::actor_config &cfg, const std::string &name, const 
     // Note - derived classes that are containers, for example, will
     // set the name and uuid in their own constructors therefore 
     // overwriting these values
+    set_data_value(session::typeRole, type);
     set_data_value(session::nameRole, name);
     set_data_value(session::uuidRole, uuid);
     set_data_value(session::actorRole, caf::actor_cast<caf::actor_addr>(this));
 
-    /*td::lock_guard<std::mutex> lock(count_mutex);
-    ++count;
-    std::cout << "Created ObjectActor with name: " << name << " (count: " << count << ")" << std::endl;    
-    actor_names[caf::actor_cast<caf::actor>(this)] = name;*/
 }
 
 void ObjectActor::on_exit() {
 
-    /*std::lock_guard<std::mutex> lock(count_mutex);
-    std::cout << "Exiting ObjectActor with name: " << get_name(full_tree_state_) << " (count: " << count << ")" << std::endl;
-    --count;    
     children_.clear();
-    for (const auto &cf: actor_names) {
-        std::cout << "Remaining ObjectActor with name: " << cf.second << std::endl;
-    }
-    actor_names.erase(actor_names.find(caf::actor_cast<caf::actor>(this)));*/
-
-
-
     properties_events_group_ = caf::actor();
     full_tree_state_.clear();
 
@@ -363,11 +347,6 @@ caf::message_handler ObjectActor::private_message_handler() {
             try {
 
                 if (request_to_set_data_value(key, value)) {
-
-                    if (key == session::selectionIndexRole) {
-                        std::cerr << get_name(full_tree_state_) << " ";
-                    }
-
                     // broadcast the property change up the tree
                     mail(event_atom_v, property_atom_v, std::vector<int>(), key, value).send(properties_events_group_);
                     result = true;

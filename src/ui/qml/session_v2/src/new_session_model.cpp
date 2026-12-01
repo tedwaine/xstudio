@@ -106,6 +106,10 @@ namespace {
         case QMetaType::QUrl:
             return std::make_shared<const std::any>(UriFromQUrl(var.toUrl()));
             break;
+        case QMetaType::QVector4D: {
+            auto p = var.value<QVector4D>();
+            return std::make_shared<const std::any>(Imath::V4f(p.x(), p.y(), p.z(), p.w()));
+        } break;
         case QMetaType::QColor: {
             auto c = var.value<QColor>();
             return std::make_shared<const std::any>(ColourTriplet(
@@ -235,6 +239,11 @@ namespace {
             img[1] = vec.y;
             img[2] = vec.z;
             return img;
+        }
+        if (a.type() == typeid(Imath::V4f)) {
+            const auto &vec = std::any_cast<const Imath::V4f &>(a);
+            QVector4D pt(vec.x, vec.y, vec.z, vec.w);
+            return pt;
         }
         std::cerr << "Bailing out, unknown type: " << a.type().name() << std::endl;
 
@@ -668,7 +677,7 @@ QModelIndex UIDataModel::searchRecursive(const QVariant &value, const QString &r
     return {};
 }
 
-QString UIDataModel::getJSON(const QModelIndex &index, const QString &path) const {
+QVariant UIDataModel::getJSON(const QModelIndex &index, const QString &path) const {
 
     const ObjectDataTree *node = node_from_index(index);
     if (!node)
@@ -683,10 +692,10 @@ QString UIDataModel::getJSON(const QModelIndex &index, const QString &path) cons
         std::string path_string = StdFromQString(path);
         auto jsn = request_receive<JsonStore>(
             *sys, caf::actor_cast<caf::actor>(*actor), json_store::get_json_atom_v, path_string);
-        return QString::fromStdString(jsn.dump());
+        return mapFromValue(jsn);
 
     } catch (const std::exception &err) {
-        qDebug() << "Exception while getting JSON:" << err.what();
+        spdlog::debug("Exception in UIDataModel::getJSON: {}", err.what());
     }
     return {};
 

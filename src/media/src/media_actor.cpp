@@ -71,7 +71,7 @@ void MediaActor::deserialise(const JsonStore &jsn) {
 }
 
 MediaActor::MediaActor(caf::actor_config &cfg, const JsonStore &jsn, const bool async)
-    : utility::ObjectActor(cfg), Media(JsonStore(jsn.at("base"))) {
+    : utility::ObjectActor(cfg, "MediaActor"), Media(JsonStore(jsn.at("base"))) {
 
     init();
 
@@ -89,7 +89,7 @@ MediaActor::MediaActor(
     const std::string &name,
     const utility::Uuid &uuid,
     const utility::UuidActorVector &srcs)
-    : utility::ObjectActor(cfg, name, uuid), Media(name) {
+    : utility::ObjectActor(cfg, "MediaActor", name, uuid), Media(name) {
 
     if (not uuid.is_null())
         Media::set_uuid(uuid);
@@ -947,6 +947,7 @@ caf::message_handler MediaActor::message_handler() {
             auto changed      = false;
             if (flag and Media::flag() != *flag) {
                 changed = true;
+                set_data_value(session::flagColourRole, *flag);
                 Media::set_flag(*flag);
             }
 
@@ -2331,9 +2332,6 @@ bool MediaActor::request_to_set_data_value(const int key, const utility::AnyPtr 
         return false;
     }
     bool r = ObjectActor::request_to_set_data_value(key, value);
-    if (key == session::selectionIndexRole && r) {
-        std::cerr << this << " ";
-    }
     return r;
 }
     

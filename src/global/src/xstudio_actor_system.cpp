@@ -195,7 +195,6 @@ caf::actor CafActorSystem::__global_actor(
             global_actor_ = self->spawn<global::GlobalActor>(prefs, embedded_python, read_only);
         }
 
-        std::cerr << to_string(global_actor_) << std::endl;
         // at this stage we ensure that a 'studio' actor (that manages sessions)
         // exists
 
@@ -218,7 +217,7 @@ CafActorSystem::~CafActorSystem() {
 
     // Uncomment to help debug case where shutdown is not clean and
     // actors are not exiting
-//#ifdef _WIN32
+#ifdef _WIN32
     // TO DO - Windows build not exiting cleanly. Need to fix.
     while (the_system_->registry().running()) {
         std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -233,7 +232,7 @@ CafActorSystem::~CafActorSystem() {
         }
         ct++;
     }
-//#endif
+#endif
 
     // The caf actors should only clear up when they have completed doing any
     // work still pending. For example, saving a session or saving the current
