@@ -10,7 +10,7 @@ def capitalise(session):
            session (object): Session object.
     """
 
-    children = session.playlist_tree.children
+    children = session.containers
 
     for i in children:
         session.rename_container(i.name.capitalize(), i)

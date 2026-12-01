@@ -15,7 +15,7 @@ def animate_flags(session, cycles=100):
            cycles (int): Run for this many cycles.
     """
 
-    children = session.playlist_tree.children
+    children = session.containers
 
     for i in range(0, cycles):
         session.reflag_container(

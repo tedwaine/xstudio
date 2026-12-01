@@ -152,9 +152,6 @@ default_python_class_init(py::module &m, const std::string &name) {
     py::class_<T>(m, name.c_str());
 }
 
-void register_playlistitem_class(py::module &m, const std::string &name);
-void register_playlistcontainer_class(py::module &m, const std::string &name);
-
 class py_config : public caf::actor_system_config {
   public:
     std::string pre_run;
@@ -165,11 +162,6 @@ class py_config : public caf::actor_system_config {
         auto i = parse(argc, argv);
 
         add_types();
-
-        register_funs_.push_back(
-            [=](py::module &m) { register_playlistitem_class(m, "PlaylistItem"); });
-        register_funs_.push_back(
-            [=](py::module &m) { register_playlistcontainer_class(m, "PlaylistItemTree"); });
 
         add_atoms();
         add_messages();

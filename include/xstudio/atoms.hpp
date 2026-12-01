@@ -80,7 +80,6 @@ namespace utility {
     class JsonStore;
     class MediaReference;
     class Notification;
-    class PlaylistTree;
     class Timecode;
     class UuidActor;
 
@@ -289,7 +288,6 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_simple_types, FIRST_CUSTOM_ID)
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::FrameRateDuration))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::JsonStore))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::MediaReference))
-    CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::PlaylistTree))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::time_point))
 #ifndef __linux__
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::sys_time_point))

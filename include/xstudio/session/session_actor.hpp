@@ -43,19 +43,12 @@ class SessionActor : public xstudio::utility::ObjectActor, protected Session {
         const utility::Uuid &uuid_before,
         const bool into);
 
-    void duplicate_container(
-        caf::typed_response_promise<utility::UuidVector> rp,
-        const utility::UuidTree<utility::PlaylistItem> &tree,
+    utility::UuidVector duplicate_containers(
+        const utility::UuidVector &containers,
         caf::actor source_session,
         const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false,
         const bool rename                = true,
         const bool kill_source           = false);
-
-    void duplicate_tree(
-        utility::UuidTree<utility::PlaylistItem> &tree,
-        caf::actor source_session,
-        const bool rename = false);
 
     void create_playlist(
         caf::typed_response_promise<std::pair<utility::Uuid, utility::UuidActor>> &rp,
@@ -87,6 +80,10 @@ class SessionActor : public xstudio::utility::ObjectActor, protected Session {
     void associate_bookmarks(caf::typed_response_promise<int> &rp);
 
     void sync_to_json_store(caf::typed_response_promise<bool> &rp);
+    std::vector<utility::LegacyContainerRecord> legacy_container_records() const;
+    std::vector<utility::LegacyContainerRecord> legacy_container_records(
+        const utility::UuidVector &containers) const;
+    utility::JsonStore container_model_json() const;
 
     [[nodiscard]] std::string get_next_name(const std::string &name_template) const;
 

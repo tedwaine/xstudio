@@ -32,5 +32,5 @@ def test_media_stream(spawn):
     assert pl.remove_media(m) == True
     assert s.remove_container(pl_uuid) == True
 
-    assert s.playlist_tree.empty == True
+    assert len(s.containers) == 0
 

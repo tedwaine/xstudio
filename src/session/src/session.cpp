@@ -10,7 +10,6 @@ using namespace xstudio::utility;
 
 Session::Session(const std::string &name)
     : Container(name, "Session"),
-      playlists_("New Session", "Session"),
       media_rate_(timebase::k_flicks_24fps),
       playhead_rate_(timebase::k_flicks_24fps) {}
 
@@ -21,7 +20,10 @@ Session::Session(const JsonStore &jsn, caf::uri filepath)
     session_file_mtime_    = get_file_mtime(filepath_);
     media_rate_            = jsn["media_rate"];
     playhead_rate_         = jsn["playhead_rate"];
-    playlists_             = PlaylistTree(static_cast<utility::JsonStore>(jsn["playlists"]));
+    for (const auto &record :
+         deserialise_legacy_container_order(static_cast<utility::JsonStore>(jsn["playlists"]))) {
+        playlists_.push_back(record.uuid_);
+    }
     current_playlist_uuid_ = jsn.value("current_playlist_uuid", utility::Uuid());
     viewed_playlist_uuid_  = jsn.value("viewed_playlist_uuid", utility::Uuid());
 }
@@ -32,9 +34,11 @@ JsonStore Session::serialise() const {
     jsn["container"]     = Container::serialise();
     jsn["media_rate"]    = media_rate_;
     jsn["playhead_rate"] = playhead_rate_;
-
-    // identify actors that are media..
-    jsn["playlists"]             = playlists_.serialise();
+    std::vector<LegacyContainerRecord> records;
+    for (const auto &uuid : playlists_)
+        records.push_back({uuid, "", "", "#00000000"});
+    jsn["playlists"] = serialise_legacy_container_order(
+        "New Session", "Session", Container::uuid(), records);
     jsn["current_playlist_uuid"] = current_playlist_uuid_;
     jsn["viewed_playlist_uuid"]  = viewed_playlist_uuid_;
 
@@ -46,50 +50,35 @@ void Session::set_filepath(const caf::uri &path) {
     session_file_mtime_ = get_file_mtime(filepath_);
 }
 
-std::optional<UuidVector> Session::container_children(const utility::Uuid &uuid) const {
-    auto tmp = playlists_.cfind(uuid);
-    if (tmp) {
-        return playlists_.children_uuid(**tmp, true);
-    }
-    return {};
-}
-
-
-std::optional<Uuid>
-Session::insert_group(const std::string &name, const utility::Uuid &uuid_before) {
-    return playlists_.insert(PlaylistItem(name, "ContainerGroup"), uuid_before);
-}
-
-std::optional<Uuid> Session::insert_divider(
-    const std::string &name, const utility::Uuid &uuid_before, const bool into) {
-    return playlists_.insert(PlaylistItem(name, "ContainerDivider"), uuid_before, into);
-}
-
-std::optional<Uuid> Session::insert_container(
-    const PlaylistItem &container, const utility::Uuid &uuid_before, const bool into) {
-    return playlists_.insert(container, uuid_before, into);
+bool Session::has_container(const utility::Uuid &uuid) const {
+    return std::find(playlists_.begin(), playlists_.end(), uuid) != playlists_.end();
 }
 
 bool Session::insert_container(
-    PlaylistTree container, const utility::Uuid &uuid_before, const bool into) {
-    return playlists_.insert(std::move(container), uuid_before, into);
+    const utility::Uuid &uuid, const utility::Uuid &uuid_before) {
+    if (uuid.is_null() || has_container(uuid))
+        return false;
+
+    auto before = std::find(playlists_.begin(), playlists_.end(), uuid_before);
+    playlists_.insert(before == playlists_.end() ? playlists_.end() : before, uuid);
+    return true;
 }
 
-// bool Session::insert_container(const utility::Uuid &uuid, const utility::Uuid &uuid_before,
-// const bool into) { 	return playlists_.insert(uuid, uuid_before, into);
-// }
-
-bool Session::remove_container(const utility::Uuid &uuid) { return playlists_.remove(uuid); }
+bool Session::remove_container(const utility::Uuid &uuid) {
+    auto found = std::find(playlists_.begin(), playlists_.end(), uuid);
+    if (found == playlists_.end())
+        return false;
+    playlists_.erase(found);
+    return true;
+}
 
 bool Session::move_container(
-    const utility::Uuid &uuid, const utility::Uuid &uuid_before, const bool into) {
-    return playlists_.move(uuid, uuid_before, into);
-}
+    const utility::Uuid &uuid, const utility::Uuid &uuid_before) {
+    if (uuid == uuid_before || !has_container(uuid))
+        return false;
 
-bool Session::rename_container(const std::string &name, const utility::Uuid &uuid) {
-    return playlists_.rename(name, uuid);
-}
-
-bool Session::reflag_container(const std::string &flag, const utility::Uuid &uuid) {
-    return playlists_.reflag(flag, uuid);
+    playlists_.erase(std::find(playlists_.begin(), playlists_.end(), uuid));
+    auto before = std::find(playlists_.begin(), playlists_.end(), uuid_before);
+    playlists_.insert(before == playlists_.end() ? playlists_.end() : before, uuid);
+    return true;
 }

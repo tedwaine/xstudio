@@ -11,6 +11,56 @@
 using namespace xstudio;
 using namespace xstudio::utility;
 
+std::vector<LegacyContainerRecord>
+xstudio::utility::deserialise_legacy_container_order(const JsonStore &jsn) {
+    std::vector<LegacyContainerRecord> result;
+    if (jsn.is_null())
+        return result;
+
+    for (const auto &child : jsn.at("children")) {
+        const auto &value = child.at("value");
+        const auto type   = value.at("type").get<std::string>();
+        if (type == "ContainerGroup") {
+            throw std::runtime_error("ContainerGroup is no longer supported");
+        }
+        if (!child.at("children").empty()) {
+            throw std::runtime_error(
+                "Nested playlist containers are no longer supported");
+        }
+        result.push_back(
+            LegacyContainerRecord{
+                value.at("uuid").get<Uuid>(),
+                value.at("name").get<std::string>(),
+                type,
+                value.value("flag", std::string("#00000000"))});
+    }
+    return result;
+}
+
+JsonStore xstudio::utility::serialise_legacy_container_order(
+    const std::string &root_name,
+    const std::string &root_type,
+    const Uuid &root_uuid,
+    const std::vector<LegacyContainerRecord> &children) {
+    JsonStore root;
+    root["uuid"]   = root_uuid;
+    root["value"]  = {{"name", root_name}, {"type", root_type}, {"flag", "#00000000"},
+                      {"uuid", root_uuid}};
+    root["children"] = JsonStore::array();
+
+    for (const auto &child : children) {
+        root["children"].push_back(
+            {{"uuid", child.uuid_},
+             {"value",
+              {{"name", child.name_},
+               {"type", child.type_},
+               {"flag", child.flag_},
+               {"uuid", child.uuid_}}},
+             {"children", JsonStore::array()}});
+    }
+    return root;
+}
+
 std::map<std::string, std::pair<Container::SessionObjectFactorySignature, Container::SessionObjectFactorySignature2>> Container::playlist_object_factories;
 
 void Container::register_session_object_factory(const std::string_view object_name, SessionObjectFactorySignature factory, SessionObjectFactorySignature2 factory2) {
@@ -54,6 +104,8 @@ void Container::set_file_version(const std::string &version, const bool warn) {
 }
 
 Container::Container(const JsonStore &jsn) : Container(jsn["name"], jsn["type"], jsn["uuid"]) {
+    if (jsn.contains("flag"))
+        flag_ = jsn.at("flag").get<std::string>();
     if (jsn.count("version"))
         version_ = semver::from_string(static_cast<std::string>(jsn["version"]));
     if (jsn.count("file_version"))
@@ -64,6 +116,7 @@ void Container::deserialise(const utility::JsonStore &jsn) {
     name_    = jsn.at("name");
     type_    = jsn.at("type");
     uuid_    = jsn.at("uuid");
+    flag_    = jsn.value("flag", std::string("#00000000"));
     version_ = semver::from_string(PROJECT_VERSION);
 
     if (jsn.count("version"))
@@ -98,6 +151,7 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
 
     if (object_actor_) {
         object_actor_->set_data_value(session::nameRole, name_);
+        object_actor_->set_data_value(session::flagColourRole, flag_);
         if (type_ != "")
             object_actor_->set_data_value(session::typeRole, type_);
         object_actor_->set_data_value(session::uuidRole, uuid_);
@@ -118,6 +172,15 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
             }
         },
         [=](name_atom) -> std::string { return name_; }, // make_get_name_handler
+        [=](playlist::reflag_container_atom, const std::string &flag) -> bool {
+            if (flag == flag_)
+                return false;
+            flag_ = flag;
+            if (object_actor_)
+                object_actor_->set_data_value(session::flagColourRole, flag_);
+            send_changed();
+            return true;
+        },
         [=](last_changed_atom) -> time_point {
             return last_changed_;
         },                                                       // make_last_changed_getter
@@ -160,158 +223,4 @@ JsonStore Container::serialise() const {
 }
 
 
-PlaylistItem::PlaylistItem(const JsonStore &jsn)
-    : PlaylistItem(jsn["name"], jsn["type"], jsn["uuid"], jsn["flag"]) {}
 
-JsonStore PlaylistItem::serialise() const {
-    utility::JsonStore jsn;
-    jsn["name"] = name_;
-    jsn["type"] = type_;
-    jsn["flag"] = flag_;
-    jsn["uuid"] = uuid_;
-
-    return jsn;
-}
-
-
-bool PlaylistTree::rename(
-    const std::string &name, const utility::Uuid &uuid, UuidTree<PlaylistItem> &child) {
-    bool result = false;
-    if (child.uuid_ == uuid) {
-        child.value().set_name(name);
-        result = true;
-    } else {
-        for (auto &i : child.children_ref()) {
-            result = rename(name, uuid, i);
-            if (result)
-                break;
-        }
-    }
-
-    return result;
-}
-
-bool PlaylistTree::reflag(
-    const std::string &flag, const utility::Uuid &uuid, UuidTree<PlaylistItem> &child) {
-    bool result = false;
-    if (child.uuid_ == uuid) {
-        child.value().set_flag(flag);
-        result = true;
-    } else {
-        for (auto &i : child.children_ref()) {
-            result = reflag(flag, uuid, i);
-            if (result)
-                break;
-        }
-    }
-
-    return result;
-}
-
-utility::UuidVector
-PlaylistTree::children_uuid(const UuidTree<PlaylistItem> &child, const bool recursive) const {
-    utility::UuidVector result;
-
-    for (const auto &i : child.children_ref()) {
-        if (recursive) {
-            auto tmp = children_uuid(i, recursive);
-            result.insert(result.end(), tmp.begin(), tmp.end());
-        }
-        result.push_back(i.value().uuid());
-    }
-
-    return result;
-}
-
-
-std::optional<UuidTree<PlaylistItem> *> PlaylistTree::find_value(const utility::Uuid &uuid) {
-    // find item by playlistitem uuid
-    if (uuid == value_uuid())
-        return this;
-
-    auto i = std::begin(children_);
-    for (; i != std::end(children_); ++i) {
-        if (i->value().uuid() == uuid) {
-            return &(*i);
-        }
-        auto tmp = dynamic_cast<PlaylistTree *>(&(*i))->find_value(uuid_);
-        if (tmp)
-            return *tmp;
-    }
-    return {};
-}
-
-std::optional<const UuidTree<PlaylistItem> *>
-PlaylistTree::cfind_value(const utility::Uuid &uuid) const {
-    // find item by playlistitem uuid
-    if (uuid == value_uuid())
-        return this;
-
-    auto i = std::cbegin(children_);
-    for (; i != std::cend(children_); ++i) {
-        if (i->value().uuid() == uuid) {
-            return &(*i);
-        }
-        auto plt = dynamic_cast<const PlaylistTree *>(&(*i));
-        if (plt) {
-            auto tmp = plt->cfind_value(uuid_);
-            if (tmp)
-                return *tmp;
-        }
-    }
-    return {};
-}
-
-std::optional<UuidTree<PlaylistItem> *> PlaylistTree::find_any(const utility::Uuid &uuid) {
-    auto c = find(uuid);
-    if (c)
-        return *c;
-
-    auto v = find_value(uuid);
-    if (v)
-        return *v;
-
-    return {};
-}
-
-std::optional<const UuidTree<PlaylistItem> *>
-PlaylistTree::cfind_any(const utility::Uuid &uuid) const {
-    auto c = cfind(uuid);
-    if (c)
-        return *c;
-
-    auto v = cfind_value(uuid);
-    if (v)
-        return *v;
-
-    return {};
-}
-
-std::optional<Uuid>
-PlaylistTree::find_next_value_at_same_depth(const utility::Uuid &uuid) const {
-
-    auto i = std::cbegin(children_);
-    for (; i != std::cend(children_); ++i) {
-        if (i->value().uuid() == uuid) {
-            i++;
-            if (i != std::cend(children_)) {
-                return i->value().uuid();
-            }
-            // found item is at end of children_ list, so try
-            // using the previous item in children
-            i--;
-            if (i != std::cbegin(children_)) {
-                return i->value().uuid();
-            }
-            // fail, as there is only one chid
-        }
-
-        auto child = dynamic_cast<const PlaylistTree *>(&(*i));
-        if (child) {
-            auto tmp = child->find_next_value_at_same_depth(uuid);
-            if (tmp)
-                return *tmp;
-        }
-    }
-    return {};
-}

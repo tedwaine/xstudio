@@ -17,7 +17,7 @@ def test_playlist_create_remove_divider(spawn):
 
     con = pl.create_divider("TEST")
     assert con.name == "TEST"
-    assert pl.playlist_tree.empty == False
+    assert len(pl.containers) > 0
 
     pl.rename_container("TEST2", con)
 
@@ -26,7 +26,7 @@ def test_playlist_create_remove_divider(spawn):
 
     pl.remove_container(con)
 
-    assert pl.playlist_tree.empty == True
+    assert len(pl.containers) == 0
 
     s.remove_container(uuid)
 
@@ -37,14 +37,14 @@ def test_playlist_create_remove_subset(spawn):
     # returns subset, not container..
     (sub_uuid,sub) = pl.create_subset("TEST")
     assert sub.name == "TEST"
-    assert pl.playlist_tree.empty == False
+    assert len(pl.containers) > 0
 
     con = pl.get_container(sub_uuid)
     assert con.name == "TEST"
 
     pl.remove_container(sub_uuid)
 
-    assert pl.playlist_tree.empty == True
+    assert len(pl.containers) == 0
 
     s.remove_container(pl_uuid)
 
@@ -65,7 +65,7 @@ def test_add_remove_media(spawn):
 
     assert s.remove_container(pl_uuid) == True
 
-    assert s.playlist_tree.empty == True
+    assert len(s.containers) == 0
 
 def test_move_media(spawn):
     s = spawn.api.session
@@ -92,4 +92,4 @@ def test_move_media(spawn):
     assert pl.remove_media(m1) == True
     assert pl.remove_media(m2) == True
     assert s.remove_container(pl_uuid) == True
-    assert s.playlist_tree.empty == True
+    assert len(s.containers) == 0

@@ -22,39 +22,17 @@ class Playlist : public utility::Container {
 
     [[nodiscard]] utility::JsonStore serialise() const override;
 
-    [[nodiscard]] bool empty() const { return media_list_.empty() && container_tree_.empty(); }
+    [[nodiscard]] bool empty() const { return media_list_.empty() && containers_.empty(); }
 
     [[nodiscard]] size_t num_media_items() const { return media_list_.size(); }
 
-    [[nodiscard]] const utility::PlaylistTree &containers() const { return container_tree_; }
-    std::optional<utility::Uuid>
-    insert_group(const std::string &name, const utility::Uuid &uuid_before = utility::Uuid());
-    std::optional<utility::Uuid> insert_divider(
-        const std::string &name,
-        const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false);
-    bool rename_container(const std::string &name, const utility::Uuid &uuid);
+    [[nodiscard]] const utility::UuidVector &containers() const { return containers_; }
     bool insert_container(
-        utility::PlaylistTree container,
-        const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false);
-    std::optional<utility::Uuid> insert_container(
-        const utility::PlaylistItem &container,
-        const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false);
+        const utility::Uuid &uuid, const utility::Uuid &uuid_before = utility::Uuid());
     bool remove_container(const utility::Uuid &uuid);
-    [[nodiscard]] std::optional<utility::UuidVector>
-    container_children(const utility::Uuid &uuid) const;
     bool move_container(
-        const utility::Uuid &uuid,
-        const utility::Uuid &uuid_before = utility::Uuid(),
-        const bool into                  = false);
-    bool reflag_container(const std::string &flag, const utility::Uuid &uuid);
-
-    [[nodiscard]] std::optional<const utility::UuidTree<utility::PlaylistItem> *>
-    cfind(const utility::Uuid &uuid) const {
-        return container_tree_.cfind(uuid);
-    }
+        const utility::Uuid &uuid, const utility::Uuid &uuid_before = utility::Uuid());
+    [[nodiscard]] bool has_container(const utility::Uuid &uuid) const;
 
     [[nodiscard]] utility::UuidList media() const { return media_list_.uuids(); }
     void insert_media(
@@ -81,7 +59,7 @@ class Playlist : public utility::Container {
 
   private:
     utility::UuidListContainer media_list_;
-    utility::PlaylistTree container_tree_;
+    utility::UuidVector containers_;
 
     utility::FrameRate media_rate_;
     utility::FrameRate playhead_rate_;

@@ -563,19 +563,11 @@ class CafRequest : public ControllableJob<QMap<int, QString>> {
         caf::actor_system &system_,
         QMap<int, QString> &result) {
         if (type == "Session") {
-            auto session    = actorFromString(system_, json_.at("actor"));
-            auto containers = request_receive<utility::PlaylistTree>(
+            auto session = actorFromString(system_, json_.at("actor"));
+            auto model = request_receive<utility::JsonStore>(
                 *sys, session, playlist::get_container_atom_v);
-            auto actors = request_receive<std::vector<UuidActor>>(
-                *sys, session, session::get_playlists_atom_v);
-
-            // session tree contains...
-
             result[JSONTreeModel::Roles::childrenRole] = QStringFromStd(
-                SessionModel::sessionTreeToJson(
-                    containers, system_, uuidactor_vect_to_map(actors))
-                    .at("children")
-                    .dump());
+                model.at("children").dump());
 
         } else if (type == "Media List") {
             // spdlog::error(
@@ -632,22 +624,12 @@ class CafRequest : public ControllableJob<QMap<int, QString>> {
 
             result[JSONTreeModel::Roles::childrenRole] = QStringFromStd(jsn.dump());
         } else if (type == "Container List") {
-            // // only happens from playlist.
-            auto containers = request_receive<utility::PlaylistTree>(
+            auto model = request_receive<utility::JsonStore>(
                 *sys,
                 actorFromString(system_, json_.at("actor_owner")),
                 playlist::get_container_atom_v);
-            auto actors = request_receive<std::vector<UuidActor>>(
-                *sys,
-                actorFromString(system_, json_.at("actor_owner")),
-                playlist::get_container_atom_v,
-                true);
-
             result[JSONTreeModel::Roles::childrenRole] = QStringFromStd(
-                SessionModel::playlistTreeToJson(
-                    containers, system_, uuidactor_vect_to_map(actors))
-                    .at("children")
-                    .dump());
+                model.at("children").dump());
 
         } else if (type == "Media") {
             auto target = actorFromString(system_, json_.at("actor"));

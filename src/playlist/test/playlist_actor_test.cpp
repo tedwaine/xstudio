@@ -280,39 +280,38 @@ TEST(PlaylistPlayheadActorTest, Test) {
 TEST(PlaylistActorContainerTest, Test) {
     fixture f;
     auto tmp = f.self->spawn<PlaylistActor>("Test");
-    Uuid gu1;
-    Uuid gu2;
-
-    f.self->mail(create_group_atom_v, "Group", Uuid())
+    Uuid divider;
+    Uuid subset_uuid;
+    f.self->mail(create_divider_atom_v, "Divider", Uuid(), false)
         .request(tmp, infinite)
         .receive(
             [&](const Uuid &u) {
-                gu1 = u;
-                EXPECT_TRUE(true) << "Failed to create group";
-            },
-            [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
-    f.self->mail(create_group_atom_v, "Group2", gu1)
-        .request(tmp, infinite)
-        .receive(
-            [&](const Uuid &u) {
-                gu2 = u;
-                EXPECT_TRUE(true) << "Failed to create group";
+                divider = u;
+                EXPECT_TRUE(true) << "Failed to create divider";
             },
             [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
 
-    f.self->mail(create_session_object_atom_v, "Subset", "SubsetTest", gu1, false)
+    f.self->mail(create_session_object_atom_v, "Subset", "SubsetTest", divider, false)
         .request(tmp, infinite)
         .receive(
             [&](const UuidUuidActor &a) {
                 EXPECT_TRUE(a.second.actor()) << "Failed to create subset";
+                subset_uuid = a.second.uuid();
             },
             [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
 
-    f.self->mail(create_session_object_atom_v, "Subset", "SubsetTest2", gu1, true)
+    f.self->mail(reflag_container_atom_v, "#FF0000FF", subset_uuid)
+        .request(tmp, infinite)
+        .receive(
+            [&](const bool result) { EXPECT_TRUE(result); },
+            [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
+
+    f.self->mail(create_session_object_atom_v, "Subset", "SubsetTest2", Uuid(), false)
         .request(tmp, infinite)
         .receive(
             [&](const UuidUuidActor &a) {
                 EXPECT_TRUE(a.second.actor()) << "Failed to create subset";
+                EXPECT_TRUE(divider);
             },
             [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
 
@@ -320,7 +319,17 @@ TEST(PlaylistActorContainerTest, Test) {
     f.self->mail(serialise_atom_v)
         .request(tmp, infinite)
         .receive(
-            [&](const JsonStore &j) { js = j; },
+            [&](const JsonStore &j) {
+                js = j;
+                bool found_flag = false;
+                for (const auto &child : j["base"]["container_tree"]["children"]) {
+                    if (child["value"]["uuid"].get<Uuid>() == subset_uuid) {
+                        EXPECT_EQ(child["value"]["flag"], "#FF0000FF");
+                        found_flag = true;
+                    }
+                }
+                EXPECT_TRUE(found_flag);
+            },
             [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
 
     std::cout << js.dump() << std::endl;
@@ -329,13 +338,22 @@ TEST(PlaylistActorContainerTest, Test) {
     f.self->mail(get_container_atom_v)
         .request(tmp, infinite)
         .receive(
-            [&](const PlaylistTree &ct) { std::cout << ct << std::endl; },
+            [&](const JsonStore &model) {
+                ASSERT_EQ(model.at("children").size(), 3);
+                EXPECT_EQ(model.at("children").at(0).at("name"), "SubsetTest");
+                EXPECT_EQ(model.at("children").at(0).at("flag"), "#FF0000FF");
+                EXPECT_EQ(model.at("children").at(0).at("container_uuid"),
+                          model.at("children").at(0).at("actor_uuid"));
+            },
             [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
 
     f.self->mail(get_container_atom_v)
         .request(tmp2, infinite)
         .receive(
-            [&](const PlaylistTree &ct) { std::cout << ct << std::endl; },
+            [&](const JsonStore &model) {
+                ASSERT_EQ(model.at("children").size(), 3);
+                EXPECT_EQ(model.at("children").at(0).at("flag"), "#FF0000FF");
+            },
             [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
 
     f.self->mail(serialise_atom_v)

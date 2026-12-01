@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from xstudio.core import get_playhead_atom, get_media_atom, get_container_atom
-from xstudio.core import Uuid, create_group_atom, create_session_object_atom, add_media_atom
+from xstudio.core import Uuid, create_session_object_atom, add_media_atom
 from xstudio.core import rename_container_atom
 from xstudio.core import move_container_atom, remove_container_atom, type_atom, parse_posix_path
 from xstudio.core import create_divider_atom, media_rate_atom, playhead_rate_atom, URI, FrameRate
@@ -9,7 +9,7 @@ from xstudio.core import convert_session_object_atom
 from xstudio.core import reflag_container_atom, expanded_atom, session_atom, copy_media_atom
 from xstudio.core import FrameList, FrameRate, MediaType, UuidActor
 
-from xstudio.api.session.container import Container, PlaylistTree
+from xstudio.api.session.container import Container
 from xstudio.api.session.playhead.playhead import Playhead
 from xstudio.api.session.playhead.playhead_selection import PlayheadSelection
 from xstudio.api.session.media.media import Media
@@ -176,6 +176,8 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
                 _containers.append(ContactSheet(self.connection, i.actor, i.uuid))
             elif actor_type == "Timeline":
                 _containers.append(Timeline(self.connection, i.actor, i.uuid))
+            else:
+                _containers.append(Container(self.connection, i.actor, i.uuid))
 
         return _containers
 
@@ -186,13 +188,20 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
             src(Item/Uuid): Item to find.
 
         Returns:
-            Container(PlaylistTree): Returns result.
+            Container: Returns result.
         """
         if not isinstance(src, Uuid):
             src = src.uuid
 
         result = self.connection.request_receive(self.remote, get_container_atom(), src)[0]
-        return PlaylistTree(self.connection, self.remote, result)
+        actor_type = self.connection.request_receive(result.actor, type_atom())[0]
+        container_types = {
+            "Subset": Subset,
+            "ContactSheet": ContactSheet,
+            "Timeline": Timeline
+        }
+        return container_types.get(actor_type, Container)(
+            self.connection, result.actor, result.uuid)
 
     def create_playhead(self):
         """Create new playhead.
@@ -203,34 +212,6 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         result = self.connection.request_receive(self.remote, create_playhead_atom())[0]
         return Playhead(self.connection, result.actor, result.uuid)
 
-    @property
-    def playlist_tree(self):
-        """Get playlist tree.
-
-        Returns:
-            playlist_tree(PlaylistTree): PlaylistTree in playlist, how items are organised.
-        """
-        result = self.connection.request_receive(self.remote, get_container_atom())[0]
-        return PlaylistTree(self.connection, self.remote, result)
-
-
-    def create_group(self, name, before=Uuid()):
-        """Create new group.
-
-        Kwargs:
-            name(str): Name of new group
-            before(Uuid): Insert before this item.
-
-        Returns:
-            group(PlaylistTree): Returns container.
-        """
-
-        if not isinstance(before, Uuid):
-            before = before.uuid
-
-        result = self.connection.request_receive(self.remote, create_group_atom(), name, before)[0]
-        return PlaylistTree(self.connection, self.remote, result)
-
     def create_divider(self, name="New Divider", before=Uuid(), into=False):
         """Create new divider.
 
@@ -240,7 +221,7 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
             into(bool): Insert into this container (not used).
 
         Returns:
-            divider(PlaylistTree): Returns container.
+            divider(Container): Returns container.
         """
 
         if not isinstance(before, Uuid):
@@ -249,7 +230,7 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         uuid =  self.connection.request_receive(self.remote, create_divider_atom(), name, before, into)[0]
         result =  self.connection.request_receive(self.remote, get_container_atom(), uuid)[0]
 
-        return PlaylistTree(self.connection, self.remote, result)
+        return Container(self.connection, result.actor, result.uuid)
 
 
     def rename_container(self, name, container):

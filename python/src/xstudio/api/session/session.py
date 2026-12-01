@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from xstudio.core import get_playlists_atom, get_playlist_atom, add_playlist_atom, move_container_atom
-from xstudio.core import get_container_atom, create_group_atom, remove_container_atom, path_atom, get_media_atom
+from xstudio.core import get_container_atom, remove_container_atom, path_atom, get_media_atom
 from xstudio.core import rename_container_atom, create_divider_atom, media_rate_atom, playhead_rate_atom
 from xstudio.core import reflag_container_atom, merge_playlist_atom, copy_container_to_atom
 from xstudio.core import get_bookmark_atom, save_atom, active_media_container_atom, name_atom
@@ -8,7 +8,7 @@ from xstudio.core import viewport_active_media_container_atom
 from xstudio.core import URI, Uuid, VectorUuid, item_selection_atom, type_atom
 from xstudio.core import render_to_video_atom, get_event_group_atom, event_atom
 
-from xstudio.api.session.container import Container, PlaylistTree, PlaylistItem
+from xstudio.api.session.container import Container
 from xstudio.api.session.playlist import Playlist
 from xstudio.api.session.media.media import Media
 from xstudio.api.session.bookmark import Bookmarks
@@ -39,6 +39,13 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
         # for video renderer interaction
         self.vid_render_job_callbacks = {}
         self.subscribed_to_vid_renderer = False
+
+    def _wrap_container(self, uuid_actor):
+        item_type = self.connection.request_receive(
+            uuid_actor.actor, type_atom())[0]
+        if item_type == "Playlist":
+            return Playlist(self.connection, uuid_actor.actor, uuid_actor.uuid)
+        return Container(self.connection, uuid_actor.actor, uuid_actor.uuid)
 
     @property
     def selected_media(self):
@@ -306,7 +313,7 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
             into(bool): Insert into this container (not used).
 
         Returns:
-            divider(PlaylistTree): Returns container.
+            divider(Container): Returns container.
         """
 
         if not isinstance(before, Uuid):
@@ -314,7 +321,7 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
 
         uuid = self.connection.request_receive(self.remote, create_divider_atom(), name, before, into)[0]
         result = self.connection.request_receive(self.remote, get_container_atom(), uuid)[0]
-        return PlaylistTree(self.connection, self.remote, result)
+        return self._wrap_container(result)
 
     def move_container(self, src, before=Uuid(), into=False):
         """Move container in tree.
@@ -357,13 +364,13 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
             src(Item/Uuid): Item to find.
 
         Returns:
-            Container(PlaylistTree): Returns result.
+            Container: Returns result.
         """
         if not isinstance(src, Uuid):
             src = src.uuid
 
         result = self.connection.request_receive(self.remote, get_container_atom(), src)[0]
-        return PlaylistTree(self.connection, self.remote, result)
+        return self._wrap_container(result)
 
     def set_on_screen_source(self, src):
         """Set the onscreen source.
@@ -378,30 +385,11 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
             )
 
     @property
-    def playlist_tree(self):
-        """Get container tree.
-
-        Returns:
-            Tree(PlaylistTree): Returns result.
-        """
-        result = self.connection.request_receive(self.remote, get_container_atom())[0]
-        return PlaylistTree(self.connection, self.remote, result)
-
-    def create_group(self, name="New Group", before=Uuid()):
-        """Create new group.
-
-        Kwargs:
-            name(str): Name of new group
-            before(Uuid): Insert before this item.
-
-        Returns:
-            group(PlaylistTree): Returns container.
-        """
-        if not isinstance(before, Uuid):
-            before = before.uuid
-
-        result = self.connection.request_receive(self.remote, create_group_atom(), name, before)[0]
-        return PlaylistTree(self.connection, self.remote, result)
+    def containers(self):
+        """Get the ordered Session containers."""
+        result = self.connection.request_receive(
+            self.remote, get_container_atom(), True)[0]
+        return [self._wrap_container(item) for item in result]
 
     def rename_container(self, name, container):
         """Rename container in tree.

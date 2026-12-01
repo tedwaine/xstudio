@@ -58,11 +58,18 @@ TEST(PlaylistContainerTest, Test) {
     Playlist pl{"test"};
 
     EXPECT_TRUE(pl.empty());
-    pl.insert_group("test group");
+    const auto first  = Uuid::generate();
+    const auto second = Uuid::generate();
+    EXPECT_TRUE(pl.insert_container(first));
+    EXPECT_TRUE(pl.insert_container(second, first));
+    EXPECT_TRUE(pl.move_container(first));
+    EXPECT_EQ(pl.containers(), UuidVector({second, first}));
+    EXPECT_TRUE(pl.remove_container(second));
 
     EXPECT_FALSE(pl.empty());
 
     Playlist pl2{pl.serialise()};
     EXPECT_EQ(pl2.name(), "test");
     EXPECT_FALSE(pl2.empty());
+    EXPECT_EQ(pl2.containers(), UuidVector({first}));
 }
