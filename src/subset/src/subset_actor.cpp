@@ -1029,6 +1029,22 @@ void SubsetActor::duplicate_children(caf::actor duplicated_subset) {
     }
 }
 
+bool SubsetActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+
+    if (key == session::flagColourRole) {
+        // TODO: ditch reflag_container_atom_v and handle flag setting differently
+        if (value && value->type() == typeid(std::string)) {
+            auto flag = std::any_cast<const std::string &>(*value);
+            // Handle the flag value as needed
+            anon_mail(reflag_container_atom_v, flag).send(caf::actor_cast<caf::actor>(this));
+            return false;
+        }
+    }
+    return ObjectActor::request_to_set_data_value(key, value);
+
+}
+
+
 namespace {
 static const char * session_list_qml = R"qml(
     import QtQuick

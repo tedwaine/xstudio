@@ -169,6 +169,9 @@ Item {
     }
 
     function saveSessionCheck(chaserFunc) {
+
+        if (sessionMTime) console.log("MTIME CHECK: ", sessionMTime.getTime(), helpers.getFileMTime(sessionPath).getTime())
+
         if (sessionPath == undefined) {
             saveSessionNewPath(chaserFunc)
         } else if (sessionMTime.getTime() != helpers.getFileMTime(sessionPath).getTime()) {

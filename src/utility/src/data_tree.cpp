@@ -296,6 +296,8 @@ bool ObjectDataTree::values_equal(const std::any &a, const std::any &b) {
         return std::any_cast<const JsonStore &>(a) == std::any_cast<const JsonStore &>(b);
     if (a.type() == typeid(nlohmann::json))
         return std::any_cast<const nlohmann::json &>(a) == std::any_cast<const nlohmann::json &>(b);
+    if (a.type() == typeid(fs::file_time_type))
+        return std::any_cast<const fs::file_time_type &>(a) == std::any_cast<const fs::file_time_type &>(b);
 
     {
         static std::mutex m;

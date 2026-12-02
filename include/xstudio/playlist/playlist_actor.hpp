@@ -94,6 +94,8 @@ namespace playlist {
             const utility::UuidActor &new_playlist,
             const utility::UuidUuidMap &media_map);
 
+        bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
+
       private:
 
         utility::NotificationHandler notification_;

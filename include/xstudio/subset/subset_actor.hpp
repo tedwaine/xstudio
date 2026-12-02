@@ -51,6 +51,8 @@ class SubsetActor : public xstudio::utility::ObjectActor, protected Subset {
     void monitor_media(const caf::actor &actor);
     void duplicate_children(caf::actor duplicated_subset);
 
+    bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
+
     std::map<caf::actor_addr, caf::disposable> monitor_;
 
     utility::JsonStore playhead_serialisation_;

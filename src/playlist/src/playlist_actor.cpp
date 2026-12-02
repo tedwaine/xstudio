@@ -1786,7 +1786,7 @@ caf::message_handler PlaylistActor::message_handler() {
                 .delegate(actor_cast<caf::actor>(this));
         },
 
-        [=](remove_media_atom, const utility::UuidVector &uuids) -> bool {
+        [=](remove_media_atom, const utility::UuidVector &uuids, const bool destroy) -> bool {
             // this needs to propergate to children somehow..
             bool changed = false;
             for (const auto &uuid : uuids) {
@@ -1796,7 +1796,11 @@ caf::message_handler PlaylistActor::message_handler() {
                     auto a  = media_.at(uuid);
                     media_.erase(media_.find(uuid));
                     unlink_from(a);
-                    send_exit(a, caf::exit_reason::user_shutdown);
+                    if (destroy) {
+                        send_exit(a, caf::exit_reason::user_shutdown);
+                    } else {
+                        anon_mail(utility::remove_children_atom_v, utility::UuidActor(uuid, a)).send(media_list_);
+                    }
                 }
             }
             if (changed) {
@@ -1804,6 +1808,11 @@ caf::message_handler PlaylistActor::message_handler() {
                 Playlist::send_changed();
             }
             return changed;
+        },
+
+        [=](remove_media_atom, const utility::UuidVector &uuids) {
+            // calls handler above with destroy flag set to true
+            return mail(remove_media_atom_v, uuids, true).delegate(actor_cast<caf::actor>(this));
         },
 
         [=](remove_orphans_atom, const utility::UuidVector &uuids) {
@@ -2906,6 +2915,22 @@ void PlaylistActor::recursive_add_media_with_subsets(
 
     mail(utility::event_atom_v, loading_media_atom_v, true).send(Playlist::event_group());
 }
+
+bool PlaylistActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+
+    if (key == session::flagColourRole) {
+        // TODO: ditch reflag_container_atom_v and handle flag setting differently
+        if (value && value->type() == typeid(std::string)) {
+            auto flag = std::any_cast<const std::string &>(*value);
+            // Handle the flag value as needed
+            anon_mail(reflag_container_atom_v, flag, Playlist::uuid()).send(caf::actor_cast<caf::actor>(this));
+            return false;
+        }
+    }
+    return ObjectActor::request_to_set_data_value(key, value);
+
+}
+
 
 namespace {
 static const char * session_list_qml = R"qml(

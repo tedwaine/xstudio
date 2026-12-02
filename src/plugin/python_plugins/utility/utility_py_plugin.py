@@ -144,7 +144,7 @@ class UtilityPythonPlugin(PluginBase):
         # More than awkward! We need to get the container uuid
         # for the session items. A Playlist has two Uuids, it's
         # 'own' uuid and that of its container. Why? I don't know.
-        object_uuids = [Uuid(a) for a in items_to_move]
+        object_uuids = [Uuid(a) if isinstance(a, str) else a for a in items_to_move]
         parent = None
         container_uuids = self.__object_uuid_to_container_uuid(
             self.connection.api.session.containers,
@@ -407,7 +407,19 @@ class UtilityPythonPlugin(PluginBase):
         new_bookmark.colour = note_colour
         new_bookmark.start_frame = playhead.media_frame
         new_bookmark.end_frame = playhead.media_frame
-        print ("YOPE", new_bookmark)
+
+    def move_or_copy_media_to_new_playlist(self, new_playlist_name, copy=True):
+        container = self.connection.api.session.inspected_container
+        selected_media = container.playhead_selection.selected_sources
+        new_playlist = self.connection.api.session.create_playlist(new_playlist_name)[1]
+        if copy:
+            for media in selected_media:
+                new_playlist.add_media(media.duplicate())
+        else:
+            for media in selected_media:
+                container.remove_media(media, False) # do not destroy the media
+                new_playlist.add_media(media)
+
 
 def create_plugin_instance(connection):
     """Create and return a plugin instance."""

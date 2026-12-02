@@ -201,9 +201,7 @@ caf::message_handler GlobalUIModelData::message_handler() {
             const utility::UuidActor & attribute_watcher) {
 
             // Take an attribute watcher out of a model data tree
-
             auto attribute_group_actor = get_ui_data_model_root_node(model_name);
-            std::cerr << "Deregistering model data for model: " << model_name << " " << bool(attribute_group_actor) << std::endl;
             if (attribute_group_actor) {
                 anon_mail(utility::remove_children_atom_v, attribute_watcher).send(attribute_group_actor);
             }
