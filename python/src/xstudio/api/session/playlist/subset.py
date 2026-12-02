@@ -79,7 +79,7 @@ class Subset(Container, JsonStoreHandler):
         result =  self.connection.request_receive(self.remote, get_playlist_atom())[0]
         return Playlist(self.connection, result)
 
-    def remove_media(self, media):
+    def remove_media(self, media, destroy=False):
         """Remove media from subset.
 
         Args:

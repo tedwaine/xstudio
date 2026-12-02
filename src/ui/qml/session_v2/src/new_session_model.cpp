@@ -245,6 +245,11 @@ namespace {
             QVector4D pt(vec.x, vec.y, vec.z, vec.w);
             return pt;
         }
+        if (a.type() == typeid(fs::file_time_type)) {
+            const auto &time = std::any_cast<const fs::file_time_type &>(a);
+            QDateTime qt_time = QDateTime::fromMSecsSinceEpoch(std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch()).count());
+            return qt_time;
+        }
         std::cerr << "Bailing out, unknown type: " << a.type().name() << std::endl;
 
         return QVariant();

@@ -2330,7 +2330,24 @@ bool MediaActor::request_to_set_data_value(const int key, const utility::AnyPtr 
             } catch (...) {}
         }
         return false;
+    } else if (key == session::flagColourRole) {
+        // TODO: ditch reflag_container_atom_v and handle flag setting differently
+        if (value && value->type() == typeid(std::string)) {
+            auto flag = std::any_cast<const std::string &>(*value);
+            // Handle the flag value as needed
+            anon_mail(playlist::reflag_container_atom_v, flag, Media::flag_text()).send(caf::actor_cast<caf::actor>(this));
+            return false;
+        }
+    } else if (key == session::flagTextRole) {
+        // TODO: ditch reflag_container_atom_v and handle flag setting differently
+        if (value && value->type() == typeid(std::string)) {
+            auto flag_text = std::any_cast<const std::string &>(*value);
+            // Handle the flag value as needed
+            anon_mail(playlist::reflag_container_atom_v, Media::flag(), flag_text).send(caf::actor_cast<caf::actor>(this));
+            return false;
+        }
     }
+
     bool r = ObjectActor::request_to_set_data_value(key, value);
     return r;
 }

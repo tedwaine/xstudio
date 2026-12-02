@@ -107,13 +107,11 @@ class SessionActor : public xstudio::utility::ObjectActor, protected Session {
         utility::UuidActorVector &sources);
 
   private:
-    [[nodiscard]] std::vector<caf::actor> playlists() const {
-        return utility::map_value_to_vec(playlists_);
-    }
 
     void check_media_hook_plugin_version(const utility::JsonStore &jsn, const caf::uri &path);
     void check_multi_timeline_mode();
     void setOnScreenPlayhead(const bool check_if_current_session);
+    void serialise(caf::typed_response_promise<utility::JsonStore> rp);
 
     utility::NotificationHandler notification_;
 
@@ -121,11 +119,6 @@ class SessionActor : public xstudio::utility::ObjectActor, protected Session {
     caf::actor json_store_;
     caf::actor bookmarks_;
     caf::actor ioactor_;
-    std::map<utility::Uuid, caf::actor> playlists_;
-    std::map<utility::Uuid, caf::actor> hidden_playlists_;
-    std::map<utility::Uuid, caf::actor> non_playlists_;
-    std::map<caf::actor_addr, std::string> serialise_targets_;
-    // std::map<utility::Uuid, caf::actor> players_;
 
     utility::UuidActor playlists_root_;
 

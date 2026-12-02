@@ -27,18 +27,7 @@ class Session : public utility::Container {
     // ~Session() override {spdlog::warn("~Session");}
 
     [[nodiscard]] utility::JsonStore serialise() const override;
-
-    [[nodiscard]] bool empty() const { return playlists_.size() <= 1; }
-
-    [[nodiscard]] const utility::UuidVector &containers() const { return playlists_; }
-    bool insert_container(
-        const utility::Uuid &uuid,
-        const utility::Uuid &uuid_before = utility::Uuid());
-    bool remove_container(const utility::Uuid &uuid);
-    bool move_container(
-        const utility::Uuid &uuid,
-        const utility::Uuid &uuid_before = utility::Uuid());
-    [[nodiscard]] bool has_container(const utility::Uuid &uuid) const;
+    
     [[nodiscard]] utility::FrameRate media_rate() const { return media_rate_; }
     [[nodiscard]] utility::FrameRate playhead_rate() const { return playhead_rate_; }
     [[nodiscard]] bool push_to_current_playlist() const { return push_to_current_; }
@@ -63,10 +52,20 @@ class Session : public utility::Container {
     [[nodiscard]] caf::uri filepath() const { return filepath_; }
     [[nodiscard]] fs::file_time_type session_file_mtime() const { return session_file_mtime_; }
 
-    void set_containers(const utility::UuidVector &containers) { playlists_ = containers; }
+    std::vector<caf::actor> playlist_actors() const;
+    utility::UuidActorVector playlists() const;
+    const utility::UuidActorVector &containers() const { return plsts_; }
+    std::vector<caf::actor> container_actors() const;
+    utility::UuidActor get_playlist(const utility::Uuid &uuid) const;    
+    utility::UuidActor get_container(const utility::Uuid &uuid, const bool only_if_playlist=false) const;    
+    void insert_container(const utility::UuidActor &playlist, const bool is_playlist, const utility::Uuid &before = utility::Uuid());
+    bool move_container(const utility::Uuid &uuid, const utility::Uuid &uuid_before);
+    void remove_container(const utility::Uuid &uuid);
+    bool empty() const { return plsts_.empty(); }
+    std::map<utility::Uuid, caf::actor> playlists_map();
 
   private:
-    utility::UuidVector playlists_;
+
     utility::FrameRate media_rate_;
     utility::FrameRate playhead_rate_;
     utility::Uuid current_playlist_uuid_;
@@ -75,5 +74,9 @@ class Session : public utility::Container {
     fs::file_time_type session_file_mtime_{fs::file_time_type::min()};
     bool push_to_current_           = {true};
     std::string push_playlist_name_ = {"Pushed Media"};
+
+    utility::UuidActorVector plsts_;
+    std::set<utility::Uuid> playlist_uuids_;
 };
+
 } // namespace xstudio::session

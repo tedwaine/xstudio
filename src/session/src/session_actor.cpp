@@ -550,55 +550,58 @@ SessionActor::SessionActor(
 
     init();
 
+    std::map<utility::Uuid, utility::UuidActor> session_containers_map;
     for (const auto &[key, value] : jsn["actors"].items()) {
 
         try {
 
-            playlists_[key] = Container::create_session_object(
+            session_containers_map[key] = utility::UuidActor(key, Container::create_session_object(
                 system(),
                 value["base"]["container"]["type"].get<std::string>(),
                 static_cast<utility::JsonStore>(value),
-                caf::actor_cast<caf::actor>(this));
-            link_to(playlists_[key]);
-            join_event_group(this, playlists_[key]);
+                caf::actor_cast<caf::actor>(this)));
+            link_to(session_containers_map[key].actor());
+            join_event_group(this, session_containers_map[key]);
         } catch (const std::exception &e) {
             spdlog::error("{}", e.what());
         }
     }
 
-    // Now we have created child playlists etc. we also need to create
-    // divider objects which are described in the legacy Session playlist JSON
-    // object (which also tells us the ordering of the playlists and dividers)
-    //
+    // For backwards compatibility, the ordering of playlists and also
+    // the placement of dividers is found at /base/playlists/children
     utility::UuidActorVector ordered_children;
-    for (const auto &record : deserialise_legacy_container_order(
-             static_cast<utility::JsonStore>(jsn["base"]["playlists"]))) {
-        auto it = playlists_.find(record.uuid_);
-        if (it != playlists_.end()) {
-            ordered_children.push_back(UuidActor(record.uuid_, it->second));
-            anon_mail(playlist::reflag_container_atom_v, record.flag_).send(it->second);
+    const nlohmann::json children = jsn["base"]["playlists"]["children"];
+    std::cerr << "Children: " << children.dump(2) << std::endl;
+    for (auto &jj : children) {
+        auto &j = jj["value"];
+        auto uuid = utility::Uuid(j["uuid"].get<std::string>());
+        auto name = j["name"].get<std::string>();
+        auto type = j["type"].get<std::string>();
+        auto flag = j["flag"].get<std::string>();
+        if (session_containers_map.find(uuid) != session_containers_map.end()) {
+            anon_mail(playlist::reflag_container_atom_v, flag, uuid).send(session_containers_map[uuid].actor());
+            Session::insert_container(session_containers_map[uuid], true);
         } else {
             try {
                 // this is where Dividers are made
                 auto actor = Container::create_session_object(
                     system(),
-                    record.type_,
-                    record.name_,
-                    record.uuid_,
+                    type,
+                    name,
+                    uuid,
                     caf::actor_cast<caf::actor>(this));
-                anon_mail(playlist::reflag_container_atom_v, record.flag_).send(actor);
-                ordered_children.push_back(utility::UuidActor(record.uuid_, actor));
-                non_playlists_[record.uuid_] = actor;
+                anon_mail(playlist::reflag_container_atom_v, flag).send(actor);
+                Session::insert_container(utility::UuidActor(uuid, actor), false);
                 link_to(actor);
                     
             } catch (const std::exception &e) {
                 spdlog::error("{}", e.what());
-            }
+            }            
         }
     }
 
     // We add these children to the ObjectActor heirarchy here:
-    anon_mail(utility::add_children_atom_v, ordered_children).send(playlists_root_);
+    anon_mail(utility::add_children_atom_v, Session::containers()).send(playlists_root_);
     
     check_media_hook_plugin_version(jsn, path);
 
@@ -610,7 +613,7 @@ SessionActor::SessionActor(
             .send(this);
     }
 
-    set_data_value(session::mtimeRole, nlohmann::json(Session::session_file_mtime()).dump());
+    set_data_value(session::mtimeRole, Session::session_file_mtime());
     set_data_value(session::pathRole, Session::filepath());            
 }
 
@@ -681,38 +684,6 @@ void SessionActor::init() {
     anon_mail(module::change_attribute_request_atom_v, "Compare", int(module::Attribute::Value), utility::JsonStore("Grid"))
         .send(timeline_compare_playhead_.actor());
 
-        // // monitor serilise targets.
-    // set_down_handler([=](down_msg &msg) {
-    //     // find in playhead list..
-    //     // if they don't unsubscribe we blow their data..!
-    //     auto target = caf::actor_cast<caf::actor_addr>(msg.source);
-    //     if (msg.source == viewedContainer_.actor()) {
-    //         demonitor(viewedContainer_.actor());
-    //         viewedContainer_ = UuidActor();
-    //         Session::set_viewed_playlist_uuid(utility::Uuid());
-    //         mail(
-    //             utility::event_atom_v,
-    //             session::viewport_active_media_container_atom_v,
-    //             viewedContainer_)
-    //             .send(Session::event_group());
-    //     } else if (msg.source == inspectedContainer_.actor()) {
-    //         demonitor(inspectedContainer_.actor());
-    //         inspectedContainer_ = UuidActor();
-    //         Session::set_current_playlist_uuid(utility::Uuid());
-    //         mail(
-    //             utility::event_atom_v,
-    //             session::active_media_container_atom_v,
-    //             inspectedContainer_)
-    //             .send(Session::event_group());
-    //     }
-    //     if (serialise_targets_.count(target)) {
-    //         anon_mail(json_store::erase_json_atom_v, serialise_targets_[target])
-    //             .send(json_store_);
-    //         serialise_targets_.erase(target);
-    //         demonitor(msg.source);
-    //     }
-    // });
-
     anon_mail(bookmark::associate_bookmark_atom_v).send(caf::actor_cast<caf::actor>(this));
 
     auto playhead_events_actor =
@@ -763,7 +734,6 @@ caf::message_handler SessionActor::message_handler() {
             // xSTUDIO viewport without adding to the full session
             const auto uuid = utility::Uuid::generate();
             auto actor = Container::create_session_object(system(), "Playlist", name, uuid, caf::actor_cast<caf::actor>(this));
-            hidden_playlists_[uuid] = actor;
             anon_mail(media_rate_atom_v, Session::media_rate()).send(actor);
             anon_mail(playhead::playhead_rate_atom_v, Session::playhead_rate()).send(actor);
             link_to(actor);
@@ -870,57 +840,53 @@ caf::message_handler SessionActor::message_handler() {
 
         [=](get_playlist_atom) -> result<caf::actor> {
             // gets the first playlist
-            if (!playlists_.size()) {
+            if (Session::playlists().empty()) {
                 return make_error(
                     xstudio_error::error, "get_playlist called on session with no playlists.");
             }
-            return playlists_.begin()->second;
+            return Session::playlists().front();
         },
 
         [=](get_playlist_atom, const Uuid &uuid) -> result<caf::actor> {
-            // includes subgroups..
-            if (playlists_.count(uuid))
-                return playlists_[uuid];
 
-            if (hidden_playlists_.count(uuid))
-                return hidden_playlists_[uuid];
+            if (Session::playlists().empty())
+                return make_error(xstudio_error::error, "Invalid uuid");
 
-            if (not playlists_.empty()) {
-                auto rp = make_response_promise<caf::actor>();
+            auto playlist = Session::get_playlist(uuid);
+            if (playlist)
+                return playlist.actor();
 
-                fan_out_request<policy::select_all>(
-                    map_value_to_vec(playlists_),
-                    infinite,
-                    playlist::get_container_atom_v,
-                    true)
-                    .then(
-                        [=](std::vector<std::vector<UuidActor>> results) mutable {
-                            for (const auto &i : results) {
-                                for (const auto &j : i) {
-                                    if (j.uuid() == uuid)
-                                        return rp.deliver(j.actor());
-                                }
+            auto rp = make_response_promise<caf::actor>();
+
+            fan_out_request<policy::select_all>(
+                playlist_actors(),
+                infinite,
+                playlist::get_container_atom_v,
+                true)
+                .then(
+                    [=](std::vector<std::vector<UuidActor>> results) mutable {
+                        for (const auto &i : results) {
+                            for (const auto &j : i) {
+                                if (j.uuid() == uuid)
+                                    return rp.deliver(j.actor());
                             }
-                            rp.deliver(make_error(xstudio_error::error, "Invalid uuid"));
-                        },
-                        [=](error &err) mutable { rp.deliver(std::move(err)); });
+                        }
+                        rp.deliver(make_error(xstudio_error::error, "Invalid uuid"));
+                    },
+                    [=](error &err) mutable { rp.deliver(std::move(err)); });
 
-                return rp;
-            }
-            return make_error(xstudio_error::error, "Invalid uuid");
+            return rp;
         },
 
         // not safe, as names are not unique..// should be removed.
         [=](get_playlist_atom, const std::string &name) -> caf::actor {
             scoped_actor sys(system());
-            for (const auto &uuid : Session::containers()) {
-                auto found = playlists_.find(uuid);
-                if (found == playlists_.end())
-                    continue;
+            auto _playlists = Session::playlists();
+            for (const auto &actor : _playlists) {
                 try {
                     if (request_receive<std::string>(
-                            *sys, found->second, name_atom_v) == name)
-                        return found->second;
+                            *sys, actor, name_atom_v) == name)
+                        return actor;
                 } catch (const std::exception &) {
                 }
             }
@@ -928,18 +894,7 @@ caf::message_handler SessionActor::message_handler() {
         },
 
         [=](get_playlists_atom) -> std::vector<UuidActor> {
-            // We use this method to build a list of playlist names for secondary UI playlist
-            // menus and so-on. We want out list of playlists in these menus to match the order
-            // of playlists in the session tree view.
-
-            std::vector<UuidActor> actors;
-            for (const auto &i : Session::containers()) {
-                auto p = playlists_.find(i);
-                if (p != playlists_.end()) {
-                    actors.emplace_back(p->first, p->second);
-                }
-            }
-            return actors;
+            return Session::playlists();
         },
 
         [=](global_store::save_atom atom) {
@@ -1018,7 +973,7 @@ caf::message_handler SessionActor::message_handler() {
                                                     Session::filepath(),
                                                     Session::session_file_mtime()))
                                                 .send(Session::event_group());
-                                            set_data_value(session::mtimeRole, nlohmann::json(Session::session_file_mtime()).dump());
+                                            set_data_value(session::mtimeRole, Session::session_file_mtime());
                                             set_data_value(session::pathRole, Session::filepath());
                                         }
                                     },
@@ -1069,43 +1024,10 @@ caf::message_handler SessionActor::message_handler() {
             mail(utility::event_atom_v, media_rate_atom_v, rate).send(Session::event_group());
             Session::send_changed();
             // force all playlists to ave the same new media rate ?
-            for (auto &i : playlists_) {
-                anon_mail(media_rate_atom_v, rate).send(i.second);
+            const auto playlists = Session::playlists();
+            for (auto &i : playlists) {
+                anon_mail(media_rate_atom_v, rate).send(i);
             }
-        },
-
-
-        // if (serialise_targets_.count(target)) {
-        //     anon_mail(json_store::erase_json_atom_v, serialise_targets_[target])
-        //         .send(json_store_);
-        //     serialise_targets_.erase(target);
-        //     demonitor(msg.source);
-        // }
-
-        //  NOTHING SEEMS TO USE THIS AND ITS NOT POSSIBLE TO ADD ANYTHING TO IT..
-
-        [=](remove_serialise_target_atom,
-            const caf::actor target,
-            const bool remove_data) -> bool {
-            // remove from list, optional path to remove metadata. (garbage collection)
-            auto target_addr = caf::actor_cast<caf::actor_addr>(target);
-            if (serialise_targets_.count(target_addr)) {
-                if (remove_data) {
-                    anon_mail(json_store::erase_json_atom_v, serialise_targets_[target_addr])
-                        .send(json_store_);
-                }
-                serialise_targets_.erase(target_addr);
-
-                if (auto it = serialise_monitor_.find(target_addr);
-                    it != std::end(serialise_monitor_)) {
-                    it->second.dispose();
-                    serialise_monitor_.erase(it);
-                }
-
-                return true;
-            }
-
-            return false;
         },
 
         [=](merge_playlist_atom atom,
@@ -1113,10 +1035,11 @@ caf::message_handler SessionActor::message_handler() {
             const utility::Uuid &before,
             const UuidVector &uuids) {
             std::vector<caf::actor> pls;
-            try {
-                for (const auto &uuid : uuids)
-                    pls.push_back(playlists_[uuid]);
-            } catch (...) {
+            for (const auto &uuid : uuids) {
+                auto pl = Session::get_playlist(uuid);
+                if (pl) {
+                    pls.push_back(pl.actor());
+                }
             }
             return mail(atom, name, before, pls).delegate(actor_cast<caf::actor>(this));
         },
@@ -1211,7 +1134,7 @@ caf::message_handler SessionActor::message_handler() {
             const Uuid &before,
             const bool into) {
             auto copy_actor = system().spawn<MediaCopyActor>(
-                actor_cast<caf::actor>(this), bookmarks_, playlists_);
+                actor_cast<caf::actor>(this), bookmarks_, Session::playlists_map());
             return mail(playlist::copy_media_atom_v, dst, src, media, true, false, before, into)
                 .delegate(copy_actor);
         },
@@ -1223,7 +1146,7 @@ caf::message_handler SessionActor::message_handler() {
             const Uuid &before,
             const bool into) {
             auto copy_actor = system().spawn<MediaCopyActor>(
-                actor_cast<caf::actor>(this), bookmarks_, playlists_);
+                actor_cast<caf::actor>(this), bookmarks_, Session::playlists_map());
             return mail(
                        playlist::copy_media_atom_v,
                        dst,
@@ -1247,7 +1170,7 @@ caf::message_handler SessionActor::message_handler() {
                 path_atom_v,
                 std::make_pair(Session::filepath(), Session::session_file_mtime()))
                 .send(Session::event_group());
-            set_data_value(session::mtimeRole, nlohmann::json(Session::session_file_mtime()).dump());
+            set_data_value(session::mtimeRole, Session::session_file_mtime());
             set_data_value(session::pathRole, Session::filepath());            
             return true;
         },
@@ -1275,9 +1198,8 @@ caf::message_handler SessionActor::message_handler() {
                 name,
                 uuid,
                 caf::actor_cast<caf::actor>(this));
-            non_playlists_[uuid] = actor;
             link_to(actor);
-            Session::insert_container(uuid, uuid_before);
+            Session::insert_container(utility::UuidActor(uuid, actor), false, uuid_before);
             mail(utility::add_children_atom_v, UuidActor(uuid, actor), uuid_before)
                 .request(playlists_root_.actor(), infinite)
                 .then(
@@ -1311,42 +1233,26 @@ caf::message_handler SessionActor::message_handler() {
             const Uuid &uuid_before,
             const bool into) -> result<UuidVector> {
             // may just be cosmetic, or possible involve actors.
+            if (into)
+                return make_error(
+                    xstudio_error::error, "Nested containers are unsupported");
             auto rp  = make_response_promise<UuidVector>();
-            if (Session::has_container(uuid)) {
-                if (into)
-                    return make_error(
-                        xstudio_error::error, "Nested containers are unsupported");
-                rp.deliver(duplicate_containers(
-                    UuidVector{uuid}, actor_cast<caf::actor>(this), uuid_before));
-                return rp;
-            }
-            return make_error(xstudio_error::error, "Invalid uuid");
+            rp.deliver(duplicate_containers(
+                UuidVector{uuid}, actor_cast<caf::actor>(this), uuid_before));
+            return rp;
         },
 
         [=](playlist::get_container_atom) -> JsonStore { return container_model_json(); },
 
         [=](playlist::get_container_atom, const Uuid &uuid) -> caf::result<UuidActor> {
-            auto playlist = playlists_.find(uuid);
-            if (playlist != playlists_.end())
-                return UuidActor(uuid, playlist->second);
-            auto non_playlist = non_playlists_.find(uuid);
-            if (non_playlist == non_playlists_.end())
-                return make_error(xstudio_error::error, "Container not found");
-            return UuidActor(uuid, non_playlist->second);
+            auto playlist = Session::get_playlist(uuid);
+            if (playlist)
+                return UuidActor(uuid, playlist);
+            return make_error(xstudio_error::error, "Container not found");
         },
+
         [=](playlist::get_container_atom, const bool) -> std::vector<UuidActor> {
-            std::vector<UuidActor> result;
-            for (const auto &uuid : Session::containers()) {
-                auto playlist = playlists_.find(uuid);
-                if (playlist != playlists_.end()) {
-                    result.emplace_back(uuid, playlist->second);
-                    continue;
-                }
-                auto other = non_playlists_.find(uuid);
-                if (other != non_playlists_.end())
-                    result.emplace_back(uuid, other->second);
-            }
-            return result;
+            return Session::containers();
         },
 
         [=](bookmark::render_annotations_atom, const std::string path) {
@@ -1434,13 +1340,13 @@ caf::message_handler SessionActor::message_handler() {
         },
 
         [=](playlist::get_media_atom) -> result<std::vector<UuidActor>> {
-            if (playlists_.empty()) {
+            if (Session::playlists().empty()) {
                 return result<std::vector<UuidActor>>(std::vector<UuidActor>());
             }
 
             auto rp = make_response_promise<std::vector<UuidActor>>();
             fan_out_request<policy::select_all>(
-                playlists(), infinite, playlist::get_media_atom_v)
+                playlist_actors(), infinite, playlist::get_media_atom_v)
                 .then(
                     [=](std::vector<std::vector<UuidActor>> results) mutable {
                         std::vector<UuidActor> result;
@@ -1457,14 +1363,14 @@ caf::message_handler SessionActor::message_handler() {
         },
 
         [=](media::get_media_source_atom, const Uuid &uuid) -> result<caf::actor> {
-            if (playlists_.empty()) {
+            if (Session::playlists().empty()) {
                 return make_error(xstudio_error::error, "No Playlists");
             }
 
             auto rp = make_response_promise<caf::actor>();
 
             fan_out_request<policy::select_all>(
-                playlists(), infinite, media::get_media_source_atom_v, uuid, true)
+                playlist_actors(), infinite, media::get_media_source_atom_v, uuid, true)
                 .then(
                     [=](std::vector<caf::actor> results) mutable {
                         caf::actor result;
@@ -1487,14 +1393,14 @@ caf::message_handler SessionActor::message_handler() {
         },
 
         [=](playlist::get_media_atom, const Uuid &uuid) -> result<caf::actor> {
-            if (playlists_.empty()) {
+            if (Session::playlists().empty()) {
                 return make_error(xstudio_error::error, "Invalid uuid");
             }
 
             auto rp = make_response_promise<caf::actor>();
 
             fan_out_request<policy::select_all>(
-                playlists(), infinite, playlist::get_media_atom_v, uuid, true)
+                playlist_actors(), infinite, playlist::get_media_atom_v, uuid, true)
                 .then(
                     [=](std::vector<caf::actor> results) mutable {
                         caf::actor result;
@@ -1565,10 +1471,7 @@ caf::message_handler SessionActor::message_handler() {
         [=](playlist::reflag_container_atom,
             const std::string &flag,
             const Uuid &uuid) -> bool {
-            caf::actor target = playlists_.count(uuid) ? playlists_.at(uuid)
-                                                      : non_playlists_.count(uuid)
-                                                            ? non_playlists_.at(uuid)
-                                                            : caf::actor();
+            auto target = Session::get_container(uuid);
             if (target) {
                 anon_mail(playlist::reflag_container_atom_v, flag).send(target);
                 Session::send_changed();
@@ -1580,50 +1483,31 @@ caf::message_handler SessionActor::message_handler() {
         },
 
         [=](playlist::remove_container_atom, const Uuid &cuuid) -> bool {
-            bool result = false;
-            // if group, remove children first..
-            // should wait for those to succeed...
-            if (!Session::has_container(cuuid))
-                return false;
-            std::vector<Uuid> removed_playlist_uuids;
 
-            if (Session::remove_container(cuuid)) {
-                result = true;
-                if (playlists_.count(cuuid)) {
-                    auto a = playlists_[cuuid];
-                    removed_playlist_uuids.push_back(cuuid);
-                    unlink_from(a);
-                    playlists_.erase(playlists_.find(cuuid));
-                    send_exit(a, caf::exit_reason::user_shutdown);
-                } else if (non_playlists_.count(cuuid)) {
-                    auto a = non_playlists_[cuuid];
-                    removed_playlist_uuids.push_back(cuuid);
-                    unlink_from(a);
-                    non_playlists_.erase(non_playlists_.find(cuuid));
-                    send_exit(a, caf::exit_reason::user_shutdown);
-                }
-            }
+            auto target = Session::get_container(cuuid);
+            if (!target) return false;
 
-            if (result) {
-                Session::send_changed();
-                mail(utility::event_atom_v, playlist::remove_container_atom_v, cuuid)
-                    .send(Session::event_group());
-                mail(
-                    utility::event_atom_v,
-                    playlist::remove_container_atom_v,
-                    removed_playlist_uuids)
-                    .send(Session::event_group());
-            }
+            Session::remove_container(cuuid);
+            unlink_from(target.actor());
+            send_exit(target.actor(), caf::exit_reason::user_shutdown);
 
-            return result;
+            Session::send_changed();
+            mail(utility::event_atom_v, playlist::remove_container_atom_v, cuuid)
+                .send(Session::event_group());
+            mail(
+                utility::event_atom_v,
+                playlist::remove_container_atom_v,
+                std::vector<Uuid>{cuuid})
+                .send(Session::event_group());
+
+            return true;
         },
 
         [=](playlist::rename_container_atom,
             const std::string &name,
             const Uuid &uuid) -> bool {
-            if (Session::has_container(uuid)) {
-                auto target = playlists_.count(uuid) ? playlists_.at(uuid)
-                                                     : non_playlists_.at(uuid);
+            auto target = Session::get_container(uuid);
+            if (target) {
                 anon_mail(name_atom_v, name).send(target);
                 Session::send_changed();
                 mail(utility::event_atom_v, playlist::rename_container_atom_v, uuid, name)
@@ -1814,128 +1698,10 @@ caf::message_handler SessionActor::message_handler() {
         [=](utility::event_atom, utility::change_atom) {
         },
 
-        [=](utility::serialise_atom,
-            const caf::actor &actor,
-            const JsonStore &data) -> result<bool> {
-            // allow actor to push it's serialisation data.
-            auto target_addr = caf::actor_cast<caf::actor_addr>(actor);
-            if (serialise_targets_.count(target_addr)) {
-                anon_mail(json_store::set_json_atom_v, data, serialise_targets_[target_addr])
-                    .send(json_store_);
-                return true;
-            }
-
-            return false;
-        },
-        [=](utility::serialise_atom, const bool) -> result<bool> {
-            auto rp = make_response_promise<bool>();
-            sync_to_json_store(rp);
-            return rp;
-        },
         [=](utility::serialise_atom) -> result<JsonStore> {
+
             auto rp = make_response_promise<JsonStore>();
-
-            // flush abitary data to our store.
-            mail(utility::serialise_atom_v, true)
-                .request(caf::actor_cast<caf::actor>(this), infinite)
-                .then(
-                    [=](const bool) mutable {
-                        auto auto_responder = utility::AutoResponder<JsonStore>(
-                            5, // 5 reponses pending global_store, store, bookmarks,
-                               // media_hook_versions, actors
-                            rp);
-                        auto_responder.result()["_Application_"] = "xStudio";
-                        auto_responder.result()["base"]          = Session::serialise();
-
-                        mail(utility::serialise_atom_v, "SESSION")
-                            .request(
-                                system().registry().template get<caf::actor>(
-                                    global_store_registry),
-                                infinite)
-                            .then(
-                                [=](const JsonStore &result) mutable {
-                                    auto_responder.result()["global_store"] = result;
-                                    auto_responder.decrement();
-                                },
-                                [=](error &err) mutable {
-                                    log_caf_error(err, spdlog::level::warn, "global_store");
-                                    auto_responder.decrement(err);
-                                });
-
-                        mail(json_store::get_json_atom_v)
-                            .request(json_store_, infinite)
-                            .then(
-                                [=](const JsonStore &result) mutable {
-                                    auto_responder.result()["store"] = result;
-                                    auto_responder.decrement();
-                                },
-                                [=](error &err) mutable {
-                                    log_caf_error(err, spdlog::level::warn, "store");
-                                    auto_responder.decrement(err);
-                                });
-
-                        mail(utility::serialise_atom_v)
-                            .request(bookmarks_, infinite)
-                            .then(
-                                [=](const JsonStore &result) mutable {
-                                    auto_responder.result()["bookmarks"] = result;
-                                    auto_responder.decrement();
-                                },
-                                [=](error &err) mutable {
-                                    log_caf_error(err, spdlog::level::warn, "bookmarks");
-                                    auto_responder.decrement(err);
-                                });
-
-                        mail(utility::serialise_atom_v)
-                            .request(
-                                system().registry().template get<caf::actor>(
-                                    media_hook_registry),
-                                infinite)
-                            .then(
-                                [=](const JsonStore &result) mutable {
-                                    auto_responder.result()["media_hook_versions"] = result;
-                                    auto_responder.decrement();
-                                },
-                                [=](error &err) mutable {
-                                    log_caf_error(err, spdlog::level::warn, "media_hook_versions");
-                                    auto_responder.decrement(err);
-                                });
-
-                        if (playlists().empty()) {
-                            auto_responder.result()["actors"] = {};
-                            auto_responder.result()["base"]["playlists"] =
-                                serialise_legacy_container_order(
-                                    "New Session",
-                                    "Session",
-                                    Session::uuid(),
-                                    legacy_container_records());
-                            auto_responder.decrement();
-                        } else {
-                            fan_out_request<policy::select_all>(
-                                playlists(), infinite, serialise_atom_v)
-                                .then(
-                                    [=](std::vector<JsonStore> json) mutable {
-                                        auto_responder.result()["actors"] = {};
-                                        for (const auto &j : json) {
-                                            auto_responder
-                                                .result()["actors"][static_cast<std::string>(
-                                                    j["base"]["container"]["uuid"])] = j;
-                                        }
-                                        auto_responder.result()["base"]["playlists"] =
-                                            serialise_legacy_container_order(
-                                                "New Session",
-                                                "Session",
-                                                Session::uuid(),
-                                                legacy_container_records());
-                                        auto_responder.decrement();
-                                    },
-                                    [=](error &err) mutable {
-                                        log_caf_error(err, spdlog::level::warn, "actors");
-                                        auto_responder.decrement(err);
-                                    });
-                        }
-                    },
-                    [=](error &err) mutable { rp.deliver(std::move(err)); });
+            serialise(rp);
             return rp;
         },
 
@@ -1957,6 +1723,35 @@ caf::message_handler SessionActor::message_handler() {
         [=](json_store::update_atom, const JsonStore &) {},
 
         [=](utility::serialise_atom,
+            std::vector<caf::actor> &session_children) -> result<JsonStore> {
+
+            // we need this to re-produce the legacy 'PlaylistTree' json serialisation
+            // that stores the order of containers in the session and their flags.
+            // It's only necessary for forwards/backwards compatibility with older session formats.
+            auto rp = make_response_promise<utility::JsonStore>();
+            auto auto_responder = utility::AutoResponder<JsonStore>(
+                session_children.size(), 
+                rp);
+            auto_responder.result() = nlohmann::json::array();
+            auto_responder.result().get_ref<nlohmann::json::array_t &>().resize(session_children.size());
+            for (size_t i = 0; i < session_children.size(); ++i) {
+                mail(utility::detail_atom_v).request(session_children[i], infinite).then(
+                    [=](const ContainerDetail &detail) mutable {
+                        auto_responder.result()[i]["value"]["name"] = detail.name_;
+                        auto_responder.result()[i]["value"]["type"] = detail.type_;
+                        auto_responder.result()[i]["value"]["uuid"] = detail.uuid_;
+                        auto_responder.result()[i]["value"]["flag"] = detail.flag_;
+                        auto_responder.decrement();
+                    },
+                    [=](error &err) mutable {
+                        // handle error if needed
+                        auto_responder.decrement(err);
+                    });
+            }
+            return rp;
+        },
+
+        [=](utility::serialise_atom,
             const std::vector<utility::Uuid> &containers) -> result<JsonStore> {
             caf::scoped_actor sys(system());
             // get session json
@@ -1974,19 +1769,13 @@ caf::message_handler SessionActor::message_handler() {
                 // clone and serialise only selected containers.
                 // find actor uuid from container uuids.
                 std::vector<caf::actor> clients;
+                utility::UuidActorVector all_playlists = Session::playlists();
+                
                 auto new_session = Session(*this);
-                UuidVector selection;
-                std::set<Uuid> selected(containers.begin(), containers.end());
-                for (const auto &uuid : Session::containers()) {
-                    if (selected.count(uuid))
-                        selection.push_back(uuid);
-                }
-                new_session.set_containers(selection);
-
-                // pickup remaining playlists.
-                for (const auto &i : new_session.containers()) {
-                    if (playlists_.count(i))
-                        clients.push_back(playlists_[i]);
+                for (const auto &uuid : containers) {
+                    auto child = Session::get_container(uuid);
+                    if (child)
+                        clients.push_back(child.actor());
                 }
 
                 auto bookmarks =
@@ -1994,40 +1783,36 @@ caf::message_handler SessionActor::message_handler() {
 
                 if (not clients.empty()) {
                     auto rp = make_response_promise<JsonStore>();
-                    fan_out_request<policy::select_all>(clients, infinite, serialise_atom_v)
-                        .then(
-                            [=](std::vector<JsonStore> json) mutable {
-                                JsonStore jsn;
-                                jsn["_Application_"] = "xStudio";
-                                jsn["base"]          = new_session.serialise();
-                                jsn["base"]["playlists"] =
-                                    serialise_legacy_container_order(
-                                        "New Session",
-                                        "Session",
-                                        Session::uuid(),
-                                        legacy_container_records(selection));
-                                jsn["actors"]        = {};
-                                jsn["global_store"]  = global_store_json;
-                                jsn["store"]         = local_json;
-                                jsn["bookmarks"]     = bookmarks;
-                                for (const auto &j : json) {
-                                    jsn["actors"][static_cast<std::string>(
-                                        j["base"]["container"]["uuid"])] = j;
-                                }
-                                rp.deliver(jsn);
-                            },
-                            [=](error &err) mutable { rp.deliver(std::move(err)); });
+                    mail(utility::serialise_atom_v, clients).request(caf::actor_cast<caf::actor>(this), infinite).then(
+                        [=](const JsonStore playlist_tree_data) mutable {
 
+                            fan_out_request<policy::select_all>(clients, infinite, serialise_atom_v).then(
+                                [=](std::vector<JsonStore> json) mutable {
+                                    JsonStore jsn;
+                                    jsn["_Application_"] = "xStudio";
+                                    jsn["base"]          = new_session.serialise();
+                                    jsn["base"]["playlists"]["children"] = playlist_tree_data;
+                                    jsn["actors"]        = {};
+                                    jsn["global_store"]  = global_store_json;
+                                    jsn["store"]         = local_json;
+                                    jsn["bookmarks"]     = bookmarks;
+                                    for (const auto &j : json) {
+                                        jsn["actors"][static_cast<std::string>(
+                                            j["base"]["container"]["uuid"])] = j;
+                                    }
+                                    rp.deliver(jsn);
+                                },
+                                [=](error &err) mutable { rp.deliver(std::move(err)); });
+
+                        },
+                        [=](error &err) mutable { rp.deliver(std::move(err)); });
+                    
                     return rp;
                 }
                 JsonStore jsn;
                 jsn["_Application_"] = "xStudio";
                 jsn["base"]          = new_session.serialise();
-                jsn["base"]["playlists"] = serialise_legacy_container_order(
-                    "New Session",
-                    "Session",
-                    Session::uuid(),
-                    legacy_container_records(selection));
+                jsn["base"]["playlists"]["children"] = nlohmann::json::array();
                 jsn["actors"]        = {};
                 jsn["global_store"]  = global_store_json;
                 jsn["store"]         = local_json;
@@ -2165,75 +1950,6 @@ void SessionActor::on_exit() {
     ObjectActor::on_exit();
 }
 
-void SessionActor::sync_to_json_store(caf::typed_response_promise<bool> &rp) {
-    // sync all registered actors.
-    auto actors = std::make_shared<std::map<caf::actor, std::string>>();
-
-    for (const auto &i : serialise_targets_) {
-        auto a = caf::actor_cast<caf::actor>(i.first);
-        if (a)
-            (*actors)[a] = i.second;
-    }
-
-    if (actors->empty())
-        rp.deliver(true);
-
-    for (const auto &i : *actors) {
-        mail(utility::serialise_atom_v)
-            .request(i.first, infinite)
-            .then(
-                [=](const JsonStore &json) mutable {
-                    auto target = caf::actor_cast<caf::actor>(current_sender());
-                    mail(json_store::set_json_atom_v, json, i.second)
-                        .request(json_store_, infinite)
-                        .then(
-                            [=](const bool) mutable {
-                                (*actors).erase(target);
-                                if (actors->empty())
-                                    rp.deliver(true);
-                            },
-                            [=](error &err) mutable {
-                                log_caf_error(err);
-                                (*actors).erase(target);
-                                if (actors->empty())
-                                    rp.deliver(true);
-                            });
-                },
-                [=](error &err) mutable {
-                    log_caf_error(err);
-                    (*actors).erase(caf::actor_cast<caf::actor>(current_sender()));
-                    if (actors->empty())
-                        rp.deliver(true);
-                });
-    }
-}
-
-std::vector<LegacyContainerRecord> SessionActor::legacy_container_records() const {
-    return legacy_container_records(Session::containers());
-}
-
-std::vector<LegacyContainerRecord> SessionActor::legacy_container_records(
-    const UuidVector &containers) const {
-    caf::scoped_actor sys(system());
-    std::vector<LegacyContainerRecord> result;
-    for (const auto &uuid : containers) {
-        auto actor = playlists_.find(uuid);
-        auto found = actor != playlists_.end() ? actor->second : caf::actor();
-        if (!found) {
-            auto divider = non_playlists_.find(uuid);
-            if (divider != non_playlists_.end())
-                found = divider->second;
-        }
-        if (!found)
-            throw std::runtime_error("Ordered child actor is missing");
-        auto detail =
-            request_receive<ContainerDetail>(*sys, found, utility::detail_atom_v);
-        result.push_back(
-            LegacyContainerRecord{uuid, detail.name_, detail.type_, detail.flag_});
-    }
-    return result;
-}
-
 JsonStore SessionActor::container_model_json() const {
     caf::scoped_actor sys(system());
     JsonStore result;
@@ -2242,17 +1958,9 @@ JsonStore SessionActor::container_model_json() const {
     result["name"]     = "New Session";
     result["children"] = JsonStore::array();
 
-    for (const auto &uuid : Session::containers()) {
-        auto playlist = playlists_.find(uuid);
-        auto found    = playlist != playlists_.end() ? playlist->second : caf::actor();
-        if (!found) {
-            auto divider = non_playlists_.find(uuid);
-            if (divider != non_playlists_.end())
-                found = divider->second;
-        }
-        if (!found)
-            continue;
-        auto detail = request_receive<ContainerDetail>(*sys, found, utility::detail_atom_v);
+    for (const auto &container : Session::containers()) {
+        auto uuid = container.uuid();
+        auto detail = request_receive<ContainerDetail>(*sys, container.actor(), utility::detail_atom_v);
         auto actor  = actor_to_string(system(), detail.actor_);
         JsonStore child;
         child["id"]             = Uuid::generate();
@@ -2359,10 +2067,9 @@ void SessionActor::create_container(
         .await(
             [=](const ContainerDetail &detail) mutable {
 
-                playlists_[detail.uuid_] = actor;
                 link_to(actor);
                 join_event_group(this, actor);
-                Session::insert_container(detail.uuid_, uuid_before);
+                Session::insert_container(UuidActor(detail.uuid_, actor), true, uuid_before);
 
                 Session::send_changed();
                 mail(utility::event_atom_v, add_playlist_atom_v, UuidActor(detail.uuid_, actor))
@@ -2407,14 +2114,7 @@ UuidVector SessionActor::duplicate_containers(
     for (const auto &uuid : containers) {
         UuidActor source;
         if (source_session == this) {
-            auto found = playlists_.find(uuid);
-            if (found != playlists_.end()) {
-                source = UuidActor(uuid, found->second);
-            } else {
-                auto divider = non_playlists_.find(uuid);
-                if (divider != non_playlists_.end())
-                    source = UuidActor(uuid, divider->second);
-            }
+            source = Session::get_container(uuid);
         } else {
             source = request_receive<UuidActor>(
                 *sys, source_session, playlist::get_container_atom_v, uuid);
@@ -2428,7 +2128,6 @@ UuidVector SessionActor::duplicate_containers(
         if (detail.type_ == "Playlist") {
             duplicate = request_receive<UuidActor>(
                 *sys, source.actor(), duplicate_atom_v, bookmarks, bookmarks_);
-            playlists_[duplicate.uuid()] = duplicate.actor();
         } else if (detail.type_ == "ContainerDivider") {
             auto new_uuid = Uuid::generate();
             auto actor    = Container::create_session_object(
@@ -2439,7 +2138,6 @@ UuidVector SessionActor::duplicate_containers(
                 caf::actor_cast<caf::actor>(this));
             anon_mail(playlist::reflag_container_atom_v, detail.flag_).send(actor);
             duplicate = UuidActor(new_uuid, actor);
-            non_playlists_[new_uuid] = actor;
         } else {
             throw std::runtime_error("Unsupported session container type");
         }
@@ -2449,8 +2147,7 @@ UuidVector SessionActor::duplicate_containers(
                 request_receive<std::string>(*sys, duplicate.actor(), name_atom_v) + " - copy";
             anon_mail(name_atom_v, name).send(duplicate.actor());
         }
-
-        Session::insert_container(duplicate.uuid(), uuid_before);
+        Session::insert_container(duplicate, detail.type_ == "Playlist", uuid_before);
         anon_mail(
             utility::add_children_atom_v, duplicate, uuid_before)
             .send(playlists_root_.actor());
@@ -2487,18 +2184,18 @@ void SessionActor::copy_containers_to(
     // return list of new items.
 
     // make sure playlist is valid
-    auto dst = playlists_.find(playlist);
-    if (dst == playlists_.end()) {
+    auto dst = Session::get_playlist(playlist);
+    if (!dst) {
         rp.deliver(make_error(xstudio_error::error, "Invalid playlist uuid"));
     } else {
         // got dest..
-        auto dst_actor = dst->second;
+        auto dst_actor = dst.actor();
 
         // find sources.. We don't know which playlists these exist in
         // build a playlist/containers map?
         // just fanout..
         fan_out_request<policy::select_all>(
-            playlists(), infinite, playlist::copy_container_atom_v, containers, bookmarks_)
+            playlist_actors(), infinite, playlist::copy_container_atom_v, containers, bookmarks_)
             .then(
                 [=](std::vector<utility::CopyResult> cr) mutable {
                     // ordering will be wrong..
@@ -2538,25 +2235,25 @@ void SessionActor::move_containers_to(
     // return list of new items.
 
     // make sure playlist is valid
-    auto dst = playlists_.find(playlist);
-    if (dst == playlists_.end()) {
+    auto dst = Session::get_playlist(playlist);
+    if (!dst) {
         rp.deliver(make_error(xstudio_error::error, "Invalid playlist uuid"));
     } else {
         // got dest..
-        auto dst_actor = dst->second;
+        auto dst_actor = dst.actor();
 
         // find sources.. We don't know which playlists these exist in
         // build a playlist/containers map?
         // just fanout..
         fan_out_request<policy::select_all>(
-            playlists(), infinite, playlist::copy_container_atom_v, containers, bookmarks_)
+            playlist_actors(), infinite, playlist::copy_container_atom_v, containers, bookmarks_)
             .then(
                 [=](std::vector<utility::CopyResult> cr) mutable {
                     // ordering will be wrong..
                     // need to unpack.
                     // remove src containers
                     fan_out_request<policy::select_all>(
-                        playlists(),
+                        playlist_actors(),
                         infinite,
                         playlist::remove_container_atom_v,
                         containers,
@@ -2595,10 +2292,11 @@ std::string SessionActor::get_next_name(const std::string &name_template) const 
 
     caf::scoped_actor sys(system());
     std::set<std::string> used_names;
-    for (const auto &playlist : playlists_) {
+    auto all_playlists = Session::playlists();
+    for (const auto &playlist : all_playlists) {
         try {
             used_names.insert(
-                request_receive<std::string>(*sys, playlist.second, name_atom_v));
+                request_receive<std::string>(*sys, playlist, name_atom_v));
         } catch (const std::exception &) {
         }
     }
@@ -2620,7 +2318,7 @@ std::string SessionActor::get_next_name(const std::string &name_template) const 
 }
 
 void SessionActor::associate_bookmarks(caf::typed_response_promise<int> &rp) {
-    fan_out_request<policy::select_all>(playlists(), infinite, playlist::get_media_atom_v)
+    fan_out_request<policy::select_all>(playlist_actors(), infinite, playlist::get_media_atom_v)
         .then(
             [=](std::vector<std::vector<UuidActor>> media_ua) mutable {
                 // turn into single vector..
@@ -2641,7 +2339,7 @@ void SessionActor::check_media_hook_plugin_version(
     // across all media to ensure that metadata is constructed according to the
     // latest plugin.
 
-    if (playlists_.empty())
+    if (Session::empty())
         return;
 
     auto hooks = system().registry().template get<caf::actor>(media_hook_registry);
@@ -2668,7 +2366,7 @@ void SessionActor::check_media_hook_plugin_version(
                         uri_to_posix_path(path));
 
                     fan_out_request<policy::select_all>(
-                        map_value_to_vec(playlists_), infinite, playlist::get_media_atom_v)
+                        playlist_actors(), infinite, playlist::get_media_atom_v)
                         .then(
                             [=](const std::vector<std::vector<UuidActor>> media_ua) mutable {
                                 for (const auto &v : media_ua) {
@@ -3029,4 +2727,110 @@ bool SessionActor::request_to_set_data_value(const int key, const utility::AnyPt
         return false;
     }
     return ObjectActor::request_to_set_data_value(key, value);
+}
+
+void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
+    // auto rp = make_response_promise<JsonStore>();
+
+    auto auto_responder = utility::AutoResponder<JsonStore>(
+        5, // 5 reponses pending global_store, store, bookmarks,
+            // media_hook_versions, actors
+        rp);
+    auto_responder.result()["_Application_"] = "xStudio";
+    auto_responder.result()["base"]          = Session::serialise();
+
+    mail(utility::serialise_atom_v, "SESSION")
+        .request(
+            system().registry().template get<caf::actor>(
+                global_store_registry),
+            infinite)
+        .then(
+            [=](const JsonStore &result) mutable {
+                auto_responder.result()["global_store"] = result;
+                auto_responder.decrement();
+            },
+            [=](error &err) mutable {
+                log_caf_error(err, spdlog::level::warn, "global_store");
+                auto_responder.decrement(err);
+            });
+
+    mail(json_store::get_json_atom_v)
+        .request(json_store_, infinite)
+        .then(
+            [=](const JsonStore &result) mutable {
+                auto_responder.result()["store"] = result;
+                auto_responder.decrement();
+            },
+            [=](error &err) mutable {
+                log_caf_error(err, spdlog::level::warn, "store");
+                auto_responder.decrement(err);
+            });
+
+    mail(utility::serialise_atom_v)
+        .request(bookmarks_, infinite)
+        .then(
+            [=](const JsonStore &result) mutable {
+                auto_responder.result()["bookmarks"] = result;
+                auto_responder.decrement();
+            },
+            [=](error &err) mutable {
+                log_caf_error(err, spdlog::level::warn, "bookmarks");
+                auto_responder.decrement(err);
+            });
+
+    mail(utility::serialise_atom_v)
+        .request(
+            system().registry().template get<caf::actor>(
+                media_hook_registry),
+            infinite)
+        .then(
+            [=](const JsonStore &result) mutable {
+                auto_responder.result()["media_hook_versions"] = result;
+                auto_responder.decrement();
+            },
+            [=](error &err) mutable {
+                log_caf_error(err, spdlog::level::warn, "media_hook_versions");
+                auto_responder.decrement(err);
+            });
+
+    if (Session::container_actors().empty()) {
+        auto_responder.result()["actors"] = {};
+        auto_responder.result()["base"]["playlists"]["children"] = nlohmann::json::array();
+        auto_responder.decrement();
+    } else {
+
+        // this awkward step is needed to retain the legacy serialisation where the order and flag colour
+        // of children is written to /base/playlists/children
+        mail(serialise_atom_v, Session::container_actors()).request(caf::actor_cast<caf::actor>(this), infinite).then(
+            [=](const utility::JsonStore playlist_tree) mutable {
+
+                if (playlist_actors().empty()) {
+                    auto_responder.result()["actors"] = {};
+                    auto_responder.result()["base"]["playlists"]["children"] = playlist_tree;
+                    auto_responder.decrement();
+                } else {
+                    fan_out_request<policy::select_all>(
+                        playlist_actors(), infinite, serialise_atom_v)
+                        .then(
+                            [=](std::vector<JsonStore> json) mutable {
+                            auto_responder.result()["actors"] = {};
+                            for (const auto &j : json) {
+                                auto_responder
+                                    .result()["actors"][static_cast<std::string>(
+                                        j["base"]["container"]["uuid"])] = j;
+                            }
+                            auto_responder.result()["base"]["playlists"]["children"] = playlist_tree;
+                            auto_responder.decrement();
+                        },
+                        [=](error &err) mutable {
+                            log_caf_error(err, spdlog::level::warn, "actors");
+                            auto_responder.decrement(err);
+                        });
+                }
+            },
+            [=](caf::error &err) mutable {
+                log_caf_error(err, spdlog::level::warn, "actors");
+                rp.deliver(err);
+            });
+    }
 }

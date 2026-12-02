@@ -440,11 +440,12 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         result =  self.connection.request_receive(self.remote, selection_actor_atom())[0]
         return PlayheadSelection(self.connection, result)
 
-    def remove_media(self, media):
+    def remove_media(self, media, destroy=True):
         """Remove media from playlist.
 
         Args:
             media(Media/Uuid or list of): Item to remove.
+            destroy(bool): Whether to destroy the media.
 
         Returns:
             success(bool): Returns result.
@@ -462,7 +463,7 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
                 else:
                     media_list.append(m)
 
-        return self.connection.request_receive(self.remote, remove_media_atom(), media_list)[0]
+        return self.connection.request_receive(self.remote, remove_media_atom(), media_list, destroy)[0]
         
     def clear(self):
         """Clear the playlist of all media
