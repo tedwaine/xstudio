@@ -337,9 +337,11 @@ void OffscreenViewport::__renderViewportUnderQML() {
 
     glPushClientAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
 
-    xstudio_viewport_->init();
 
     viewport::RendererInterfacePtr renderer_interface;
+
+    xstudio_viewport_->init(renderer_interface);
+
     if (image_to_render_) {
         xstudio_viewport_->render(renderer_interface, image_to_render_);
     } else {
@@ -474,7 +476,7 @@ void OffscreenViewport::render(
     glPushClientAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
 
     // intialises shaders and textures where necessary
-    xstudio_viewport_->init();
+    xstudio_viewport_->init(renderer_interface);
 
     // create the FBO and texture for us to render into
     const bool updateTarget = setupTextureAndFrameBuffer(w, h, format);

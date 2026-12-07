@@ -6,7 +6,7 @@ using namespace xstudio;
 using namespace xstudio::media_reader;
 
 namespace {
-static std::string shader{R"(
+static constexpr char shader[] {R"(
 #version 410 core
 uniform int width;
 uniform int height;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 #include "xstudio/media_reader/media_reader.hpp"
 #include "xstudio/ui/qt/opengl/viewport_widget.hpp"
 #include "xstudio/ui/qml/helper_ui.hpp"
@@ -60,7 +61,10 @@ void ViewportGLWidget::set_playhead(caf::actor playhead) {
         the_viewport_->set_playhead(playhead);
 }
 
-void ViewportGLWidget::initializeGL() { the_viewport_->init(); }
+void ViewportGLWidget::initializeGL() { 
+    viewport::RendererInterfacePtr renderer_interface;
+    the_viewport_->init(renderer_interface); 
+}
 
 void ViewportGLWidget::resizeGL(int w, int h) {
 

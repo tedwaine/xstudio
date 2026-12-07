@@ -288,7 +288,6 @@ void OpenGLViewportRenderer::render(
     const float device_pixel_ratio,
     const std::vector<plugin::ViewportOverlayRendererPtr> &overlay_renderers) {
 
-
     int skip_rows, skip_pixels, row_length, alignment;
     float depth_clear;
     glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row_length);
@@ -297,7 +296,7 @@ void OpenGLViewportRenderer::render(
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
     glGetFloatv(GL_DEPTH_CLEAR_VALUE, &depth_clear);
 
-    init();
+    init(renderer_interface);
 
     // auto t0 = utility::clock::now();
 

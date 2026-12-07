@@ -6,7 +6,7 @@ using namespace xstudio;
 using namespace xstudio::media_reader;
 
 namespace {
-static std::string blankshader{R"(
+static constexpr char the_shader_blank[] = R"(
 #version 330 core
 uniform int blank_width;
 uniform int dummy;
@@ -21,12 +21,11 @@ vec4 fetch_rgba_pixel(ivec2 image_coord)
     uvec4 c = get_image_data_4bytes(pixel_bytes_offset_in_texture_memory);
     return vec4(float(c.x)/255.0f,float(c.y)/255.0f,float(c.z)/255.0f,1.0f);
 }
-)"};
+)";
 
-static std::string the_shader_yuv = {R"(
+static constexpr char the_shader_yuv[] = R"(
 #version 410 core
 uniform ivec2 texture_dims;
-uniform int frame_width_pixels;
 uniform int pix_fmt;
 uniform int y_linesize;
 uniform int u_linesize;
@@ -88,7 +87,9 @@ vec4 fetch_rgba_pixel(ivec2 image_coord)
 			yuv_tex_lookup_10bit(uv_coord, v_plane_bytes_offset, v_linesize)
 			);
 
-		if (half_scale_uvx && ((image_coord.x & 1) == 1) && image_coord.x*2 < frame_width_pixels) {
+		// 4:2:2 chroma is co-sited with the even columns: an odd column takes the average
+		// of the samples either side, when there is one to its right.
+		if (half_scale_uvx && ((image_coord.x & 1) == 1) && image_coord.x + 1 < image_bounds_max.x) {
 
 			uv_coord.x = uv_coord.x + 1;
 			ivec3 yuv2 = ivec3(yuv.x,
@@ -96,7 +97,7 @@ vec4 fetch_rgba_pixel(ivec2 image_coord)
 				yuv_tex_lookup_10bit(uv_coord, v_plane_bytes_offset, v_linesize)
 				);
 
-			yuv = (yuv + yuv2) >> 1;
+			yuv = (yuv + yuv2 + 1) >> 1;
 
 		}
 
@@ -110,15 +111,19 @@ vec4 fetch_rgba_pixel(ivec2 image_coord)
 				yuv_tex_lookup_8bit(uv_coord, u_plane_bytes_offset, u_linesize),
 				yuv_tex_lookup_8bit(uv_coord, v_plane_bytes_offset, v_linesize));
 
+		if (a_linesize != 0) {
+			a = float(yuv_tex_lookup_8bit(image_coord, a_plane_bytes_offset, a_linesize))*norm_coeff;
+		}
+
 	}
 
 	yuv -= yuv_offsets;
 
 	return vec4(vec3(yuv) * yuv_conv * norm_coeff, a); //divide by 1023.0
 }
-)"};
+)";
 
-static std::string the_shader_rgb = {R"(
+static constexpr char the_shader_rgb[] = R"(
 #version 410 core
 uniform ivec2 texture_dims;
 uniform int pix_fmt;
@@ -237,10 +242,12 @@ vec4 fetch_rgba_pixel(ivec2 image_coord)
 		return fetch_rgba_pixel_from_rgb24(image_coord, pix_fmt == 2);
 	}
 }
-)"};
+)";
 
 }
 
 FFMPegPixelUnpackShader::FFMPegPixelUnpackShader(
     const utility::Uuid &shader_uuid, const ShaderType type)
-    : ui::opengl::OpenGLShader(shader_uuid, the_shader_yuv) {}
+    : ui::opengl::OpenGLShader(shader_uuid, type == ShaderType::YUV ? the_shader_yuv : type == ShaderType::BLANK ? the_shader_blank : the_shader_rgb) {
+
+}

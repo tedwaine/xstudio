@@ -7,7 +7,7 @@ QT6_WRAP_CPP(OFFSCREEN_VIEWPORT_MOC_SRC
 )
 
 set(SOURCES
-	offscreen_viewport_base.cpp	
+	offscreen_viewport_base.cpp
 	${OFFSCREEN_VIEWPORT_MOC_SRC})
 
 if (${XSTUDIO_GRAPHICS_API} STREQUAL "OpenGL")

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
-#include "../mask_renderer_plugin.hpp"
 #include "xstudio/ui/opengl/opengl_text_rendering.hpp"
 
 namespace xstudio::ui::viewport {

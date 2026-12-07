@@ -171,11 +171,9 @@ XSTUDIO_PLUGIN_DECLARE_END()
 
 FFMpegMediaReader::FFMpegMediaReader(const utility::JsonStore &prefs)
     : MediaReader("FFMPEG", prefs) {
+
     readers_per_source_ = 1;
     update_preferences(prefs);
-
-    ffmpeg_shader_yuv.reset(new FFMPegPixelUnpackShader(utility::Uuid("9854e7c0-2e32-4600-aedd-463b2a6de95a"), FFMPegPixelUnpackShader::YUV));
-    ffmpeg_shader_rgb.reset(new FFMPegPixelUnpackShader(utility::Uuid("20015805-0b83-426a-bf7e-f6549226bfef"), FFMPegPixelUnpackShader::RGB));
 
 }
 
@@ -261,11 +259,6 @@ ImageBufPtr FFMpegMediaReader::image(const media::AVFrameID &mptr) {
         decoder->decode_video_frame(mptr.frame(), rt);
 
         if (rt && !rt->shader_params().is_null()) {
-            if (rt->shader_params().value("pix_fmt", 0) != 0) {
-                rt->set_shader(ffmpeg_shader_rgb);
-            } else {
-                rt->set_shader(ffmpeg_shader_yuv);
-            }
             last_decoded_image_ = rt;
         }
 
