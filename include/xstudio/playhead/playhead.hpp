@@ -61,7 +61,6 @@ class PlayheadBase : public module::Module {
     [[nodiscard]] float velocity() const { return velocity_->value(); }
     [[nodiscard]] float velocity_multiplier() const { return velocity_multiplier_->value(); }
     [[nodiscard]] utility::TimeSourceMode play_rate_mode() const { return play_rate_mode_; }
-    [[nodiscard]] utility::FrameRate playhead_rate() const { return playhead_rate_; }
     [[nodiscard]] timebase::flicks loop_start() const {
         return use_loop_range()
                    ? loop_start_
@@ -74,11 +73,12 @@ class PlayheadBase : public module::Module {
     }
     [[nodiscard]] bool use_loop_range() const { return loop_range_enabled_->value(); }
     [[nodiscard]] timebase::flicks duration() const { return duration_; }
-    [[nodiscard]] timebase::flicks effective_frame_period() const;
     [[nodiscard]] AssemblyMode assembly_mode() const { return assembly_mode_; }
     [[nodiscard]] const utility::time_point &last_playhead_set_timepoint() const {
         return position_set_tp_;
     }
+
+    [[nodiscard]] utility::FrameRate playhead_rate() const { return utility::FrameRate(playhead_rate_attr_->value()); }
 
     [[nodiscard]] timebase::flicks
     clamp_timepoint_to_loop_range(const timebase::flicks pos) const;
@@ -98,10 +98,6 @@ class PlayheadBase : public module::Module {
 
     void set_velocity_multiplier(const float velocity_multiplier = 1.0f) {
         velocity_multiplier_->set_value(velocity_multiplier);
-    }
-    void set_playhead_rate(const utility::FrameRate &rate) {
-        playhead_rate_ = rate;
-        playhead_rate_attr_->set_value(rate.to_seconds());
     }
     void set_duration(const timebase::flicks duration);
     void set_assembly_mode(const AssemblyMode mode);
@@ -150,7 +146,6 @@ class PlayheadBase : public module::Module {
     static std::string old_to_new_align_mode(std::string old);
 
     utility::TimeSourceMode play_rate_mode_{utility::TimeSourceMode::DYNAMIC};
-    utility::FrameRate playhead_rate_;
 
     timebase::flicks position_;
     timebase::flicks duration_;

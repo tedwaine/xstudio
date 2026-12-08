@@ -58,6 +58,21 @@ Item {
 
     }
 
+    function reorderMediaList(container_uuid, before_uuid, to_move_uuids) {
+
+        Future.promise(
+            helpers.pythonAsyncCallback("UtilityPythonPlugin", "reorder_media_in_current_container", {'before_uuid': before_uuid, 'media_to_move_uuids': to_move_uuids})
+        ).then(function(result) {
+        },
+        function(__rr) {
+            dialogHelpers.errorDialogFunc(
+                "Reorder Media List Error",
+                "An error occurred while reordering the media list: " + __rr
+            )
+        })
+
+    }
+
     function rescanMedia(media_uuids) {
 
         Future.promise(

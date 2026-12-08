@@ -758,7 +758,7 @@ caf::message_handler PlaylistActor::message_handler() {
             // that we are guaranteed to add them (in the innermost request response) in the
             // correct order
             for (auto i : media_actors) {
-                mail(media::acquire_media_detail_atom_v, Playlist::playhead_rate())
+                mail(media::acquire_media_detail_atom_v, Playlist::media_rate())
                     .request(i.actor(), infinite)
                     .then(
 
@@ -909,7 +909,6 @@ caf::message_handler PlaylistActor::message_handler() {
                 uuid,
                 caf::actor_cast<caf::actor>(this)
             );
-            anon_mail(playhead::playhead_rate_atom_v, Playlist::playhead_rate()).send(actor);
             create_container(actor, rp, uuid_before, into);
             return rp;
         },
@@ -987,7 +986,6 @@ caf::message_handler PlaylistActor::message_handler() {
             } else {
                 create_container(actor, rp, uuid_before, into);
             }
-            // anon_mail(playhead::playhead_rate_atom_v, Playlist::playhead_rate()).send(actor);
             return rp;
         },
 
@@ -1523,17 +1521,16 @@ caf::message_handler PlaylistActor::message_handler() {
                 result |= Playlist::move_media(uuid, uuid_before);
             }
             if (result) {
+
+                for (const auto &uuid: media_uuids) {
+                    anon_mail(utility::move_children_atom_v, uuid, uuid_before)
+                        .send(media_list_);
+                }
+
                 Playlist::send_changed();
                 send_content_changed_event();
             }
             return result;
-        },
-
-        [=](playhead::playhead_rate_atom) -> FrameRate { return Playlist::playhead_rate(); },
-
-        [=](playhead::playhead_rate_atom, const FrameRate &rate) {
-            Playlist::set_playhead_rate(rate);
-            Playlist::send_changed();
         },
 
         // create a new timeline, attach it to new playhead.
@@ -1553,7 +1550,6 @@ caf::message_handler PlaylistActor::message_handler() {
             add_child(utility::UuidActor(uuid, actor));
             set_data_value(session::activePlayheadActorRole, actor);
 
-            anon_mail(playhead::playhead_rate_atom_v, Playlist::playhead_rate()).send(actor);
             playhead_ = UuidActor(uuid, actor);
             link_to(playhead_.actor());
 
@@ -2278,7 +2274,7 @@ void PlaylistActor::add_media(
             .send(this);
     }
 
-    mail(media::acquire_media_detail_atom_v, Playlist::playhead_rate())
+    mail(media::acquire_media_detail_atom_v, Playlist::media_rate())
         .request(ua.actor(), infinite)
         .then(
             [=](const bool) mutable {
@@ -2714,7 +2710,6 @@ void PlaylistActor::duplicate(
         spawn<PlaylistActor>(Playlist::name(), uuid, caf::actor_cast<caf::actor>(session_));
 
     anon_mail(session::media_rate_atom_v, Playlist::media_rate()).send(actor);
-    anon_mail(playhead::playhead_rate_atom_v, Playlist::playhead_rate()).send(actor);
 
     {
         caf::scoped_actor sys(system());

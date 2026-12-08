@@ -747,7 +747,6 @@ struct CLIArguments {
         cmMapValues};
 
     args::Group playhead               = {parser, "Playback options"};
-    args::ValueFlag<double> play_rate  = {playhead, "RATE", "Playback rate", {'f', "fps"}};
     args::ValueFlag<double> media_rate = {playhead, "RATE", "Media rate", {"mfps"}};
     args::ValueFlag<int> in_point      = {playhead, "INPT", "In Point (frames)", {"in"}};
     args::ValueFlag<int> out_point     = {playhead, "OUTPT", "Out Point (frames)", {"out"}};
@@ -917,9 +916,6 @@ struct Launcher {
             if (cli_args.media_rate.Matched())
                 actions["set_media_rate"] = static_cast<double>(args::get(cli_args.media_rate));
 
-            if (cli_args.play_rate.Matched())
-                actions["set_play_rate"] = static_cast<double>(args::get(cli_args.play_rate));
-
             if (cli_args.in_point.Matched())
                 actions["in_frame"] = static_cast<int>(args::get(cli_args.in_point));
 
@@ -999,12 +995,6 @@ struct Launcher {
         // add playlists/media..
         auto session =
             request_receive<caf::actor>(*self, global_actor, session::session_atom_v);
-
-        if (actions.count("set_play_rate"))
-            anon_mail(
-                playhead::playhead_rate_atom_v,
-                FrameRate(1.0 / static_cast<double>(actions["set_play_rate"])))
-                .send(session);
 
         if (actions.count("set_media_rate"))
             anon_mail(

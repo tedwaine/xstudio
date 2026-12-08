@@ -9,18 +9,15 @@ using namespace xstudio::playlist;
 using namespace xstudio::utility;
 
 Playlist::Playlist(const std::string &name)
-    : Container(name, "Playlist"),
-      media_rate_(timebase::k_flicks_24fps),
-      playhead_rate_(timebase::k_flicks_24fps) {
+    : MediaContainer(name, "Playlist"),
+      media_rate_(timebase::k_flicks_24fps) {
     set_version(PROJECT_VERSION);
     set_file_version(PLAYLIST_FILE_VERSION);
 }
 
 Playlist::Playlist(const JsonStore &jsn)
-    : Container(static_cast<utility::JsonStore>(jsn["container"])),
-      media_list_(static_cast<utility::JsonStore>(jsn["media"])) {
+    : MediaContainer(static_cast<utility::JsonStore>(jsn["container"]), static_cast<utility::JsonStore>(jsn["media"])) {
     media_rate_    = jsn["media_rate"];
-    playhead_rate_ = jsn["playhead_rate"];
     for (const auto &record : deserialise_legacy_container_order(
              static_cast<utility::JsonStore>(jsn["container_tree"]))) {
         containers_.push_back(record.uuid_);
@@ -34,15 +31,14 @@ Playlist::Playlist(const JsonStore &jsn)
 JsonStore Playlist::serialise() const {
     JsonStore jsn;
 
-    jsn["container"]    = Container::serialise();
+    jsn = MediaContainer::serialise();
     jsn["media_rate"]   = media_rate_;
-    jsn["playhead_rate"] = playhead_rate_;
-    jsn["media"]        = media_list_.serialise();
+    jsn["playhead_rate"] = timebase::k_flicks_24fps; // retain backwards compatibility
     std::vector<LegacyContainerRecord> records;
     for (const auto &uuid : containers_)
         records.push_back({uuid, "", "", "#00000000"});
     jsn["container_tree"] = serialise_legacy_container_order(
-        Container::name(), Container::type(), Container::uuid(), records);
+        MediaContainer::name(), MediaContainer::type(), MediaContainer::uuid(), records);
     jsn["expanded"] = expanded_;
     return jsn;
 }

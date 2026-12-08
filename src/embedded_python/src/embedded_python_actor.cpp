@@ -965,6 +965,9 @@ void EmbeddedPythonActor::main_loop() {
                 py::gil_scoped_acquire gil;
 
                 try {
+
+                    std::cout << "Calling plugin: " << plugin_name << " method: " << method_name << " " << packed_args.dump() << std::endl;
+
                     auto g = py::globals();
                     if (g.contains(py::str("XSTUDIO"))) {
 
@@ -1051,11 +1054,13 @@ void EmbeddedPythonActor::main_loop() {
                     }
 
                 } catch (py::error_already_set &e) {
-                    e.restore();
+                    std::cout << "Python error: " << e.what() << std::endl;
+                    //e.restore();
                     py_print(e.what());
                     return make_error(xstudio_error::error, e.what());
 
                 } catch (const std::exception &err) {
+                    std::cout << "Standard exception: " << err.what() << std::endl;
                     return make_error(xstudio_error::error, err.what());
                 }
             },

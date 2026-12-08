@@ -708,22 +708,6 @@ caf::message_handler PlayheadActor::message_handler() {
             return mail(duration_frames_atom_v).delegate(hero_sub_playhead_.actor());
         },
 
-        [=](playhead_rate_atom) -> FrameRate { return playhead_rate(); },
-
-        [=](playhead_rate_atom, const FrameRate &rate) -> result<bool> {
-            auto rp = make_response_promise<bool>();
-            set_playhead_rate(rate);
-            mail(utility::event_atom_v, playhead_rate_atom_v, rate).send(event_group_);
-            // this will ensure the duration is updated before we deliver the response
-            mail(duration_flicks_atom_v)
-                .request(caf::actor_cast<caf::actor>(this), infinite)
-                .then(
-                    [=](timebase::flicks) mutable { rp.deliver(true); },
-                    [=](const error &err) mutable { rp.deliver(err); });
-
-            return rp;
-        },
-
         [=](utility::event_atom,
             media::add_media_source_atom,
             const utility::UuidActorVector &) { current_media_changed(media_actor_, true); },
@@ -902,7 +886,7 @@ caf::message_handler PlayheadActor::message_handler() {
             /* If the image is more than 2 frames late, we assume that the image reader
             can't keep up so we start slowing the playhead down until frames start arriving on
             time*/
-            if (playing() && delay > effective_frame_period() * 2) {
+            if (playing() && delay > playhead_rate() * 2) {
                 throttle();
             } else {
                 revert_throttle();
@@ -1367,7 +1351,7 @@ caf::message_handler PlayheadActor::message_handler() {
                         .request(timeline_actor_.actor(), infinite)
                         .then(
                             [=](const utility::FrameRate &r) mutable {
-                                set_playhead_rate(r);
+                                playhead_rate_attr_->set_value(r.to_seconds());
                                 new_source_list();
                                 rp.deliver(true);
                             },
@@ -2409,7 +2393,7 @@ void PlayheadActor::update_playback_rate() {
             .then(
                 [=](const utility::FrameRate &rate) {
                     if (rate != playhead_rate()) {
-                        set_playhead_rate(rate);
+                        playhead_rate_attr_->set_value(rate.to_seconds());
                         notify_loop_end_changed();
                         notify_loop_start_changed();
                     }
@@ -2417,9 +2401,7 @@ void PlayheadActor::update_playback_rate() {
                         .send(fps_moniotor_group_);
                 },
                 [=](const error &) {
-                    // no media, fallback to 'default' playback rate
-                    mail(utility::event_atom_v, playhead_rate_atom_v, playhead_rate())
-                        .send(event_group_);
+                    // no media
                 });
     }
 }

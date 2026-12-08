@@ -3,7 +3,7 @@ from xstudio.core import get_playhead_atom, get_media_atom, get_container_atom
 from xstudio.core import Uuid, create_session_object_atom, add_media_atom
 from xstudio.core import rename_container_atom
 from xstudio.core import move_container_atom, remove_container_atom, type_atom, parse_posix_path
-from xstudio.core import create_divider_atom, media_rate_atom, playhead_rate_atom, URI, FrameRate
+from xstudio.core import create_divider_atom, media_rate_atom, URI, FrameRate
 from xstudio.core import remove_media_atom, VectorUuid, move_media_atom, create_playhead_atom, selection_actor_atom
 from xstudio.core import convert_session_object_atom
 from xstudio.core import reflag_container_atom, expanded_atom, session_atom, copy_media_atom
@@ -410,24 +410,6 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
             media_rate(core.FrameRate): Set media_rate.
         """
         self.connection.send(self.remote, media_rate_atom(), x)
-
-    @property
-    def playhead_rate(self):
-        """Get playhead rate.
-
-        Returns:
-            playhead_rate(core.FrameRate): Rate for new playheads.
-        """
-        return self.connection.request_receive(self.remote, playhead_rate_atom())[0]
-
-    @playhead_rate.setter
-    def playhead_rate(self, x):
-        """Set playhead_rate.
-
-        Args:
-            playhead_rate(core.FrameRate): Set playhead_rate.
-        """
-        self.connection.send(self.remote, playhead_rate_atom(), x)
 
     @property
     def playhead_selection(self):

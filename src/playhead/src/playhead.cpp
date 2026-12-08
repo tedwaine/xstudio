@@ -14,7 +14,6 @@ using namespace xstudio::utility;
 
 PlayheadBase::PlayheadBase(const std::string &name, const utility::Uuid uuid)
     : Module(name, uuid),
-      playhead_rate_(timebase::k_flicks_24fps),
       position_(0),
       loop_start_(timebase::k_flicks_low),
       loop_end_(timebase::k_flicks_max)
@@ -82,7 +81,7 @@ void PlayheadBase::add_attributes() {
         "Loop Mode", "Loop Mode", "Loop", utility::map_key_to_vec(loop_modes_));
 
     loop_start_frame_       = add_integer_attribute("Loop Start Frame", "Loop Start Frame", 0);
-    loop_end_frame_         = add_integer_attribute("Loop End Frame", "Loop End Frame", 0);
+    loop_end_frame_         = add_integer_attribute("Loop End Frame", "Loop End Frabusyme", 0);
     playhead_logical_frame_ = add_integer_attribute("Logical Frame", "Logical Frame", 0);
     playhead_position_seconds_ =
         add_float_attribute("Position Seconds", "Position Seconds", 0.0);
@@ -572,15 +571,6 @@ void PlayheadBase::set_playing(const bool play) {
     }
 }
 
-
-timebase::flicks PlayheadBase::effective_frame_period() const {
-
-    return throttle_ == 1.0f
-               ? playhead_rate_.to_flicks()
-               : timebase::to_flicks(
-                     static_cast<double>(playhead_rate_.to_seconds() * (1.0f / throttle_)));
-}
-
 timebase::flicks PlayheadBase::clamp_timepoint_to_loop_range(const timebase::flicks pos) const {
 
     const timebase::flicks in  = loop_start();
@@ -762,15 +752,15 @@ bool PlayheadBase::pointer_event(const ui::PointerEvent &e) {
         int nb_frames     = abs(round(delta_x * viewport_scrub_sensitivity_->value() / 20));
 
         if (delta_x < 0.0 and drag_start_playhead_position_.count() and drag_start_x_) {
-            new_position -= nb_frames * playhead_rate_.to_flicks();
+            new_position -= nb_frames * playhead_rate().to_flicks();
         } else if (delta_x > 0.0 and drag_start_x_ != e.width() - 1) {
-            new_position += nb_frames * playhead_rate_.to_flicks();
+            new_position += nb_frames * playhead_rate().to_flicks();
         }
 
         // clamp to duration.
         new_position =
             max(timebase::k_flicks_zero_seconds,
-                min(new_position, duration_ - playhead_rate_.to_flicks()));
+                min(new_position, duration_ - playhead_rate().to_flicks()));
 
         if (zoom_to_loop_->value() and loop_range_enabled_->value())
             new_position = std::min(loop_end(), std::max(loop_start(), new_position));

@@ -53,7 +53,6 @@ void ContactSheetActor::init() {
             // clone ourself..
             auto uuid = utility::Uuid::generate();
             auto actor = Container::create_session_object(system(),"ContactSheet", Subset::name(), uuid, caf::actor_cast<caf::actor>(playlist_));
-            anon_mail(playhead::playhead_rate_atom_v, Subset::playhead_rate()).send(actor);
             // get uuid from actor..
             try {
                 caf::scoped_actor sys(system());
@@ -92,8 +91,6 @@ void ContactSheetActor::init() {
             add_child(utility::UuidActor(uuid, actor));
             set_data_value(session::activePlayheadActorRole, actor);
             link_to(actor);
-
-            anon_mail(playhead::playhead_rate_atom_v, Subset::playhead_rate()).send(actor);
 
             playhead_ = UuidActor(uuid, actor);
 

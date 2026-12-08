@@ -29,7 +29,6 @@ class Session : public utility::Container {
     [[nodiscard]] utility::JsonStore serialise() const override;
     
     [[nodiscard]] utility::FrameRate media_rate() const { return media_rate_; }
-    [[nodiscard]] utility::FrameRate playhead_rate() const { return playhead_rate_; }
     [[nodiscard]] bool push_to_current_playlist() const { return push_to_current_; }
     [[nodiscard]] const std::string &push_playlist_name() const { return push_playlist_name_; }
 
@@ -40,7 +39,6 @@ class Session : public utility::Container {
     void set_viewed_playlist_uuid(const utility::Uuid &uuid) { viewed_playlist_uuid_ = uuid; }
 
     void set_media_rate(const utility::FrameRate &rate) { media_rate_ = rate; }
-    void set_playhead_rate(const utility::FrameRate &rate) { playhead_rate_ = rate; }
     void set_filepath(const caf::uri &path);
     void set_push_to_current_playlist(const bool push_to_current) {
         push_to_current_ = push_to_current;
@@ -67,7 +65,6 @@ class Session : public utility::Container {
   private:
 
     utility::FrameRate media_rate_;
-    utility::FrameRate playhead_rate_;
     utility::Uuid current_playlist_uuid_;
     utility::Uuid viewed_playlist_uuid_;
     caf::uri filepath_;

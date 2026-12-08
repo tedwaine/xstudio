@@ -188,7 +188,7 @@ XsListView {
             scrollUp.cancel()
             scrollDown.cancel()
 
-            var idx = dragTargetIndex
+            var idx = filteredmediaModelData.rowToSourceIndex(dragTargetIndex)
             if (idx == undefined || !idx.valid) {
                 idx = mediaListModelDataRoot
                 if (idx == undefined || !idx.valid) {
@@ -203,28 +203,31 @@ XsListView {
                 mediaList.itemAtIndex(dragTargetIndex).isDragTarget = false
             }
 
+            console.log("Drop index:", idx, source, data)
+
             if (source == "External URIS") {
 
                 // FIXME
-                sessionFunctions.handleDragDrop("into media", {"text/uri-list": data}, idx.model.getRoleData(idx, "uuidRole"))
+                sessionFunctions.handleDragDrop("into media", {"text/uri-list": data}, idx.model.getData(idx, "uuidRole"))
                 dragTargetIndex = undefined
                 return
 
             } else if (source == "External JSON") {
 
                 // FIXME
-                sessionFunctions.handleDragDrop("into media", {"text/json": data}, idx.model.getRoleData(idx, "uuidRole"))
+                sessionFunctions.handleDragDrop("into media", {"text/json": data}, idx.model.getData(idx, "uuidRole"))
                 dragTargetIndex = undefined
                 return
             }
 
-            if (!dragTargetIndex) return
+            if (dragTargetIndex === undefined) return
 
             if (dragSourceName == "MediaList") {
                 // selection being dropped from a media list. 'data' should be
                 // a list of model indeces
 
                 // FIXME
+                sessionFunctions.reorderMediaList(inspectedContainerProperties.uuidRole, dragToEnd ? null : idx.model.getData(idx, "uuidRole"), data)
 
             }
         }
@@ -245,6 +248,7 @@ XsListView {
         }
 
         var idx = mediaList.indexAt(10, dropCoordY + contentY)
+        console.log("Index at dropCoordY:", idx)
         if (idx == -1 && mediaList.count) {
             dragTargetIndex = mediaList.count-1
             dragToEnd = true
@@ -274,6 +278,8 @@ XsListView {
         } else {
             dragTargetIndex = undefined
         }
+
+        console.log("Drag target index:", dragTargetIndex)
 
         if (oldDragTarget && oldDragTarget != dragTargetIndex) {
             if (mediaList.itemAtIndex(oldDragTarget)) {

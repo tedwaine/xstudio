@@ -11,8 +11,7 @@ using namespace xstudio::utility;
 
 Session::Session(const std::string &name)
     : Container(name, "Session"),
-      media_rate_(timebase::k_flicks_24fps),
-      playhead_rate_(timebase::k_flicks_24fps) {}
+      media_rate_(timebase::k_flicks_24fps) {}
 
 Session::Session(const JsonStore &jsn, caf::uri filepath)
     : Container(static_cast<utility::JsonStore>(jsn["container"])),
@@ -20,7 +19,6 @@ Session::Session(const JsonStore &jsn, caf::uri filepath)
 
     session_file_mtime_    = get_file_mtime(filepath_);
     media_rate_            = jsn["media_rate"];
-    playhead_rate_         = jsn["playhead_rate"];
     current_playlist_uuid_ = jsn.value("current_playlist_uuid", utility::Uuid());
     viewed_playlist_uuid_  = jsn.value("viewed_playlist_uuid", utility::Uuid());
 }
@@ -30,7 +28,7 @@ JsonStore Session::serialise() const {
 
     jsn["container"]     = Container::serialise();
     jsn["media_rate"]    = media_rate_;
-    jsn["playhead_rate"] = playhead_rate_;
+    jsn["playhead_rate"] = timebase::k_flicks_24fps; // retain backwards compatibility
     jsn["current_playlist_uuid"] = current_playlist_uuid_;
     jsn["viewed_playlist_uuid"]  = viewed_playlist_uuid_;
 

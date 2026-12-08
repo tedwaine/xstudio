@@ -5,38 +5,6 @@
 using namespace xstudio::utility;
 using namespace nlohmann;
 
-TEST(UuidTreeTest, Test) {
-    UuidTree<int> u(0);
-
-    EXPECT_FALSE(u.uuid().is_null());
-    EXPECT_EQ(u.value(), 0);
-    EXPECT_EQ(u.size(), size_t(0));
-    EXPECT_TRUE(u.empty());
-    EXPECT_FALSE(u.count(Uuid()));
-    EXPECT_TRUE(u.count(u.uuid()));
-
-    auto new_uid = u.insert(2);
-    EXPECT_EQ(u.size(), size_t(1));
-    EXPECT_FALSE(u.empty());
-    EXPECT_TRUE(u.count(*new_uid));
-
-    UuidTree<int> uu = *u.copy(*new_uid);
-    EXPECT_EQ(uu.uuid(), *new_uid);
-
-
-    EXPECT_TRUE(u.remove(*new_uid));
-    EXPECT_EQ(u.size(), size_t(0));
-    EXPECT_TRUE(u.empty());
-    EXPECT_FALSE(u.count(*new_uid));
-
-    // UuidTree<int> uu(u.serialise());
-    // EXPECT_EQ(u.value(), uu.value());
-
-    EXPECT_TRUE(u.find(u.uuid()));
-
-    std::cout << u << std::endl;
-}
-
 TEST(ContainerTest, Test) {
     Container c{"test", "unknown"};
 

@@ -2314,8 +2314,6 @@ caf::message_handler TimelineActor::message_handler() {
             link_to(playhead_actor);
             playhead_ = UuidActor(uuid, playhead_actor);
 
-            anon_mail(playhead::playhead_rate_atom_v, Timeline::rate()).send(playhead_actor);
-
             auto finalise = [=]() mutable {
                 mail(module::deserialise_atom_v, playhead_serialisation_)
                     .request(playhead_.actor(), infinite)
@@ -2471,6 +2469,12 @@ caf::message_handler TimelineActor::message_handler() {
                 result |= Timeline::move_media(uuid, uuid_before);
             }
             if (result) {
+
+                for (const auto &uuid: media_uuids) {
+                    anon_mail(utility::move_children_atom_v, uuid, uuid_before)
+                        .send(media_list_);
+                }
+
                 Timeline::send_changed();
                 mail(event_atom_v, playlist::move_media_atom_v, media_uuids, uuid_before)
                     .send(Timeline::event_group());
@@ -2970,11 +2974,6 @@ caf::message_handler TimelineActor::message_handler() {
             mail(event_atom_v, change_atom_v, clip_edited_status_atom_v, clip_id, edited_status, track_id, stack_id, Timeline::item().uuid()).send(Timeline::event_group());
 
         },
-
-        [=](playhead::playhead_rate_atom) -> FrameRate { return Timeline::rate(); },
-
-        [=](playhead::playhead_rate_atom, const FrameRate &rate) {
-        }
     
     };
 }

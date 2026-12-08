@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from xstudio.core import get_playlists_atom, get_playlist_atom, add_playlist_atom, move_container_atom
 from xstudio.core import get_container_atom, remove_container_atom, path_atom, get_media_atom
-from xstudio.core import rename_container_atom, create_divider_atom, media_rate_atom, playhead_rate_atom
+from xstudio.core import rename_container_atom, create_divider_atom, media_rate_atom
 from xstudio.core import reflag_container_atom, merge_playlist_atom, copy_container_to_atom
 from xstudio.core import get_bookmark_atom, save_atom, active_media_container_atom, name_atom
 from xstudio.core import viewport_active_media_container_atom
@@ -214,24 +214,6 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
             media_rate(core.FrameRate): Set media_rate.
         """
         self.connection.send(self.remote, media_rate_atom(), x)
-
-    @property
-    def playhead_rate(self):
-        """Get playhead rate.
-
-        Returns:
-            playhead_rate(core.FrameRate): Rate for new playheads.
-        """
-        return self.connection.request_receive(self.remote, playhead_rate_atom())[0]
-
-    @playhead_rate.setter
-    def playhead_rate(self, x):
-        """Set playhead_rate.
-
-        Args:
-            playhead_rate(core.FrameRate): Set playhead_rate.
-        """
-        self.connection.send(self.remote, playhead_rate_atom(), x)
 
     @property
     def playlists(self):

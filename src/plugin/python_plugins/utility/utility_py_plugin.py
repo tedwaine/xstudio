@@ -11,6 +11,7 @@ from xstudio.api.session.playlist import Playlist
 from xstudio.api.session.playlist.subset import Subset
 from xstudio.api.session.playlist.contact_sheet import ContactSheet
 from xstudio.api.session.playlist.timeline import Timeline
+from xstudio.core import Uuid
 
 
 # This plugin is intended to allow for various utility functions to be 
@@ -296,7 +297,6 @@ class UtilityPythonPlugin(PluginBase):
 
     def save_selected_playlists(self, path, playlist_uuids):
         """Load media files into the session."""
-        from xstudio.core import Uuid
         self.connection.api.session.save_playlists(path, [Uuid(p) for p in playlist_uuids])
 
     def duplicate_selected_media(self):
@@ -339,15 +339,21 @@ class UtilityPythonPlugin(PluginBase):
 
     def rescan_media(self, media_uuids):
         """Rescan the specified media items in the session."""
-        from xstudio.core import Uuid
         for media_uuid in media_uuids:
             media = self.connection.api.session.get_media(Uuid(media_uuid))
             if media:
                 media.rescan()
 
+    def reorder_media_in_current_container(self, before_uuid, media_to_move_uuids):
+        """Move the specified media items within the current insepected
+        container."""
+        from xstudio.core import move_media_atom
+        container = self.connection.api.session.inspected_container
+        if container:
+            self.connection.send(container.remote, move_media_atom(), media_to_move_uuids, before_uuid if before_uuid is not None else Uuid())
+
     def invalidate_cache(self, media_uuids):
         """Invalidate the cache for the specified media items in the session."""
-        from xstudio.core import Uuid
         for media_uuid in media_uuids:
             media = self.connection.api.session.get_media(Uuid(media_uuid))
             if media:
@@ -355,7 +361,6 @@ class UtilityPythonPlugin(PluginBase):
 
     def decompose_media(self, container_uuid, media_uuids):
         """Decompose the specified media items in the session."""
-        from xstudio.core import Uuid
         parent_playlist = None
         for playlist in self.connection.api.session.playlists:
             if playlist.uuid == Uuid(container_uuid):
@@ -411,7 +416,6 @@ class UtilityPythonPlugin(PluginBase):
 
     def bookmark_on_screen_media(self, note_category, note_colour, name):
         """Add a bookmark on the currently viewed media with the specified category and colour."""
-        from xstudio.core import Uuid
         container = self.connection.api.session.viewed_container
         playhead = container.playhead
         bookmarks_manager = self.connection.api.session.bookmarks

@@ -159,7 +159,6 @@ caf::message_handler SubsetActor::message_handler() {
                 uuid,
                 caf::actor_cast<caf::actor>(playlist_)
             );
-            anon_mail(playhead::playhead_rate_atom_v, Subset::playhead_rate()).send(duplicate);
 
             mail(json_store::get_json_atom_v)
                 .request(jsn_handler_.json_actor(), infinite)
@@ -184,13 +183,6 @@ caf::message_handler SubsetActor::message_handler() {
                     [=](caf::error &err) mutable { rp.deliver(err); });
 
             return rp;
-        },
-
-        [=](playhead::playhead_rate_atom) -> FrameRate { return Subset::playhead_rate(); },
-
-        [=](playhead::playhead_rate_atom, const FrameRate &rate) {
-            Subset::set_playhead_rate(rate);
-            Subset::send_changed();
         },
 
         [=](playhead::source_atom) -> caf::actor {
@@ -552,8 +544,6 @@ caf::message_handler SubsetActor::message_handler() {
             add_child(UuidActor(uuid, actor));
             set_data_value(session::activePlayheadActorRole, actor);
 
-            anon_mail(playhead::playhead_rate_atom_v, Subset::playhead_rate()).send(actor);
-
             playhead_ = UuidActor(uuid, actor);
 
             auto rp = make_response_promise<UuidActor>();
@@ -646,6 +636,12 @@ caf::message_handler SubsetActor::message_handler() {
                 result |= Subset::move_media(uuid, uuid_before);
             }
             if (result) {
+
+                for (const auto &uuid: media_uuids) {
+                    anon_mail(utility::move_children_atom_v, uuid, uuid_before)
+                        .send(media_list_);
+                }
+
                 Subset::send_changed();
                 mail(
                     utility::event_atom_v,

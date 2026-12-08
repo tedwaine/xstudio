@@ -44,11 +44,7 @@ class Subset : public utility::Container {
         return media_list_.contains(uuid);
     }
 
-    [[nodiscard]] utility::FrameRate playhead_rate() const { return playhead_rate_; }
-    void set_playhead_rate(const utility::FrameRate &rate) { playhead_rate_ = rate; }
-
   private:
     utility::UuidListContainer media_list_;
-    utility::FrameRate playhead_rate_;
 };
 } // namespace xstudio::subset

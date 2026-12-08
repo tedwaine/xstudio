@@ -301,7 +301,6 @@ void py_config::add_atoms() {
     ADD_ATOM(xstudio::playhead, play_atom);
     ADD_ATOM(xstudio::playhead, play_forward_atom);
     ADD_ATOM(xstudio::playhead, play_rate_mode_atom);
-    ADD_ATOM(xstudio::playhead, playhead_rate_atom);
     ADD_ATOM(xstudio::playhead, position_atom);
     ADD_ATOM(xstudio::playhead, precache_atom);
     ADD_ATOM(xstudio::playhead, full_precache_atom);

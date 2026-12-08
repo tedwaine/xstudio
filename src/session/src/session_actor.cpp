@@ -625,8 +625,6 @@ SessionActor::SessionActor(caf::actor_config &cfg, const std::string &name)
         auto prefs = GlobalStoreHelper(system());
         JsonStore j;
         join_broadcast(this, prefs.get_group(j));
-        Session::set_playhead_rate(
-            FrameRate(preference_value<std::string>(j, "/core/session/play_rate")));
         Session::set_media_rate(
             FrameRate(preference_value<std::string>(j, "/core/session/media_rate")));
         Session::set_push_to_current_playlist(
@@ -735,7 +733,6 @@ caf::message_handler SessionActor::message_handler() {
             const auto uuid = utility::Uuid::generate();
             auto actor = Container::create_session_object(system(), "Playlist", name, uuid, caf::actor_cast<caf::actor>(this));
             anon_mail(media_rate_atom_v, Session::media_rate()).send(actor);
-            anon_mail(playhead::playhead_rate_atom_v, Session::playhead_rate()).send(actor);
             link_to(actor);
             return UuidActor(uuid, actor);
         },
@@ -1173,13 +1170,6 @@ caf::message_handler SessionActor::message_handler() {
             set_data_value(session::mtimeRole, Session::session_file_mtime());
             set_data_value(session::pathRole, Session::filepath());            
             return true;
-        },
-
-        [=](playhead::playhead_rate_atom) -> FrameRate { return Session::playhead_rate(); },
-
-        [=](playhead::playhead_rate_atom, const FrameRate &rate) {
-            Session::set_playhead_rate(rate);
-            Session::send_changed();
         },
 
         [=](utility::event_atom, utility::notification_atom, const utility::JsonStore &) {},
@@ -2037,7 +2027,6 @@ void SessionActor::create_playlist(
     );
 
     anon_mail(media_rate_atom_v, Session::media_rate()).send(actor);
-    anon_mail(playhead::playhead_rate_atom_v, Session::playhead_rate()).send(actor);
     create_container(actor, rp, uuid_before, into);
 }
 
@@ -2047,7 +2036,6 @@ void SessionActor::insert_playlist(
     const utility::Uuid &uuid_before,
     const bool into) {
     anon_mail(media_rate_atom_v, Session::media_rate()).send(actor);
-    anon_mail(playhead::playhead_rate_atom_v, Session::playhead_rate()).send(actor);
     create_container(actor, rp, uuid_before, into);
 }
 
