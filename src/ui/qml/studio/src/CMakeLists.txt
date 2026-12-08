@@ -1,11 +1,6 @@
 SET(LINK_DEPS
 	CAF::core
 	Qt6::Core
-<<<<<<< HEAD
-	xstudio::ui::qml::bookmark
-=======
-	Qt6::OpenGLWidgets
->>>>>>> 1357fcd8 (Replace the bookmark QML model with the session data model)
 	xstudio::ui::qml::conform
 	xstudio::ui::qml::embedded_python
 	xstudio::ui::qml::global_store

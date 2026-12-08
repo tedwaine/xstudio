@@ -166,6 +166,12 @@ class Attribute {
     }
 
     void set_role_data(const int role, const utility::AnyPtr &data, const bool owner_notify = true) {
+
+        if (data && data->type() == typeid(nlohmann::json)) {
+            set_role_data(role, std::any_cast<const nlohmann::json &>(*data), owner_notify);
+            return;
+        }
+
         if (role_data_.set_data_value_check(role, data)) {
             Attribute::notify_change(role, owner_notify);
         }

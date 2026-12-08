@@ -511,10 +511,10 @@ caf::message_handler MediaSourceActor::message_handler() {
                 .request(caf::actor_cast<caf::actor>(this), infinite)
                 .then([=](bool) mutable {
                     int r = 0;
-                    if (base_.has_type(MediaType::MT_IMAGE)) {
+                    if (MediaSource::has_type(MediaType::MT_IMAGE)) {
                         r |= MediaType::MT_IMAGE;
                     }
-                    if (base_.has_type(MediaType::MT_AUDIO)) {
+                    if (MediaSource::has_type(MediaType::MT_AUDIO)) {
                         r |= MediaType::MT_AUDIO;
                     }
                     rp.deliver(r);
@@ -739,8 +739,8 @@ caf::message_handler MediaSourceActor::message_handler() {
                 .then(
                     [=](bool) mutable {
 
-                        int frame = (int)round(float(MediaSource::frame_count()) * position);
-                        frame     = std::max(0, std::min(frame, MediaSource::frame_count() - 1));
+                        int frame = (int)round(float(MediaSource::media_reference().frame_count()) * position);
+                        frame     = std::max(0, std::min(frame, MediaSource::media_reference().frame_count() - 1));
 
                         mail(get_media_pointer_atom_v, media::MediaType::MT_IMAGE, frame)
                             .request(caf::actor_cast<caf::actor>(this), infinite)

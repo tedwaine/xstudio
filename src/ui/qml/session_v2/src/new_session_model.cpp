@@ -451,6 +451,7 @@ void UIDataModel::handleUpdateValueRequest(const QString &key, const QVariant &v
     auto p = data_roles_inverse_.find(key);
     if (p == data_roles_inverse_.end())
         return;
+    qDebug() << "Updating value for key:" << key << "with value:" << value;
     self()->mail(property_atom_v, p.value(), anyPtrFromQVariant(value)).send(source_of_data_);
 
 }

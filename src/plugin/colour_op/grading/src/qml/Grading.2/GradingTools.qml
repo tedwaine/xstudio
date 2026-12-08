@@ -60,7 +60,7 @@ Item { id: dialog
 
     XsBookmarksFilterModelNew {
         id: bookmarkFilterModel
-        sourceModel: bookmarkModel
+        sourceModel: bookmarksModelNew
         currentMedia: currentPlayhead.mediaUuid
         showHidden: true
         showUserType: "Grading"

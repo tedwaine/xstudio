@@ -492,14 +492,13 @@ caf::message_handler Module::message_handler() {
              utility::Uuid attr_uuid,
              const int role,
              const utility::AnyPtr &value) -> bool {
-             for (const auto &p : attributes_) {
-                 if (p->uuid() == attr_uuid) {
 
-                     try {
-                         p->set_role_data(role, value);
-                     } catch (std::exception &e) {
-                         spdlog::warn("{} {}", __PRETTY_FUNCTION__, e.what());
-                     }
+             auto attr = get_attribute(attr_uuid);
+             if (attr) {
+                 try {
+                     attr->set_role_data(role, value);
+                 } catch (std::exception &e) {
+                     spdlog::warn("{} {}", __PRETTY_FUNCTION__, e.what());
                  }
              }
              return true;

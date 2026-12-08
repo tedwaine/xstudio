@@ -298,7 +298,11 @@ bool ObjectDataTree::values_equal(const std::any &a, const std::any &b) {
         return std::any_cast<const nlohmann::json &>(a) == std::any_cast<const nlohmann::json &>(b);
     if (a.type() == typeid(fs::file_time_type))
         return std::any_cast<const fs::file_time_type &>(a) == std::any_cast<const fs::file_time_type &>(b);
-
+    if (a.type() == typeid(std::vector<float>))
+        return std::any_cast<const std::vector<float> &>(a) == std::any_cast<const std::vector<float> &>(b);
+    if (a.type() == typeid(std::vector<double>))
+        return std::any_cast<const std::vector<double> &>(a) == std::any_cast<const std::vector<double> &>(b);
+    
     {
         static std::mutex m;
         std::lock_guard<std::mutex> lock(m);
