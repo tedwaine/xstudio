@@ -17,7 +17,7 @@ using namespace caf;
 
 PlayheadSelectionActor::PlayheadSelectionActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor monitored_playlist)
-    : utility::ObjectActor(cfg, "PlayheadSelectionActor"),
+    : utility::XStudioActor(cfg, "PlayheadSelectionActor"),
       PlayheadSelection(static_cast<utility::JsonStore>(jsn["base"])),
       playlist_(std::move(monitored_playlist)) {
 
@@ -32,7 +32,7 @@ PlayheadSelectionActor::PlayheadSelectionActor(
 
 PlayheadSelectionActor::PlayheadSelectionActor(
     caf::actor_config &cfg, const std::string &name, caf::actor monitored_playlist)
-    : utility::ObjectActor(cfg, "PlayheadSelectionActor", name),
+    : utility::XStudioActor(cfg, "PlayheadSelectionActor", name),
       PlayheadSelection(name, "PlayheadSelection"),
       playlist_(std::move(monitored_playlist)) {
     init();
@@ -40,7 +40,7 @@ PlayheadSelectionActor::PlayheadSelectionActor(
 
 void PlayheadSelectionActor::on_exit() {
     playlist_ = caf::actor();
-    ObjectActor::on_exit();
+    XStudioActor::on_exit();
 }
 
 caf::message_handler PlayheadSelectionActor::message_handler() {
@@ -536,5 +536,5 @@ bool PlayheadSelectionActor::request_to_set_data_value(const int key, const util
         // returning false here because selectedMediaRole value is updated internally by select_media()
         return false;
     }
-    return ObjectActor::request_to_set_data_value(key, value);
+    return XStudioActor::request_to_set_data_value(key, value);
 }

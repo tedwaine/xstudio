@@ -10,7 +10,7 @@
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 namespace xstudio::session {
 

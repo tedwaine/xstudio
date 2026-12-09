@@ -586,7 +586,7 @@ SessionActor::SessionActor(
         }
     }
 
-    // We add these children to the ObjectActor heirarchy here:
+    // We add these children to the XStudioActor heirarchy here:
     anon_mail(utility::add_children_atom_v, Session::containers()).send(playlists_root_);
     
     check_media_hook_plugin_version(jsn, path);
@@ -641,7 +641,7 @@ void SessionActor::init() {
 
     // This object actor acts as the root for all playlists within the session.
     const utility::Uuid root_uuid = utility::Uuid::generate();
-    playlists_root_ = utility::UuidActor(root_uuid, spawn<utility::ObjectActor>("PlaylistsRoot", "PlaylistsRoot", root_uuid));
+    playlists_root_ = utility::UuidActor(root_uuid, spawn<utility::XStudioActor>("PlaylistsRoot", "PlaylistsRoot", root_uuid));
     add_child(playlists_root_);
     link_to(playlists_root_.actor());
 

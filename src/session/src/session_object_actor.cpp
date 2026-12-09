@@ -9,7 +9,7 @@ SessionObjectActor::SessionObjectActor(
     caf::actor_config &cfg,
     const std::string &name,
     const utility::JsonStore &jsn)
-    : utility::ObjectActor(cfg, name) 
+    : utility::XStudioActor(cfg, name) 
 {
     if (!jsn.is_null() && jsn.count("store") && !jsn["store"].is_null()) {
 

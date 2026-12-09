@@ -5,12 +5,12 @@
 
 #include "xstudio/bookmark/bookmark.hpp"
 #include "xstudio/utility/uuid.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 
 namespace xstudio::bookmark {
 
-class BookmarkActor : public utility::ObjectActor, public Bookmark {
+class BookmarkActor : public utility::XStudioActor, public Bookmark {
   public:
     BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &jsn);
     BookmarkActor(

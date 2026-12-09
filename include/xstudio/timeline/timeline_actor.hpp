@@ -6,10 +6,10 @@
 #include "xstudio/timeline/timeline.hpp"
 #include "xstudio/utility/notification_handler.hpp"
 #include "xstudio/json_store/json_store_handler.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 namespace xstudio::timeline {
-class TimelineActor : public xstudio::utility::ObjectActor, protected Timeline {
+class TimelineActor : public xstudio::utility::XStudioActor, protected Timeline {
   public:
 
     TimelineActor(

@@ -1161,7 +1161,7 @@ void timeline_importer(
 
 TimelineActor::TimelineActor(
     caf::actor_config &cfg, const JsonStore &jsn, const caf::actor &playlist)
-    : xstudio::utility::ObjectActor(cfg, "TimelineActor"),
+    : xstudio::utility::XStudioActor(cfg, "TimelineActor"),
       Timeline(static_cast<JsonStore>(jsn["base"])),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
     Timeline::item().set_actor_addr(this);
@@ -1207,7 +1207,7 @@ TimelineActor::TimelineActor(
     const caf::actor &playlist,
     const FrameRate &rate,
     const bool with_tracks)
-    : xstudio::utility::ObjectActor(cfg, "TimelineActor"),
+    : xstudio::utility::XStudioActor(cfg, "TimelineActor"),
       Timeline(name, rate, uuid, this),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
 
@@ -2978,11 +2978,11 @@ void TimelineActor::init() {
     print_on_create(this, Timeline::name());
     print_on_exit(this, Timeline::name());
 
-    // for the class hierarchy that is reflecgted in the UI we add an ObjectActor that groups all the
+    // for the class hierarchy that is reflecgted in the UI we add an XStudioActor that groups all the
     // media items in this playlist. This allows us to separate from other children, namely sub-containers
     // like Subset, COntactSheet, Timeline etc.
     const auto media_list_uuid = utility::Uuid::generate();
-    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::ObjectActor>("MediaList", "Media List", media_list_uuid));
+    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::XStudioActor>("MediaList", "Media List", media_list_uuid));
     add_child(utility::UuidActor(media_list_uuid, media_list_));
     link_to(media_list_);
 
@@ -3196,7 +3196,7 @@ bool TimelineActor::remove_media(caf::actor actor, const Uuid &uuid) {
 void TimelineActor::on_exit() {
     for (const auto &i : item_actors_)
         send_exit(i.second, caf::exit_reason::user_shutdown);
-    ObjectActor::on_exit();
+    XStudioActor::on_exit();
 }
 
 // void TimelineActor::deliver_media_pointer(

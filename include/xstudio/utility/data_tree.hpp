@@ -135,7 +135,7 @@ class PropertyMap : private std::map<int, AnyPtr> {
  * For example, the actors that make up the xSTUDIO session (session, playlists, 
  * subsets, contact sheets, media, media_sources, media streams) exist in a tree 
  * like structure with the SessionActor at the root. Each of these actor types 
- * inherit from ObjectActor which stores certain data values relating to its state
+ * inherit from XStudioActor which stores certain data values relating to its state
  * in an ObjectDataTree. Any changes to data are automatically broadcast to the 
  * parent actor, which re-broadcasts the changes to its own parent, and so on up 
  * the hierarchy. Another actor can be set-up to receive these updates to the 

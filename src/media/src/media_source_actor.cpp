@@ -47,7 +47,7 @@ caf::message_handler MediaSourceActor::default_event_handler() {
 }
 
 MediaSourceActor::MediaSourceActor(caf::actor_config &cfg, const JsonStore &jsn)
-    : utility::ObjectActor(cfg, "MediaSourceActor"), MediaSource(static_cast<JsonStore>(jsn["base"])), parent_() {
+    : utility::XStudioActor(cfg, "MediaSourceActor"), MediaSource(static_cast<JsonStore>(jsn["base"])), parent_() {
     if (not jsn.count("store") or jsn["store"].is_null()) {
         json_store_ = spawn<json_store::JsonStoreActor>(
             utility::Uuid::generate(),
@@ -77,7 +77,7 @@ MediaSourceActor::MediaSourceActor(caf::actor_config &cfg, const JsonStore &jsn)
                     system().spawn<media::MediaStreamActor>(static_cast<JsonStore>(value));
                 link_to(media_streams_[Uuid(key)]);
                 join_event_group(this, media_streams_[Uuid(key)]);
-                ObjectActor::add_child(utility::UuidActor(Uuid(key), media_streams_[Uuid(key)]));
+                XStudioActor::add_child(utility::UuidActor(Uuid(key), media_streams_[Uuid(key)]));
 
                 // as of xSTUDIO v2 media detail has been extended to have
                 // reoslution and pixel aspect info. If we're reading from
@@ -107,7 +107,7 @@ MediaSourceActor::MediaSourceActor(
     const utility::FrameRate &rate,
     const utility::Uuid &uuid,
     const utility::JsonStore &initial_json)
-    : utility::ObjectActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, _uri, frame_list), parent_() {
+    : utility::XStudioActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, _uri, frame_list), parent_() {
     if (not uuid.is_null())
         MediaSource::set_uuid(uuid);
 
@@ -132,7 +132,7 @@ MediaSourceActor::MediaSourceActor(
     const utility::FrameRate &rate,
     const utility::Uuid &uuid,
     const utility::JsonStore &initial_json)
-    : utility::ObjectActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, _uri), parent_() {
+    : utility::XStudioActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, _uri), parent_() {
     if (not uuid.is_null())
         MediaSource::set_uuid(uuid);
     json_store_ = spawn<json_store::JsonStoreActor>(
@@ -156,7 +156,7 @@ MediaSourceActor::MediaSourceActor(
     const utility::Uuid &uuid,
     const utility::JsonStore &initial_json)
 
-    : utility::ObjectActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, media_reference), parent_() {
+    : utility::XStudioActor(cfg, "MediaSourceActor", name, uuid), MediaSource(name, media_reference), parent_() {
     if (not uuid.is_null())
         MediaSource::set_uuid(uuid);
     MediaSource::set_reader(reader);
@@ -448,7 +448,7 @@ caf::message_handler MediaSourceActor::message_handler() {
                         link_to(media_stream.actor());
                         media_streams_[media_stream.uuid()] = media_stream.actor();
                         MediaSource::add_media_stream(mt, media_stream.uuid());
-                        ObjectActor::add_child(media_stream);
+                        XStudioActor::add_child(media_stream);
                         MediaSource::send_changed();
                         mail(utility::event_atom_v, add_media_stream_atom_v, media_stream)
                             .send(MediaSource::event_group());
@@ -2128,7 +2128,7 @@ void MediaSourceActor::build_media_streams(
         join_event_group(this, stream);
         media_streams_[uuid] = stream;
         MediaSource::add_media_stream(stream_detail.media_type_, uuid);
-        ObjectActor::add_child(utility::UuidActor(uuid, stream));
+        XStudioActor::add_child(utility::UuidActor(uuid, stream));
 
         if (!media_ref_set) {
             // Note - it looks like we have separate media references

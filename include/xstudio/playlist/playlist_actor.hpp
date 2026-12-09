@@ -7,7 +7,7 @@
 #include "xstudio/playlist/playlist.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 namespace xstudio {
 
@@ -17,7 +17,7 @@ namespace utility {
 
 namespace playlist {
 
-    class PlaylistActor : public xstudio::utility::ObjectActor, Playlist {
+    class PlaylistActor : public xstudio::utility::XStudioActor, Playlist {
       public:
         PlaylistActor(
             caf::actor_config &cfg,
@@ -109,10 +109,10 @@ namespace playlist {
         std::map<utility::Uuid, caf::actor> container_;
         std::set<utility::Uuid> dividers_;
 
-        // ObjectActor node that groups all media items in this playlist
+        // XStudioActor node that groups all media items in this playlist
         utility::UuidActor media_list_; 
 
-        // ObjectActor node that groups all child containers in this playlist (SUbsets, ContactSheets, Timelines, etc.)
+        // XStudioActor node that groups all child containers in this playlist (SUbsets, ContactSheets, Timelines, etc.)
         utility::UuidActor child_containers_; 
 
         bool is_in_viewer_ = {false};

@@ -7,7 +7,7 @@
 #include "xstudio/utility/logging.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/tree.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 #include "xstudio/module/module.hpp"
 #include "xstudio/ui/mouse.hpp"
 #include "xstudio/playhead/playhead.hpp"
@@ -39,7 +39,7 @@ AttributeWatcherActor::AttributeWatcherActor(
     const utility::PropertyMap &attribute_data,
     const utility::Uuid &attribute_uuid,
     const std::string &module_name,
-    caf::actor module): utility::ObjectActor(cfg, "AttributeWatcherActor", module_name+"_"+to_string(attribute_uuid)), attribute_uuid_(attribute_uuid), module(module) {
+    caf::actor module): utility::XStudioActor(cfg, "AttributeWatcherActor", module_name+"_"+to_string(attribute_uuid)), attribute_uuid_(attribute_uuid), module(module) {
     for (const auto &p: attribute_data) {
         // Process each role data entry here
         set_data_value(p.first, p.second);
@@ -50,7 +50,7 @@ AttributeWatcherActor::AttributeWatcherActor(
 void AttributeWatcherActor::on_exit() {
     // Perform any necessary cleanup here
     module = caf::actor();
-    utility::ObjectActor::on_exit();
+    utility::XStudioActor::on_exit();
 }
     
 caf::message_handler AttributeWatcherActor::message_handler() {

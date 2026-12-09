@@ -15,23 +15,23 @@ namespace utility {
 the xSTUDIO session data model. In particular it provides a framework for 
 exposing dynamic properties in the UI (Qt/QML) layer.
 
-An ObjectActor can have any number of children, which are also ObjectActors.
+An XStudioActor can have any number of children, which are also ObjectActors.
 The children are managed in an ordered list. When a child is added, removed 
 or relocated in the list the change is propagated up the tree accordingly.
 
-An ObjectActor can have any number of properties. A property is simply a data
+An XStudioActor can have any number of properties. A property is simply a data
 value held in a std::any container with an associated key for identification.
 When a property is updated, the change is propagated up the tree of ObjectActors
 allowing us to automatically update the UI and other dependent components.
 
 */
 
-class ObjectActor : public caf::event_based_actor {
+class XStudioActor : public caf::event_based_actor {
 public:
 
-    ObjectActor(caf::actor_config &cfg, const std::string &type, const std::string &name="", const utility::Uuid &uuid = utility::Uuid());
+    XStudioActor(caf::actor_config &cfg, const std::string &type, const std::string &name="", const utility::Uuid &uuid = utility::Uuid());
 
-    virtual ~ObjectActor() = default;
+    virtual ~XStudioActor() = default;
 
     caf::behavior make_behavior() override {
         return private_message_handler().or_else(message_handler().or_else(extra_message_handlers()));
@@ -59,7 +59,7 @@ protected:
     }
 
     /** Override this to define additional message handlers - for example message handlers from additional classes
-    in the inheritance chain between your class and the ObjectActor root base class. */
+    in the inheritance chain between your class and the XStudioActor root base class. */
     virtual caf::message_handler extra_message_handlers() {
         return caf::message_handler{};
     }

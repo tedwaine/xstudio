@@ -7,10 +7,10 @@
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/json_store/json_store_handler.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 namespace xstudio::subset {
-class SubsetActor : public xstudio::utility::ObjectActor, protected Subset {
+class SubsetActor : public xstudio::utility::XStudioActor, protected Subset {
   public:
     SubsetActor(caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist);
     SubsetActor(

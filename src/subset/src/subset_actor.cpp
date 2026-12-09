@@ -19,7 +19,7 @@ using namespace xstudio::playlist;
 
 SubsetActor::SubsetActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist)
-    : utility::ObjectActor(cfg, "SubsetActor"), Subset(static_cast<utility::JsonStore>(jsn["base"])), 
+    : utility::XStudioActor(cfg, "SubsetActor"), Subset(static_cast<utility::JsonStore>(jsn["base"])), 
       playlist_(caf::actor_cast<actor_addr>(playlist))
       {
 
@@ -60,7 +60,7 @@ SubsetActor::SubsetActor(
     const std::string &name,
     const utility::Uuid &uuid,
     caf::actor playlist)
-    : utility::ObjectActor(cfg, "SubsetActor"), Subset(name, "Subset", uuid),
+    : utility::XStudioActor(cfg, "SubsetActor"), Subset(name, "Subset", uuid),
       playlist_(caf::actor_cast<actor_addr>(playlist)) {
 
     jsn_handler_ = json_store::JsonStoreHandler(
@@ -867,11 +867,11 @@ void SubsetActor::init() {
     print_on_create(this, *this);
     print_on_exit(this, *this);
 
-    // for the class hierarchy that is reflecgted in the UI we add an ObjectActor that groups all the
+    // for the class hierarchy that is reflecgted in the UI we add an XStudioActor that groups all the
     // media items in this playlist. This allows us to separate from other children, namely sub-containers
     // like Subset, COntactSheet, Timeline etc.
     const auto media_list_uuid = utility::Uuid::generate();
-    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::ObjectActor>("MediaList", "Media List", media_list_uuid));
+    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::XStudioActor>("MediaList", "Media List", media_list_uuid));
     add_child(utility::UuidActor(media_list_uuid, media_list_));
     link_to(media_list_);
 
@@ -1032,7 +1032,7 @@ bool SubsetActor::request_to_set_data_value(const int key, const utility::AnyPtr
             return false;
         }
     }
-    return ObjectActor::request_to_set_data_value(key, value);
+    return XStudioActor::request_to_set_data_value(key, value);
 
 }
 

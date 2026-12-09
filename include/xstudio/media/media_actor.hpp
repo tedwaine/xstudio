@@ -11,10 +11,10 @@
 #include "xstudio/utility/tree.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 namespace xstudio::media {
-class MediaActor : public utility::ObjectActor, private Media {
+class MediaActor : public utility::XStudioActor, private Media {
   public:
     // MediaActor(
     //     caf::actor_config &cfg,
@@ -104,7 +104,7 @@ class MediaActor : public utility::ObjectActor, private Media {
 
 };
 
-class MediaSourceActor  : public utility::ObjectActor, private MediaSource {
+class MediaSourceActor  : public utility::XStudioActor, private MediaSource {
   public:
     MediaSourceActor(
         caf::actor_config &cfg,
@@ -223,7 +223,7 @@ class MediaSourceActor  : public utility::ObjectActor, private MediaSource {
     std::map<int, UriStatus> uri_status_cache_;
 };
 
-class MediaStreamActor : public utility::ObjectActor, MediaStream {
+class MediaStreamActor : public utility::XStudioActor, MediaStream {
 
   public:
 

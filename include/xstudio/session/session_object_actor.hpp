@@ -8,18 +8,18 @@
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 namespace xstudio::session {
 
 /*
  * SessionObjectActor is a base class for session-related actors in XStudio.
- * It extends the ObjectActor class and provides common functionality for
+ * It extends the XStudioActor class and provides common functionality for
  * managing session objects like Playlists, Subsets, Contact Sheets and Timelines,
  * including a JSON store actor, playhead creation playhead selection actor creation, 
  * media list management
  */
-class SessionObjectActor : public xstudio::utility::ObjectActor {
+class SessionObjectActor : public xstudio::utility::XStudioActor {
 
 public:
 

@@ -27,11 +27,11 @@ namespace {} // namespace
 void BookmarkActor::on_exit() {
     leave_event_group(this, json_store_);
     json_store_ = caf::actor();
-    ObjectActor::on_exit();
+    XStudioActor::on_exit();
 }
 
 BookmarkActor::BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &jsn)
-    : utility::ObjectActor(cfg, "BookmarkActor"), Bookmark(static_cast<utility::JsonStore>(jsn["base"])) {
+    : utility::XStudioActor(cfg, "BookmarkActor"), Bookmark(static_cast<utility::JsonStore>(jsn["base"])) {
 
     if (not jsn.count("store") or jsn["store"].is_null()) {
         json_store_ = spawn<json_store::JsonStoreActor>(
@@ -53,7 +53,7 @@ BookmarkActor::BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &j
 
 BookmarkActor::BookmarkActor(
     caf::actor_config &cfg, const utility::Uuid &uuid, const Bookmark &base)
-    : utility::ObjectActor(cfg, "BookmarkActor"), Bookmark(base) {
+    : utility::XStudioActor(cfg, "BookmarkActor"), Bookmark(base) {
     Bookmark::set_uuid(uuid);
 
     json_store_ = spawn<json_store::JsonStoreActor>(
@@ -583,7 +583,7 @@ void BookmarkActor::set_owner(caf::actor owner, const bool dead) {
 
 bool BookmarkActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
 
-    // TODO: looking at this makes me feel like the bookmark data should just be stored in the ObjectActor data values
+    // TODO: looking at this makes me feel like the bookmark data should just be stored in the XStudioActor data values
     // full stop. We can drop bookmark detail and simplify the class massively.
 
     static const std::set<int> user_set_roles = {startFrameRole, endFrameRole, durationFrameRole, noteRole, subjectRole, colourRole, authorRole, categoryRole};
@@ -640,7 +640,7 @@ bool BookmarkActor::request_to_set_data_value(const int key, const utility::AnyP
         return false;
 
     } 
-    return ObjectActor::request_to_set_data_value(key, value);
+    return XStudioActor::request_to_set_data_value(key, value);
 }
 
 utility::AnyPtr BookmarkActor::get_data_value(const int key) {
@@ -658,5 +658,5 @@ utility::AnyPtr BookmarkActor::get_data_value(const int key) {
             });
 
     }    
-    return ObjectActor::get_data_value(key);
+    return XStudioActor::get_data_value(key);
 }

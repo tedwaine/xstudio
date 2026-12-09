@@ -71,7 +71,7 @@ void MediaActor::deserialise(const JsonStore &jsn) {
 }
 
 MediaActor::MediaActor(caf::actor_config &cfg, const JsonStore &jsn, const bool async)
-    : utility::ObjectActor(cfg, "MediaActor"), Media(JsonStore(jsn.at("base"))) {
+    : utility::XStudioActor(cfg, "MediaActor"), Media(JsonStore(jsn.at("base"))) {
 
     init();
 
@@ -89,7 +89,7 @@ MediaActor::MediaActor(
     const std::string &name,
     const utility::Uuid &uuid,
     const utility::UuidActorVector &srcs)
-    : utility::ObjectActor(cfg, "MediaActor", name, uuid), Media(name) {
+    : utility::XStudioActor(cfg, "MediaActor", name, uuid), Media(name) {
 
     if (not uuid.is_null())
         Media::set_uuid(uuid);
@@ -319,7 +319,7 @@ caf::message_handler MediaActor::message_handler() {
             link_to(source_media.actor());
             join_event_group(this, source_media.actor());
             Media::add_media_source(source_media.uuid());
-            ObjectActor::add_child(source_media);
+            XStudioActor::add_child(source_media);
             mail(playhead::media_source_atom_v)
                 .request(caf::actor_cast<caf::actor>(this), infinite)
                 .then(
@@ -372,7 +372,7 @@ caf::message_handler MediaActor::message_handler() {
                     link_to(source_media.actor());
                     join_event_group(this, source_media.actor());
                     Media::add_media_source(source_media.uuid());
-                    ObjectActor::add_child(source_media);
+                    XStudioActor::add_child(source_media);
                     mail(utility::parent_atom_v, UuidActor(Media::uuid(), this))
                         .send(source_media.actor());
                     mail(
@@ -2348,7 +2348,7 @@ bool MediaActor::request_to_set_data_value(const int key, const utility::AnyPtr 
         }
     }
 
-    bool r = ObjectActor::request_to_set_data_value(key, value);
+    bool r = XStudioActor::request_to_set_data_value(key, value);
     return r;
 }
     

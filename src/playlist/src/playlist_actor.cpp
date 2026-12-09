@@ -237,7 +237,7 @@ void blocking_loader_other(
 
 PlaylistActor::PlaylistActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, const caf::actor &session)
-    : xstudio::utility::ObjectActor(cfg, "PlaylistActor"),
+    : session::SessionObjectActor(cfg, "PlaylistActor"),
       Playlist(JsonStore(jsn.at("base"))),
       session_(caf::actor_cast<caf::actor_addr>(session)) {
     // deserialize actors..
@@ -364,7 +364,7 @@ PlaylistActor::PlaylistActor(
     const std::string &name,
     const utility::Uuid &uuid,
     const caf::actor &session)
-    : xstudio::utility::ObjectActor(cfg, "PlaylistActor", name, uuid),
+    : session::SessionObjectActor(cfg, "PlaylistActor"),
       Playlist(name),
       session_(caf::actor_cast<caf::actor_addr>(session)) {
 
@@ -2134,11 +2134,11 @@ void PlaylistActor::init() {
     print_on_create(this, *this);
     print_on_exit(this, *this);
 
-    // for the class hierarchy that is reflecgted in the UI we add an ObjectActor that groups all the
+    // for the class hierarchy that is reflecgted in the UI we add an XStudioActor that groups all the
     // media items in this playlist. This allows us to separate from other children, namely sub-containers
     // like Subset, COntactSheet, Timeline etc.
     const auto media_list_uuid = utility::Uuid::generate();
-    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::ObjectActor>("MediaList", "Media List", media_list_uuid));
+    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::XStudioActor>("MediaList", "Media List", media_list_uuid));
     add_child(utility::UuidActor(media_list_uuid, media_list_));
     link_to(media_list_.actor());
 
@@ -2150,12 +2150,12 @@ void PlaylistActor::init() {
     anon_mail(utility::add_children_atom_v, all_media).send(media_list_);
 
     const auto child_containers_uuid = utility::Uuid::generate();
-    child_containers_ = utility::UuidActor(child_containers_uuid, spawn<utility::ObjectActor>("ChildContainers", "Child Containers", child_containers_uuid));
+    child_containers_ = utility::UuidActor(child_containers_uuid, spawn<utility::XStudioActor>("ChildContainers", "Child Containers", child_containers_uuid));
     add_child(utility::UuidActor(child_containers_uuid, child_containers_));
     link_to(child_containers_.actor());
 
     // Add all child containers (that may have been added in the constructor if the PlaylistActor
-    // was constructed from JsonStore serialisation) to the child_containers_ ObjectActor.
+    // was constructed from JsonStore serialisation) to the child_containers_ XStudioActor.
     utility::UuidActorVector containers;
     for (const auto &uuid : Playlist::containers()) {
         auto it = container_.find(uuid);
@@ -2201,7 +2201,7 @@ void PlaylistActor::init() {
 void PlaylistActor::on_exit() {
     // shutdown playhead
     send_exit(playhead_.actor(), caf::exit_reason::user_shutdown);
-    ObjectActor::on_exit();
+    XStudioActor::on_exit();
 }
 
 void PlaylistActor::create_container(
@@ -2926,7 +2926,7 @@ bool PlaylistActor::request_to_set_data_value(const int key, const utility::AnyP
             return false;
         }
     }
-    return ObjectActor::request_to_set_data_value(key, value);
+    return XStudioActor::request_to_set_data_value(key, value);
 
 }
 

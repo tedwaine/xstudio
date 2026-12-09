@@ -78,7 +78,7 @@ struct ContainerDetail {
     std::string flag_;
 };
 
-class ObjectActor;
+class XStudioActor;
 
 struct LegacyContainerRecord {
     Uuid uuid_;
@@ -281,7 +281,7 @@ class Container {
 
   private:
 
-    ObjectActor *object_actor_{nullptr};
+    XStudioActor *object_actor_{nullptr};
     caf::event_based_actor *actor_{nullptr};
     caf::actor event_group_;
     std::string name_;

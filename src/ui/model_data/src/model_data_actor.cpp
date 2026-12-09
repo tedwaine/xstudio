@@ -106,7 +106,7 @@ static const std::string attr_uuid_role_name(
 
 } // namespace
 
-GlobalUIModelData::GlobalUIModelData(caf::actor_config &cfg) : utility::ObjectActor(cfg, "GlobalUIModelData", "GlobalUIModelData", utility::Uuid::generate()) {
+GlobalUIModelData::GlobalUIModelData(caf::actor_config &cfg) : utility::XStudioActor(cfg, "GlobalUIModelData", "GlobalUIModelData", utility::Uuid::generate()) {
 
     utility::print_on_create(this, "GlobalUIModelData");
     utility::print_on_exit(this, "GlobalUIModelData");
@@ -174,7 +174,7 @@ caf::message_handler GlobalUIModelData::message_handler() {
             const utility::UuidActor & data_source_actor,
             bool incoming) 
         {
-            // This is where an ObjectActor can be registered as the root of a UI data model
+            // This is where an XStudioActor can be registered as the root of a UI data model
             // with the given name. UI components can access the model data via the name.
             put_ui_data_model_root_node(model_name, data_source_actor);
         },
@@ -183,9 +183,9 @@ caf::message_handler GlobalUIModelData::message_handler() {
             const std::string &model_name,
             const utility::UuidActor & attribute_watcher) {
 
-            // called by Module class - 'attribute_watcher' is an ObjectActor that sends
+            // called by Module class - 'attribute_watcher' is an XStudioActor that sends
             // and receives updates about the state of an attribute belonging to the Module.
-            // We add this attribute watcher as a node of an ObjectActor that serves as
+            // We add this attribute watcher as a node of an XStudioActor that serves as
             // the root of the 'attribute group'. UI components can then observe this group to
             // access attribtu state (read and write)
 
@@ -1346,7 +1346,7 @@ void GlobalUIModelData::remove_node(
 
 void GlobalUIModelData::on_exit() {
     system().registry().erase(global_ui_model_data_registry);
-    ObjectActor::on_exit();
+    XStudioActor::on_exit();
 }
 
 void GlobalUIModelData::broadcast_whole_model_data(const std::string &model_name) {
@@ -1571,7 +1571,7 @@ utility::UuidActor GlobalUIModelData::get_ui_data_model_root_node(const std::str
     // Implementation for adding an attribute watcher to the specified model
     if (new_models_.find(model_name)== new_models_.end()) {
         utility::Uuid uuid = utility::Uuid::generate();
-        auto actor = utility::UuidActor(uuid, spawn<utility::ObjectActor>("ModelDataActor", model_name, uuid));
+        auto actor = utility::UuidActor(uuid, spawn<utility::XStudioActor>("ModelDataActor", model_name, uuid));
         link_to(actor.actor());
         put_ui_data_model_root_node(model_name, actor);
     }

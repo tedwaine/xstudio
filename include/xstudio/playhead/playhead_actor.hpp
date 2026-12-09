@@ -11,13 +11,13 @@
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/timecode.hpp"
 #include "xstudio/utility/uuid.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 namespace xstudio::playhead {
 
 enum AudioPath { GLOBAL_AUDIO, INDEPENDENT_AUDIO, NO_AUDIO };
 
-class PlayheadActor : public utility::ObjectActor, public PlayheadBase {
+class PlayheadActor : public utility::XStudioActor, public PlayheadBase {
   public:
     // Constructor for special 'offscreen only' playhead that doesn't need
     // to connect to the UI to function

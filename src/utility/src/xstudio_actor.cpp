@@ -1,6 +1,6 @@
 #include "xstudio/broadcast/broadcast_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 
 using namespace xstudio::utility;
 namespace {
@@ -12,7 +12,7 @@ namespace {
 
 }
 
-ObjectActor::ObjectActor(caf::actor_config &cfg, const std::string &type, const std::string &name, const Uuid &uuid) : caf::event_based_actor(cfg) {
+XStudioActor::XStudioActor(caf::actor_config &cfg, const std::string &type, const std::string &name, const Uuid &uuid) : caf::event_based_actor(cfg) {
 
     properties_events_group_ = spawn<broadcast::BroadcastActor>(this);
     link_to(properties_events_group_);
@@ -27,7 +27,7 @@ ObjectActor::ObjectActor(caf::actor_config &cfg, const std::string &type, const 
 
 }
 
-void ObjectActor::on_exit() {
+void XStudioActor::on_exit() {
 
     children_.clear();
     properties_events_group_ = caf::actor();
@@ -35,7 +35,7 @@ void ObjectActor::on_exit() {
 
 }
 
-void ObjectActor::add_child(const caf::actor child, const utility::Uuid &before)
+void XStudioActor::add_child(const caf::actor child, const utility::Uuid &before)
 {
     mail(utility::uuid_atom_v).request(child, infinite).then(
         [=](utility::Uuid uuid) {
@@ -47,7 +47,7 @@ void ObjectActor::add_child(const caf::actor child, const utility::Uuid &before)
     );
 }
 
-void ObjectActor::add_child(const UuidActor &child, const Uuid & before) {
+void XStudioActor::add_child(const UuidActor &child, const Uuid & before) {
 
     // monitor the child
     monitor(child.actor(), [this, a = child](const error &err) {
@@ -71,7 +71,7 @@ void ObjectActor::add_child(const UuidActor &child, const Uuid & before) {
 
 }
 
-void ObjectActor::child_moved(const Uuid &child_id, const Uuid &before_child_id) {
+void XStudioActor::child_moved(const Uuid &child_id, const Uuid &before_child_id) {
     
     // get the index of the child to be moved
     int cidx = -1;
@@ -120,7 +120,7 @@ void ObjectActor::child_moved(const Uuid &child_id, const Uuid &before_child_id)
     }
 }
 
-int ObjectActor::child_index(const UuidActor &child) const {
+int XStudioActor::child_index(const UuidActor &child) const {
     int cindex = -1;
     auto it = std::find(children_.begin(), children_.end(), child);
     if (it != children_.end()) {
@@ -129,7 +129,7 @@ int ObjectActor::child_index(const UuidActor &child) const {
     return cindex;
 }
 
-int ObjectActor::child_index(const caf::strong_actor_ptr &child) const {
+int XStudioActor::child_index(const caf::strong_actor_ptr &child) const {
     int cindex = -1;
     auto it = std::find_if(children_.begin(), children_.end(), [child](const UuidActor &c) {
         return c.actor() == child;
@@ -141,7 +141,7 @@ int ObjectActor::child_index(const caf::strong_actor_ptr &child) const {
 }
 
 
-void ObjectActor::remove_child(const UuidActor &child) {
+void XStudioActor::remove_child(const UuidActor &child) {
 
     int cidx = child_index(child);
     if (cidx != -1) {
@@ -156,7 +156,7 @@ void ObjectActor::remove_child(const UuidActor &child) {
 
 }
 
-caf::message_handler ObjectActor::private_message_handler() {
+caf::message_handler XStudioActor::private_message_handler() {
 
     return caf::message_handler {
 

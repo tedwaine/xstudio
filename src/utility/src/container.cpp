@@ -5,7 +5,7 @@
 #include "xstudio/utility/container.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 #include "xstudio/broadcast/broadcast_actor.hpp"
 
 using namespace xstudio;
@@ -145,7 +145,7 @@ caf::message_handler Container::default_event_handler() {
 caf::message_handler Container::container_message_handler(caf::event_based_actor *act) {
     
     actor_       = act;
-    object_actor_ = dynamic_cast<ObjectActor *>(act);
+    object_actor_ = dynamic_cast<XStudioActor *>(act);
     event_group_ = actor_->spawn<broadcast::BroadcastActor>(actor_);
     actor_->link_to(event_group_);
 

@@ -1,17 +1,17 @@
 #pragma once
 
-#include "xstudio/utility/xs_actor.hpp"
+#include "xstudio/utility/xstudio_actor.hpp"
 #include "xstudio/utility/logging.hpp"
 
 namespace xstudio::module {
 
 /**
  * AttributeWatcherActor allows us to expose Module attributes to the UI layer and handle attribute change requests.
- * We base from ObjectActor structure which can be added as a child to another ObjectActor that represents a 
- * 'group' of attributes. In the UI we can use XsSessionModelNode which exposes the parent ObjectActor and its
+ * We base from XStudioActor structure which can be added as a child to another XStudioActor that represents a 
+ * 'group' of attributes. In the UI we can use XsSessionModelNode which exposes the parent XStudioActor and its
  * children via a QAbstractItemModel which is the most efficient way to represent hierarchical data in the UI.
  */
-class AttributeWatcherActor : public utility::ObjectActor {
+class AttributeWatcherActor : public utility::XStudioActor {
 
     utility::Uuid attribute_uuid_;
     caf::actor module;

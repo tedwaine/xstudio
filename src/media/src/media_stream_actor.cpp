@@ -23,7 +23,7 @@ using namespace xstudio::media_metadata;
 using namespace caf;
 
 MediaStreamActor::MediaStreamActor(caf::actor_config &cfg, const JsonStore &jsn)
-    : utility::ObjectActor(cfg, "MediaStreamActor"), MediaStream(static_cast<JsonStore>(jsn["base"])) {
+    : utility::XStudioActor(cfg, "MediaStreamActor"), MediaStream(static_cast<JsonStore>(jsn["base"])) {
     jsn_handler_ = JsonStoreHandler(
         dynamic_cast<caf::event_based_actor *>(this),
         MediaStream::event_group(),
@@ -41,7 +41,7 @@ MediaStreamActor::MediaStreamActor(
     const StreamDetail &detail,
     const utility::Uuid &uuid,
     const JsonStore &meta)
-    : utility::ObjectActor(cfg, "MediaStreamActor", "", uuid), MediaStream(detail) {
+    : utility::XStudioActor(cfg, "MediaStreamActor", "", uuid), MediaStream(detail) {
 
     jsn_handler_ = JsonStoreHandler(
         dynamic_cast<caf::event_based_actor *>(this),
@@ -257,5 +257,5 @@ bool MediaStreamActor::request_to_set_data_value(const int key, const AnyPtr &va
         }
         return false;
     }
-    return ObjectActor::request_to_set_data_value(key, value);
+    return XStudioActor::request_to_set_data_value(key, value);
 }
