@@ -253,7 +253,7 @@ caf::message_handler SubsetActor::message_handler() {
 
             } catch (const std::exception &e) {
                 spdlog::error("Failed to init Subset {}", e.what());
-                Subset::clear();
+                Subset::clear_media();
             }
             Subset::send_changed();
 
@@ -530,7 +530,7 @@ caf::message_handler SubsetActor::message_handler() {
             return true;
         },
 
-        [=](playlist::create_playhead_atom) -> result<UuidActor> {
+        [=](playlist::get_playhead_atom) -> result<UuidActor> {
             if (playhead_)
                 return playhead_;
             auto uuid  = utility::Uuid::generate();
@@ -558,10 +558,6 @@ caf::message_handler SubsetActor::message_handler() {
                     });
 
             return rp;
-        },
-        [=](playlist::get_playhead_atom) {
-            return mail(playlist::create_playhead_atom_v)
-                .delegate(caf::actor_cast<caf::actor>(this));
         },
 
         [=](playlist::get_media_atom) -> std::vector<UuidActor> {
@@ -1000,7 +996,7 @@ void SubsetActor::duplicate_children(caf::actor duplicated_subset) {
     caf::scoped_actor sys(system());
     try {
         auto dup_playhead = request_receive<utility::UuidActor>(
-                                *sys, duplicated_subset, playlist::create_playhead_atom_v)
+                                *sys, duplicated_subset, playlist::get_playhead_atom_v)
                                 .actor();
 
         if (playhead_) {

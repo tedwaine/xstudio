@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     // ask the playlist to create a playhead
     caf::actor playhead =
         utility::request_receive_wait<utility::UuidActor>(
-            *self, playlist, std::chrono::milliseconds(1000), playlist::create_playhead_atom_v)
+            *self, playlist, std::chrono::milliseconds(1000), playlist::get_playhead_atom_v)
             .second;
 
     // pass the playhead to the viewport - it will 'attach' itself to the playhead

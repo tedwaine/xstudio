@@ -34,7 +34,7 @@ TEST(MediaPlayheadActorTest, Test) {
     // );
 
     // caf::actor pa;
-    // f.self->request(media, infinite, create_playhead_atom_v).receive(
+    // f.self->request(media, infinite, get_playhead_atom_v).receive(
     //   [&](caf::actor a) {
     //       pa = a;
     //     },

@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#include "xstudio/utility/container.hpp"
+#include "xstudio/session/media_container.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/frame_range.hpp"
@@ -23,7 +23,7 @@ static const std::set<std::string> TIMELINE_TYPES(
      "Timeline"});
 
 
-class Timeline : public utility::Container {
+class Timeline : public session::MediaContainer {
   public:
     Timeline(
         const std::string &name        = "Timeline",
@@ -58,24 +58,6 @@ class Timeline : public utility::Container {
 
     [[nodiscard]] AudioMode audio_mode() const { return audio_mode_; }
     void set_audio_mode(const AudioMode am) { audio_mode_ = am; }
-
-    [[nodiscard]] utility::UuidList media() const { return media_list_.uuids(); }
-    [[nodiscard]] utility::UuidVector media_vector() const { return media_list_.uuid_vector(); }
-    void insert_media(
-        const utility::Uuid &uuid, const utility::Uuid &uuid_before = utility::Uuid()) {
-        media_list_.insert(uuid, uuid_before);
-    }
-    bool remove_media(const utility::Uuid &uuid) { return media_list_.remove(uuid); }
-    bool
-    move_media(const utility::Uuid &uuid, const utility::Uuid &uuid_before = utility::Uuid()) {
-        return media_list_.move(uuid, uuid_before);
-    }
-    bool swap_media(const utility::Uuid &from, const utility::Uuid &to) {
-        return media_list_.swap(from, to);
-    }
-    [[nodiscard]] bool contains_media(const utility::Uuid &uuid) const {
-        return media_list_.contains(uuid);
-    }
 
     [[nodiscard]] utility::UuidSet &focus_list() { return focus_list_; }
     [[nodiscard]] utility::UuidSet focus_list() const { return focus_list_; }

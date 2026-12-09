@@ -61,6 +61,7 @@ class Session : public utility::Container {
     void remove_container(const utility::Uuid &uuid);
     bool empty() const { return plsts_.empty(); }
     std::map<utility::Uuid, caf::actor> playlists_map();
+    void clear_containers() { plsts_.clear(); playlist_uuids_.clear(); }
 
   private:
 

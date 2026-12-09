@@ -196,7 +196,7 @@ class XStudioHostInterface:
             media = target_playlist.parent_playlist.add_media(add_path)
             target_playlist.add_media(media)
         else:
-            media = target_playlist.add_media(add_path)
+            media = target_playlist.add_media(path=add_path)
 
         self.connection.api.session.viewed_container = target_playlist
         target_playlist.playhead_selection.set_selection([media.uuid])

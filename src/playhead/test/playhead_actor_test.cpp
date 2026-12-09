@@ -105,7 +105,7 @@ TEST(PlayheadActorTest, Test) {
                               *(f.self),
                               playlist,
                               std::chrono::milliseconds(1000),
-                              playlist::create_playhead_atom_v)
+                              playlist::get_playhead_atom_v)
                               .actor();
 
     caf::actor playhead_selection =

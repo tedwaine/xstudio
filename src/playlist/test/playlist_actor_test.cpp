@@ -192,7 +192,7 @@ TEST(PlaylistPlayheadActorTest, Test) {
     // );
 
     //  caf::actor pa;
-    //  f.self->request(tmp, infinite, create_playhead_atom_v).receive(
+    //  f.self->request(tmp, infinite, get_playhead_atom_v).receive(
     //    [&](caf::actor a) {
     //        pa = a;
     //      },

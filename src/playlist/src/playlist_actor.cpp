@@ -1534,7 +1534,7 @@ caf::message_handler PlaylistActor::message_handler() {
         },
 
         // create a new timeline, attach it to new playhead.
-        [=](playlist::create_playhead_atom) -> result<utility::UuidActor> {
+        [=](playlist::get_playhead_atom) -> result<utility::UuidActor> {
             if (playhead_)
                 return playhead_;
 
@@ -1591,11 +1591,6 @@ caf::message_handler PlaylistActor::message_handler() {
                     });
 
             return rp;
-        },
-
-        [=](playlist::get_playhead_atom) {
-            return mail(playlist::create_playhead_atom_v)
-                .delegate(caf::actor_cast<caf::actor>(this));
         },
 
         [=](playlist::selection_actor_atom) -> caf::actor { return selection_actor_; },

@@ -4,7 +4,7 @@ from xstudio.core import Uuid, create_session_object_atom, add_media_atom
 from xstudio.core import rename_container_atom
 from xstudio.core import move_container_atom, remove_container_atom, type_atom, parse_posix_path
 from xstudio.core import create_divider_atom, media_rate_atom, URI, FrameRate
-from xstudio.core import remove_media_atom, VectorUuid, move_media_atom, create_playhead_atom, selection_actor_atom
+from xstudio.core import remove_media_atom, VectorUuid, move_media_atom, get_playhead_atom, selection_actor_atom
 from xstudio.core import convert_session_object_atom
 from xstudio.core import reflag_container_atom, expanded_atom, session_atom, copy_media_atom
 from xstudio.core import FrameList, FrameRate, MediaType, UuidActorVec, UuidActor
@@ -214,7 +214,7 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         Returns:
             playhead(Playhead): Returns playhead
         """
-        result = self.connection.request_receive(self.remote, create_playhead_atom())[0]
+        result = self.connection.request_receive(self.remote, get_playhead_atom())[0]
         return Playhead(self.connection, result.actor, result.uuid)
 
     def create_divider(self, name="New Divider", before=Uuid(), into=False):

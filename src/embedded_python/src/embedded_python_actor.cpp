@@ -966,8 +966,6 @@ void EmbeddedPythonActor::main_loop() {
 
                 try {
 
-                    std::cout << "Calling plugin: " << plugin_name << " method: " << method_name << " " << packed_args.dump() << std::endl;
-
                     auto g = py::globals();
                     if (g.contains(py::str("XSTUDIO"))) {
 

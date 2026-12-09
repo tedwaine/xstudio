@@ -25,7 +25,6 @@ namespace fs = std::filesystem;
 
 namespace {
     static Uuid shader_uuid{"6f8a467e-84c7-4fda-8f71-7375a740ec78"};
-    static ui::viewport::GPUShaderPtr sync_test_shader(new AudioSyncTestPixelUnpackShader(shader_uuid));
 
     static const Uuid s_plugin_uuid{"42c9b9aa-c657-4ca9-88df-2381272e43a6"};
 
@@ -96,6 +95,8 @@ ImageBufPtr SyncTestImageReader::image(const media::AVFrameID &mptr) {
 
         exr.setFrameBuffer(buf - dw.min.x - dw.min.y * w, 1, w);
         exr.readPixels(dw.min.y, dw.max.y);
+
+        static ui::viewport::GPUShaderPtr sync_test_shader(new AudioSyncTestPixelUnpackShader(shader_uuid));
 
         bg_exr->set_shader(sync_test_shader);
         bg_exr->set_has_alpha(true);

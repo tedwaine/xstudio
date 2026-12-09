@@ -110,7 +110,6 @@ void py_config::add_atoms() {
     ADD_ATOM(xstudio::playlist, create_container_atom);
     ADD_ATOM(xstudio::playlist, create_divider_atom);
     ADD_ATOM(xstudio::playlist, create_group_atom);
-    ADD_ATOM(xstudio::playlist, create_playhead_atom);
     ADD_ATOM(xstudio::playlist, duplicate_container_atom);
     ADD_ATOM(xstudio::playlist, expanded_atom);
     ADD_ATOM(xstudio::playlist, get_change_event_group_atom);

@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#include "xstudio/utility/container.hpp"
+#include "xstudio/session/media_container.hpp"
 #include "xstudio/utility/frame_rate.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
@@ -13,7 +13,7 @@
 namespace xstudio::playlist {
 inline static const std::string PLAYLIST_FILE_VERSION = "0.1.0";
 
-class Playlist : public utility::MediaContainer {
+class Playlist : public session::MediaContainer {
   public:
     Playlist(const std::string &name = "Playlist");
     Playlist(const utility::JsonStore &jsn);
@@ -30,7 +30,7 @@ class Playlist : public utility::MediaContainer {
         const utility::Uuid &uuid, const utility::Uuid &uuid_before = utility::Uuid());
     [[nodiscard]] bool has_container(const utility::Uuid &uuid) const;
 
-    [[nodiscard]] bool empty() const { return utility::MediaContainer::empty() && containers_.empty(); }
+    [[nodiscard]] bool empty() const { return session::MediaContainer::empty() && containers_.empty(); }
 
     [[nodiscard]] utility::FrameRate media_rate() const { return media_rate_; }
     void set_media_rate(const utility::FrameRate &rate) { media_rate_ = rate; }

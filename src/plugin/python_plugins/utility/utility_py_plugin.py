@@ -110,7 +110,7 @@ class UtilityPythonPlugin(PluginBase):
                 playlist = pl
         if not playlist:
             playlist = self.connection.api.session.create_playlist('Audio Sync Reference')[1]
-        media = playlist.add_media(URI('xstudio://sync_test/{}fps_audio_sync_ref.refmedia'.format(int(frame_rate))))
+        media = playlist.add_media(path=URI('xstudio://sync_test/{}fps_audio_sync_ref.refmedia'.format(int(frame_rate))))
         self.connection.api.session.viewed_container = playlist
         playlist.playhead_selection.set_selection([media.uuid])
         playlist.playhead.playing = True

@@ -69,7 +69,7 @@ TEST(AudioActorTest, Test) {
                        *(f.self),
                        playlist,
                        std::chrono::milliseconds(1000),
-                       playlist::create_playhead_atom_v)
+                       playlist::get_playhead_atom_v)
                        .actor();
 
         f.self->mail(playhead::play_atom_v, true).send(playhead);

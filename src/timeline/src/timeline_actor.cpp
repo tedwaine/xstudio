@@ -2289,7 +2289,7 @@ caf::message_handler TimelineActor::message_handler() {
             return rp;
         },
 
-        [=](playlist::create_playhead_atom) -> result<UuidActor> {
+        [=](playlist::get_playhead_atom) -> result<UuidActor> {
             if (playhead_)
                 return playhead_;
 
@@ -2340,11 +2340,6 @@ caf::message_handler TimelineActor::message_handler() {
                     });
 
             return rp;
-        },
-
-        [=](playlist::get_playhead_atom) {
-            return mail(playlist::create_playhead_atom_v)
-                .delegate(caf::actor_cast<caf::actor>(this));
         },
 
         [=](playlist::get_change_event_group_atom) -> caf::actor {
@@ -3998,7 +3993,7 @@ void TimelineActor::duplicate_playhead(caf::actor duplicated_timeline) {
     caf::scoped_actor sys(system());
     try {
         auto dup_playhead = request_receive<utility::UuidActor>(
-                                *sys, duplicated_timeline, playlist::create_playhead_atom_v)
+                                *sys, duplicated_timeline, playlist::get_playhead_atom_v)
                                 .actor();
 
         if (playhead_) {

@@ -78,7 +78,7 @@ void ContactSheetActor::init() {
             return make_error(xstudio_error::error, "Invalid uuid");
         },
 
-        [=](playlist::create_playhead_atom) -> UuidActor {
+        [=](playlist::get_playhead_atom) -> UuidActor {
             if (playhead_)
                 return playhead_;
             auto uuid  = utility::Uuid::generate();

@@ -6,6 +6,7 @@
 #include <caf/all.hpp>
 
 #include "xstudio/session/session.hpp"
+#include "xstudio/session/session_object_actor.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
@@ -13,7 +14,7 @@
 
 namespace xstudio::session {
 
-class SessionActor : public xstudio::utility::ObjectActor, protected Session {
+class SessionActor : public SessionObjectActor, protected Session {
   public:
     SessionActor(
         caf::actor_config &cfg,
@@ -116,7 +117,6 @@ class SessionActor : public xstudio::utility::ObjectActor, protected Session {
     utility::NotificationHandler notification_;
 
     caf::behavior behavior_;
-    caf::actor json_store_;
     caf::actor bookmarks_;
     caf::actor ioactor_;
 

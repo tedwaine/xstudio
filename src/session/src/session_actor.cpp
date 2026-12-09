@@ -520,23 +520,9 @@ SessionActor::~SessionActor() { spdlog::debug("{}", __PRETTY_FUNCTION__); }
 
 SessionActor::SessionActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, const caf::uri &path)
-    : utility::ObjectActor(cfg, "SessionActor"), Session(static_cast<utility::JsonStore>(jsn["base"]), path) {
+    : SessionObjectActor(cfg, "SessionActor", jsn), Session(static_cast<utility::JsonStore>(jsn["base"]), path) {
     // deserialize actors..
     // and inject into maps..
-
-    if (not jsn.count("store") or jsn["store"].is_null()) {
-        json_store_ = spawn<json_store::JsonStoreActor>(
-            utility::Uuid::generate(),
-            utility::JsonStore(R"({})"_json),
-            std::chrono::milliseconds(50));
-    } else {
-        json_store_ = spawn<json_store::JsonStoreActor>(
-            utility::Uuid::generate(),
-            static_cast<JsonStore>(jsn["store"]),
-            std::chrono::milliseconds(50));
-    }
-
-    link_to(json_store_);
 
     utility::Uuid uuid = utility::Uuid::generate();
     if (not jsn.count("bookmarks") or jsn["bookmarks"].is_null()) {
@@ -618,7 +604,7 @@ SessionActor::SessionActor(
 }
 
 SessionActor::SessionActor(caf::actor_config &cfg, const std::string &name)
-    : utility::ObjectActor(cfg, "SessionActor", name), Session(name) {
+    : SessionObjectActor(cfg, "SessionActor"), Session(name) {
 
     try {
 
@@ -636,11 +622,6 @@ SessionActor::SessionActor(caf::actor_config &cfg, const std::string &name)
     } catch (...) {
     }
 
-    json_store_ = spawn<json_store::JsonStoreActor>(
-        utility::Uuid::generate(),
-        utility::JsonStore(R"({})"_json),
-        std::chrono::milliseconds(50));
-    link_to(json_store_);
 
     utility::Uuid bookmarks_uuid = utility::Uuid::generate();
     bookmarks_ = spawn<bookmark::BookmarksActor>(bookmarks_uuid);
@@ -692,7 +673,7 @@ void SessionActor::init() {
 }
 
 caf::message_handler SessionActor::extra_message_handlers() {
-    return Session::container_message_handler(this)
+    return SessionObjectActor::message_handler().or_else(Session::container_message_handler(this))
         .or_else(notification_.message_handler(this, Session::event_group()))
         .or_else(bookmark::BookmarksActor::default_event_handler())
         .or_else(playlist::PlaylistActor::default_event_handler());
@@ -989,16 +970,6 @@ caf::message_handler SessionActor::message_handler() {
             }
 
             return rp;
-        },
-
-        [=](json_store::get_json_atom atom) { return mail(atom).delegate(json_store_); },
-
-        [=](json_store::get_json_atom atom, const std::string &path) {
-            return mail(atom, path).delegate(json_store_);
-        },
-
-        [=](json_store::set_json_atom atom, const JsonStore &json, const std::string &path) {
-            return mail(atom, json, path).delegate(json_store_);
         },
 
         [=](load_uris_atom, const std::vector<caf::uri> &uris, const bool single_playlist) {
@@ -1752,10 +1723,6 @@ caf::message_handler SessionActor::message_handler() {
                 auto global_store_json =
                     request_receive<JsonStore>(*sys, gsa, utility::serialise_atom_v, "SESSION");
 
-                // get my json
-                auto local_json =
-                    request_receive<JsonStore>(*sys, json_store_, json_store::get_json_atom_v);
-
                 // clone and serialise only selected containers.
                 // find actor uuid from container uuids.
                 std::vector<caf::actor> clients;
@@ -1778,13 +1745,12 @@ caf::message_handler SessionActor::message_handler() {
 
                             fan_out_request<policy::select_all>(clients, infinite, serialise_atom_v).then(
                                 [=](std::vector<JsonStore> json) mutable {
-                                    JsonStore jsn;
+                                    JsonStore jsn = SessionObjectActor::serialise();
                                     jsn["_Application_"] = "xStudio";
                                     jsn["base"]          = new_session.serialise();
                                     jsn["base"]["playlists"]["children"] = playlist_tree_data;
                                     jsn["actors"]        = {};
                                     jsn["global_store"]  = global_store_json;
-                                    jsn["store"]         = local_json;
                                     jsn["bookmarks"]     = bookmarks;
                                     for (const auto &j : json) {
                                         jsn["actors"][static_cast<std::string>(
@@ -1799,13 +1765,12 @@ caf::message_handler SessionActor::message_handler() {
                     
                     return rp;
                 }
-                JsonStore jsn;
+                JsonStore jsn = SessionObjectActor::serialise();
                 jsn["_Application_"] = "xStudio";
                 jsn["base"]          = new_session.serialise();
                 jsn["base"]["playlists"]["children"] = nlohmann::json::array();
                 jsn["actors"]        = {};
                 jsn["global_store"]  = global_store_json;
-                jsn["store"]         = local_json;
                 jsn["bookmarks"]     = bookmarks;
 
                 return result<JsonStore>(jsn);
@@ -1936,8 +1901,9 @@ caf::message_handler SessionActor::message_handler() {
 
 
 void SessionActor::on_exit() {
+    Session::clear_containers();
     spdlog::debug("{} {}", __PRETTY_FUNCTION__, Session::name());
-    ObjectActor::on_exit();
+    SessionObjectActor::on_exit();
 }
 
 JsonStore SessionActor::container_model_json() const {
@@ -2628,7 +2594,7 @@ void SessionActor::setOnScreenPlayhead(const bool check_if_current_session) {
 
     // we need to ensure that the Playlist/Subset/Timeline has a playhead and
     // that this playhead is broadcast to viewport so they can attach to it.
-    mail(playlist::create_playhead_atom_v)
+    mail(playlist::get_playhead_atom_v)
         .request(viewedContainer_.actor(), infinite)
         .then(
             [=](utility::UuidActor &playhead) {
@@ -2714,7 +2680,7 @@ bool SessionActor::request_to_set_data_value(const int key, const utility::AnyPt
         // returning false here because viewedContainerRole value is updated internally by select_container()
         return false;
     }
-    return ObjectActor::request_to_set_data_value(key, value);
+    return SessionObjectActor::request_to_set_data_value(key, value);
 }
 
 void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
@@ -2743,7 +2709,7 @@ void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
             });
 
     mail(json_store::get_json_atom_v)
-        .request(json_store_, infinite)
+        .request(caf::actor_cast<caf::actor>(this), infinite)
         .then(
             [=](const JsonStore &result) mutable {
                 auto_responder.result()["store"] = result;

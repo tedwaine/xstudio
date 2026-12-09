@@ -511,7 +511,7 @@ void VideoRenderWorker::start_render_task() {
 
     update_status("Starting", InProgress);
 
-    mail(playlist::create_playhead_atom_v)
+    mail(playlist::get_playhead_atom_v)
         .request(renderable_, infinite)
         .then(
             [=](utility::UuidActor playhead) {
