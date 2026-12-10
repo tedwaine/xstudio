@@ -6,15 +6,15 @@
 #include <caf/all.hpp>
 
 #include "xstudio/session/session.hpp"
-#include "xstudio/session/session_object_actor.hpp"
+#include "xstudio/core/container_actor.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
-#include "xstudio/utility/xstudio_actor.hpp"
+#include "xstudio/core/xstudio_actor.hpp"
 
 namespace xstudio::session {
 
-class SessionActor : public SessionObjectActor, protected Session {
+class SessionActor : public core::ContainerActor, protected Session {
   public:
     SessionActor(
         caf::actor_config &cfg,
@@ -81,9 +81,7 @@ class SessionActor : public SessionObjectActor, protected Session {
     void associate_bookmarks(caf::typed_response_promise<int> &rp);
 
     void sync_to_json_store(caf::typed_response_promise<bool> &rp);
-    std::vector<utility::LegacyContainerRecord> legacy_container_records() const;
-    std::vector<utility::LegacyContainerRecord> legacy_container_records(
-        const utility::UuidVector &containers) const;
+
     utility::JsonStore container_model_json() const;
 
     [[nodiscard]] std::string get_next_name(const std::string &name_template) const;
@@ -109,12 +107,51 @@ class SessionActor : public SessionObjectActor, protected Session {
 
   private:
 
+    std::vector<utility::UuidActor> playlists() const {
+        std::vector<utility::UuidActor> r;
+        for (const auto &c: ContainerActor::containers()) {
+            if (!is_divider(c.uuid()))
+                r.push_back(c);
+        }
+        return r;
+    }
+
+    std::vector<caf::actor> playlist_actors() const {
+        std::vector<caf::actor> r;
+        for (const auto &c: ContainerActor::containers()) {
+            if (!is_divider(c.uuid()))
+                r.push_back(c.actor());
+        }
+        return r;
+    }
+
+    std::map<utility::Uuid, caf::actor> playlists_map() const {
+        std::map<utility::Uuid, caf::actor> r;
+        for (const auto &c: ContainerActor::containers()) {
+            if (!is_divider(c.uuid()))
+                r[c.uuid()] = c.actor();
+        }
+        return r;
+    }
+
+    void add_divider(const utility::Uuid &uuid) {
+        dividers_.insert(uuid);
+    }
+
+    bool is_divider(const utility::Uuid &uuid) const {
+        if (dividers_.find(uuid) != dividers_.end())
+            return true;
+        return false;
+    }
+
     void check_media_hook_plugin_version(const utility::JsonStore &jsn, const caf::uri &path);
     void check_multi_timeline_mode();
     void setOnScreenPlayhead(const bool check_if_current_session);
     void serialise(caf::typed_response_promise<utility::JsonStore> rp);
 
     utility::NotificationHandler notification_;
+
+    std::set<utility::Uuid> dividers_;
 
     caf::behavior behavior_;
     caf::actor bookmarks_;

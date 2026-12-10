@@ -106,7 +106,7 @@ static const std::string attr_uuid_role_name(
 
 } // namespace
 
-GlobalUIModelData::GlobalUIModelData(caf::actor_config &cfg) : utility::XStudioActor(cfg, "GlobalUIModelData", "GlobalUIModelData", utility::Uuid::generate()) {
+GlobalUIModelData::GlobalUIModelData(caf::actor_config &cfg) : core::XStudioActor(cfg, "GlobalUIModelData", "GlobalUIModelData", utility::Uuid::generate()) {
 
     utility::print_on_create(this, "GlobalUIModelData");
     utility::print_on_exit(this, "GlobalUIModelData");
@@ -1571,7 +1571,7 @@ utility::UuidActor GlobalUIModelData::get_ui_data_model_root_node(const std::str
     // Implementation for adding an attribute watcher to the specified model
     if (new_models_.find(model_name)== new_models_.end()) {
         utility::Uuid uuid = utility::Uuid::generate();
-        auto actor = utility::UuidActor(uuid, spawn<utility::XStudioActor>("ModelDataActor", model_name, uuid));
+        auto actor = utility::UuidActor(uuid, spawn<core::XStudioActor>("ModelDataActor", model_name, uuid));
         link_to(actor.actor());
         put_ui_data_model_root_node(model_name, actor);
     }

@@ -27,7 +27,7 @@ using namespace std::chrono_literals;
 namespace {} // namespace
 
 BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::JsonStore &jsn, utility::Uuid &uuid)
-    : utility::XStudioActor(cfg, "BookmarksActor"), Bookmarks(static_cast<utility::JsonStore>(jsn["base"])) {
+    : core::XStudioActor(cfg, "BookmarksActor"), Bookmarks(static_cast<utility::JsonStore>(jsn["base"])) {
 
     for (const auto &[key, value] : jsn["actors"].items()) {
         try {
@@ -44,7 +44,7 @@ BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::JsonStore 
 }
 
 BookmarksActor::BookmarksActor(caf::actor_config &cfg, const utility::Uuid &uuid)
-    : utility::XStudioActor(cfg, "BookmarksActor"), Bookmarks() {
+    : core::XStudioActor(cfg, "BookmarksActor"), Bookmarks() {
     Bookmarks::set_uuid(uuid);
     init();
 }

@@ -119,7 +119,7 @@ utility::UuidVector to_uuid_vector(const utility::UuidActorVector &v) {
 
 
 PlayheadActor::PlayheadActor(caf::actor_config &cfg, const std::string &name)
-    : utility::XStudioActor(cfg, "PlayheadActor", name),
+    : core::XStudioActor(cfg, "PlayheadActor", name),
       PlayheadBase(name, std::move(utility::Uuid::generate())),
       offscreen_only_(true),
       audio_path_(NO_AUDIO) {
@@ -137,7 +137,7 @@ PlayheadActor::PlayheadActor(
     caf::actor playlist_selection,
     const utility::Uuid uuid,
     caf::actor_addr parent_playlist)
-    : utility::XStudioActor(cfg, "PlayheadActor", name, uuid),
+    : core::XStudioActor(cfg, "PlayheadActor", name, uuid),
       PlayheadBase(name, uuid),
       parent_playlist_(std::move(parent_playlist)),
       audio_path_(audio_path) {

@@ -5,10 +5,16 @@
 #include <caf/all.hpp>
 #include "xstudio/atoms.hpp"
 #include "xstudio/utility/uuid.hpp"
-#include "xstudio/utility/data_tree.hpp"
+#include "xstudio/utility/media_container.hpp"
+#include "xstudio/core/data_tree.hpp"
 
 namespace xstudio {
+
 namespace utility {
+    class Container;
+}
+
+namespace core {
 
 
 /* This base actor class provides a heirarchical structure for actors within
@@ -39,7 +45,7 @@ public:
 
 protected:
 
-    friend class Container;
+    friend class utility::Container;
 
     void on_exit() override;
 
@@ -69,7 +75,7 @@ protected:
 
     void set_data_value(const int key, const AnyPtr &value) {
         if (full_tree_state_.set_data_value_check(key, value)) {
-            mail(event_atom_v, property_atom_v, std::vector<int>(), key, full_tree_state_.get_data_value(key)).send(properties_events_group_);
+            mail(utility::event_atom_v, utility::property_atom_v, std::vector<int>(), key, full_tree_state_.get_data_value(key)).send(properties_events_group_);
         }
     }
 
@@ -80,7 +86,7 @@ protected:
     template <typename T>
     void set_data_value(const int key, const T & value) {
         if (full_tree_state_.set_data_value_check(key, value)) {
-            mail(event_atom_v, property_atom_v, std::vector<int>(), key, full_tree_state_.get_data_value(key)).send(properties_events_group_);
+            mail(utility::event_atom_v, utility::property_atom_v, std::vector<int>(), key, full_tree_state_.get_data_value(key)).send(properties_events_group_);
         }
     }
 
@@ -90,15 +96,15 @@ protected:
     }
 
     void add_child(const caf::actor child, const utility::Uuid &before = utility::Uuid());
-    void add_child(const UuidActor &child, const utility::Uuid &before = utility::Uuid());
-    void remove_child(const UuidActor &child);
+    void add_child(const utility::UuidActor &child, const utility::Uuid &before = utility::Uuid());
+    void remove_child(const utility::UuidActor &child);
 
-    void child_moved(const Uuid &child_id, const Uuid &before_child_id);
+    void child_moved(const utility::Uuid &child_id, const utility::Uuid &before_child_id);
 
-    int child_index(const UuidActor &child) const;
+    int child_index(const utility::UuidActor &child) const;
     int child_index(const caf::strong_actor_ptr &child) const;
 
-    std::vector<UuidActor> children_;
+    utility::UuidActorVector children_;
 
     caf::event_based_actor *self() { return static_cast<caf::event_based_actor *>(this); }
 
@@ -106,8 +112,8 @@ private:
 
     caf::message_handler private_message_handler();
 
-    AnyPtr __get_property(const int key) {
-        AnyPtr result = full_tree_state_.get_data_value(key);
+    utility::AnyPtr __get_property(const int key) {
+        utility::AnyPtr result = full_tree_state_.get_data_value(key);
         if (!result) {
             result = get_data_value(key); // Try to get it on-demand if not found locally
             if (result) {

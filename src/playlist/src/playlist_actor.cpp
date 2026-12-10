@@ -237,7 +237,7 @@ void blocking_loader_other(
 
 PlaylistActor::PlaylistActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, const caf::actor &session)
-    : session::SessionObjectActor(cfg, "PlaylistActor"),
+    : core::ContainerActor(cfg, "PlaylistActor", jsn),
       Playlist(JsonStore(jsn.at("base"))),
       session_(caf::actor_cast<caf::actor_addr>(session)) {
     // deserialize actors..
@@ -321,7 +321,7 @@ PlaylistActor::PlaylistActor(
         }
     }
 
-    for (const auto &record : deserialise_legacy_container_order(
+    /*for (const auto &record : deserialise_legacy_container_order(
              static_cast<JsonStore>(jsn["base"]["container_tree"]))) {
         auto actor = container_.find(record.uuid_);
         if (actor != container_.end())
@@ -354,7 +354,7 @@ PlaylistActor::PlaylistActor(
                 spdlog::error("{}", e.what());
             }
         }
-    }
+    }*/
 
     init();
 }
@@ -364,17 +364,10 @@ PlaylistActor::PlaylistActor(
     const std::string &name,
     const utility::Uuid &uuid,
     const caf::actor &session)
-    : session::SessionObjectActor(cfg, "PlaylistActor"),
-      Playlist(name),
+    : core::ContainerActor(cfg, "PlaylistActor", name, uuid),
+      Playlist(),
       session_(caf::actor_cast<caf::actor_addr>(session)) {
 
-    if (not uuid.is_null())
-        Playlist::set_uuid(uuid);
-
-    json_store_ = spawn<json_store::JsonStoreActor>(
-        utility::Uuid::generate(), utility::JsonStore(), std::chrono::milliseconds(50));
-    link_to(json_store_);
-    join_event_group(this, json_store_);
     init();
 }
 
@@ -418,7 +411,7 @@ caf::message_handler PlaylistActor::default_event_handler() {
 }
 
 caf::message_handler PlaylistActor::message_handler() {
-    return caf::message_handler{
+    return caf::message_handler({
         [=](xstudio::broadcast::broadcast_down_atom, const caf::actor_addr &) {},
 
         make_ignore_error_handler(),
@@ -429,7 +422,7 @@ caf::message_handler PlaylistActor::message_handler() {
             // delayed add media event..
             if (not delayed_add_media_.empty()) {
                 mail(utility::event_atom_v, add_media_atom_v, delayed_add_media_)
-                    .send(Playlist::event_group());
+                    .send(ContainerActor::event_group());
                 mail(utility::event_atom_v, add_media_atom_v, delayed_add_media_)
                     .send(playlist_broadcast_);
                 // spdlog::warn("delayed update {}", delayed_add_media_.size());
@@ -439,7 +432,7 @@ caf::message_handler PlaylistActor::message_handler() {
 
         [=](utility::event_atom, notification_atom, const JsonStore &jsn) {
             auto src     = caf::actor_cast<caf::actor>(current_sender());
-            mail(utility::event_atom_v, notification_atom_v, src, jsn).send(Playlist::event_group());
+            mail(utility::event_atom_v, notification_atom_v, src, jsn).send(ContainerActor::event_group());
         },
 
         [=](utility::event_atom,
@@ -556,9 +549,9 @@ caf::message_handler PlaylistActor::message_handler() {
             media_[ua.uuid()] = media;
             join_event_group(this, media);
             link_to(media);
-            Playlist::insert_media(uuid, uuid_before);
+            ContainerActor::insert_media(uuid, uuid_before);
             anon_mail(utility::add_children_atom_v, ua, uuid_before).send(media_list_);
-            set_data_value(session::mediaCountRole, int(Playlist::num_media_items()));
+            set_data_value(session::mediaCountRole, int(ContainerActor::num_media_items()));
 
             delayed_add_media_.push_back(ua);
             mail(playlist::add_media_atom_v, utility::event_atom_v)
@@ -566,10 +559,10 @@ caf::message_handler PlaylistActor::message_handler() {
                 .send(this);
 
             // mail(utility::event_atom_v, add_media_atom_v,
-            // UuidActorVector({ua})).send(Playlist::event_group()); mail(utility::event_atom_v,
+            // UuidActorVector({ua})).send(ContainerActor::event_group()); mail(utility::event_atom_v,
             // add_media_atom_v, UuidActorVector({ua})).send(playlist_broadcast_);
             // send_content_changed_event();
-            Playlist::send_changed();
+            ContainerActor::send_changed();
             return ua;
         },
 
@@ -586,11 +579,11 @@ caf::message_handler PlaylistActor::message_handler() {
                 media_[ua.uuid()] = media;
                 join_event_group(this, media);
                 link_to(media);
-                Playlist::insert_media(uuid, uuid_before);
+                ContainerActor::insert_media(uuid, uuid_before);
             }
 
             anon_mail(utility::add_children_atom_v, result, uuid_before).send(media_list_);
-            set_data_value(session::mediaCountRole, int(Playlist::num_media_items()));
+            set_data_value(session::mediaCountRole, int(ContainerActor::num_media_items()));
 
             delayed_add_media_.insert(delayed_add_media_.end(), result.begin(), result.end());
 
@@ -598,11 +591,11 @@ caf::message_handler PlaylistActor::message_handler() {
                 .delay(MEDIA_NOTIFY_DELAY_FAST)
                 .send(this);
 
-            // mail(utility::event_atom_v, add_media_atom_v, result).send(Playlist::event_group());
+            // mail(utility::event_atom_v, add_media_atom_v, result).send(ContainerActor::event_group());
             // mail(utility::event_atom_v, add_media_atom_v, result).send(playlist_broadcast_);
 
             send_content_changed_event();
-            Playlist::send_changed();
+            ContainerActor::send_changed();
             return result;
         },
 
@@ -620,7 +613,7 @@ caf::message_handler PlaylistActor::message_handler() {
             //
             // This is used in ShotgunDataSourceActor, for example
 
-            const utility::UuidList media = Playlist::media();
+            const utility::UuidList media = ContainerActor::media();
 
             // get an iterator to the uuid of the next MediaActor item that has
             // been (or will be) added to this playlist
@@ -688,13 +681,13 @@ caf::message_handler PlaylistActor::message_handler() {
             const utility::Uuid &uuid_before) -> result<std::vector<UuidActor>> {
             auto rp = make_response_promise<std::vector<UuidActor>>();
 
-            mail(utility::event_atom_v, loading_media_atom_v, true).send(Playlist::event_group());
+            mail(utility::event_atom_v, loading_media_atom_v, true).send(ContainerActor::event_group());
 
             if (path.scheme() == "file" or path.scheme().find("http") == 0 or path.scheme().find("xstudio") == 0) {
                 spawn(
                     blocking_loader,
                     rp,
-                    UuidActor(Playlist::uuid(), actor_cast<caf::actor>(this)),
+                    UuidActor(ContainerActor::uuid(), actor_cast<caf::actor>(this)),
                     path,
                     recursive,
                     rate,
@@ -709,7 +702,7 @@ caf::message_handler PlaylistActor::message_handler() {
                 spawn(
                     blocking_loader_other,
                     rp,
-                    UuidActor(Playlist::uuid(), actor_cast<caf::actor>(this)),
+                    UuidActor(ContainerActor::uuid(), actor_cast<caf::actor>(this)),
                     path,
                     rate,
                     auto_gather_sources_,
@@ -747,11 +740,11 @@ caf::message_handler PlaylistActor::message_handler() {
             for (auto i : media_actors) {
                 media_[i.uuid()] = i.actor();
                 link_to(i.actor());
-                Playlist::insert_media(i.uuid(), uuid_before);
+                ContainerActor::insert_media(i.uuid(), uuid_before);
                 join_event_group(this, i.actor());
             }
             anon_mail(utility::add_children_atom_v, media_actors, uuid_before).send(media_list_);
-            set_data_value(session::mediaCountRole, int(Playlist::num_media_items()));
+            set_data_value(session::mediaCountRole, int(ContainerActor::num_media_items()));
 
 
             // async caf system means we reverse iterate through our list and use 'await' so
@@ -769,7 +762,7 @@ caf::message_handler PlaylistActor::message_handler() {
                                     [=](bool) mutable {
                                         // media_[media_actor.first] = media_actor.second;
                                         // link_to(media_actor.second);
-                                        // Playlist::insert_media(media_actor.first, uuid_before);
+                                        // ContainerActor::insert_media(media_actor.first, uuid_before);
 
                                         (*source_count)--;
                                         if (!(*source_count)) {
@@ -792,7 +785,7 @@ caf::message_handler PlaylistActor::message_handler() {
 
                                             // mail(//     utility::event_atom_v,
                                             //     add_media_atom_v,
-                                            //     media_actors).send(// Playlist::event_group());
+                                            //     media_actors).send(// ContainerActor::event_group());
                                             // mail(//     utility::event_atom_v,
                                             //     add_media_atom_v,
                                             //     media_actors).send(// playlist_broadcast_);
@@ -877,7 +870,7 @@ caf::message_handler PlaylistActor::message_handler() {
             return rp;
         },
 
-        [=](copy_container_atom atom, caf::actor bookmarks) -> result<utility::CopyResult> {
+        /*[=](copy_container_atom atom, caf::actor bookmarks) -> result<utility::CopyResult> {
             auto rp = make_response_promise<utility::CopyResult>();
 
             copy_container(std::vector<utility::Uuid>(), bookmarks, rp);
@@ -892,7 +885,7 @@ caf::message_handler PlaylistActor::message_handler() {
             copy_container(cuuids, bookmarks, rp);
 
             return rp;
-        },
+        },*/
 
         [=](create_session_object_atom,
             const std::string &type,
@@ -939,13 +932,13 @@ caf::message_handler PlaylistActor::message_handler() {
             container_[uuid] = actor;
             dividers_.insert(uuid);
             link_to(actor);
-            Playlist::insert_container(uuid, uuid_before);
+            ContainerActor::insert_container({uuid, actor}, uuid_before);
             anon_mail(
                 utility::add_children_atom_v, utility::UuidActor(uuid, actor), uuid_before)
                 .send(child_containers_);
             mail(utility::event_atom_v, create_divider_atom_v, uuid)
-                .send(Playlist::event_group());
-            Playlist::send_changed();
+                .send(ContainerActor::event_group());
+            ContainerActor::send_changed();
             return uuid;
         },
 
@@ -1005,16 +998,6 @@ caf::message_handler PlaylistActor::message_handler() {
                 with_tracks).delegate(caf::actor_cast<caf::actor>(this));
         },
 
-        [=](json_store::get_json_atom atom, const std::string &path) {
-            return mail(atom, path).delegate(json_store_);
-        },
-
-        [=](json_store::get_json_atom atom) { return mail(atom).delegate(json_store_); },
-
-        [=](json_store::set_json_atom atom, const JsonStore &json, const std::string &path) {
-            return mail(atom, json, path).delegate(json_store_);
-        },
-
         [=](duplicate_atom,
             caf::actor src_bookmarks,
             caf::actor dst_bookmarks) -> result<UuidActor> {
@@ -1037,7 +1020,7 @@ caf::message_handler PlaylistActor::message_handler() {
                     [=](const UuidActor &result) mutable {
                         rp.deliver(
                             std::make_pair(
-                                UuidActor(Playlist::uuid(), actor_cast<caf::actor>(this)), result));
+                                UuidActor(ContainerActor::uuid(), actor_cast<caf::actor>(this)), result));
                     },
 
                     [=](error &err) mutable { rp.deliver(std::move(err)); });
@@ -1051,7 +1034,7 @@ caf::message_handler PlaylistActor::message_handler() {
             const bool into) -> result<UuidVector> {
             // may just be cosmetic, or possible involve actors.
             auto rp = make_response_promise<UuidVector>();
-            if (Playlist::has_container(uuid)) {
+            if (ContainerActor::has_container(uuid)) {
                 duplicate_container(rp, uuid, uuid_before, into);
                 return rp;
             }
@@ -1085,7 +1068,7 @@ caf::message_handler PlaylistActor::message_handler() {
                 am,
                 caf::actor_cast<caf::actor>(current_sender()),
                 caf::actor_cast<caf::actor>(this))
-                .send(Playlist::event_group());
+                .send(ContainerActor::event_group());
         },
 
         [=](xstudio::utility::event_atom atom1,
@@ -1098,8 +1081,8 @@ caf::message_handler PlaylistActor::message_handler() {
             const utility::Uuid &timeline_id) {
             // forwarding clip edited status change event from timeline to session
             // there MUST be a better way!!!
-            /*mail(atom1, atom2, atom3, clip_id, status, track_id, stack_id, timeline_id, Playlist::uuid())
-                .send(Playlist::event_group());*/
+            /*mail(atom1, atom2, atom3, clip_id, status, track_id, stack_id, timeline_id, ContainerActor::uuid())
+                .send(ContainerActor::event_group());*/
         },        
 
         [=](utility::event_atom, utility::change_atom, media::rotation_atom, float) {},
@@ -1110,14 +1093,14 @@ caf::message_handler PlaylistActor::message_handler() {
                 media::media_display_info_atom_v,
                 a,
                 caf::actor_cast<caf::actor_addr>(current_sender()))
-                .send(Playlist::event_group());
+                .send(ContainerActor::event_group());
         },
 
         [=](utility::event_atom,
             media::current_media_source_atom,
             UuidActor &,
             const media::MediaType) {
-            Playlist::send_changed();
+            ContainerActor::send_changed();
             mail(utility::event_atom_v, utility::change_atom_v).send(change_event_group_);
         },
 
@@ -1137,7 +1120,7 @@ caf::message_handler PlaylistActor::message_handler() {
 
         [=](get_container_atom, const bool) -> std::vector<UuidActor> {
             std::vector<UuidActor> actors;
-            for (const auto &uuid : Playlist::containers()) {
+            for (const auto &uuid : ContainerActor::containers()) {
                 auto found = container_.find(uuid);
                 if (found != container_.end())
                     actors.emplace_back(uuid, found->second);
@@ -1147,7 +1130,7 @@ caf::message_handler PlaylistActor::message_handler() {
 
         [=](get_media_atom) -> std::vector<UuidActor> {
             std::vector<UuidActor> actors;
-            for (const auto &i : Playlist::media())
+            for (const auto &i : ContainerActor::media())
                 actors.emplace_back(i, media_.at(i));
             return actors;
         },
@@ -1195,7 +1178,7 @@ caf::message_handler PlaylistActor::message_handler() {
                         [=](const std::vector<ContainerDetail> details) mutable {
                             std::vector<ContainerDetail> reordered_details;
 
-                            for (const auto &i : Playlist::media()) {
+                            for (const auto &i : ContainerActor::media()) {
                                 for (const auto &ii : details) {
                                     if (ii.uuid_ == i) {
                                         reordered_details.push_back(ii);
@@ -1273,17 +1256,17 @@ caf::message_handler PlaylistActor::message_handler() {
             // shenanegans thanks to async requests ... the usual stuff!!
 
             if (filter_string.empty())
-                return Playlist::media();
+                return ContainerActor::media();
 
             auto rp = make_response_promise<utility::UuidList>();
             // share ptr to store result for each media piece (in order)
-            auto vv = std::make_shared<std::vector<Uuid>>(Playlist::media().size());
+            auto vv = std::make_shared<std::vector<Uuid>>(ContainerActor::media().size());
             // keep count of responses with this
-            auto ct                        = std::make_shared<int>(Playlist::media().size());
+            auto ct                        = std::make_shared<int>(ContainerActor::media().size());
             const auto filter_string_lower = utility::to_lower(filter_string);
 
             int idx = 0;
-            for (const auto &uuid : Playlist::media()) {
+            for (const auto &uuid : ContainerActor::media()) {
                 UuidActor media(uuid, media_.at(uuid));
                 mail(media::media_display_info_atom_v)
                     .request(media.actor(), infinite)
@@ -1383,7 +1366,7 @@ caf::message_handler PlaylistActor::message_handler() {
             return rp;
         },
 
-        [=](insert_container_atom,
+        /*[=](insert_container_atom,
             const utility::CopyResult &cr,
             const utility::Uuid &before,
             const bool into) -> result<UuidVector> {
@@ -1416,17 +1399,17 @@ caf::message_handler PlaylistActor::message_handler() {
                                     utility::event_atom_v,
                                     create_divider_atom_v,
                                     i.uuid())
-                                    .send(Playlist::event_group());
+                                    .send(ContainerActor::event_group());
                             } else {
                                 mail(
                                     utility::event_atom_v,
                                     create_session_object_atom_v,
                                     detail.type_,
                                     i)
-                                    .send(Playlist::event_group());
+                                    .send(ContainerActor::event_group());
                             }
                             if (cr.container_uuids_.size() == cr.containers_.size()) {
-                                Playlist::insert_container(i.uuid(), before);
+                                ContainerActor::insert_container(i, before);
                                 anon_mail(
                                     utility::add_children_atom_v, i, before)
                                     .send(child_containers_);
@@ -1437,22 +1420,22 @@ caf::message_handler PlaylistActor::message_handler() {
                                 cr.media_map_)
                                 .send(i.actor());
                         }
-                        Playlist::send_changed();
+                        ContainerActor::send_changed();
                         rp.deliver(cr.container_uuids_);
                     },
                     [=](error &err) mutable {
                         log_caf_error(err);
                     });
             return rp;
-        },
+        },*/
 
         [=](loading_media_atom atom, bool is_loading) {
-            mail(utility::event_atom_v, atom, is_loading).send(Playlist::event_group());
+            mail(utility::event_atom_v, atom, is_loading).send(ContainerActor::event_group());
         },
 
         [=](media::media_reference_atom) -> result<std::vector<MediaReference>> {
             std::vector<caf::actor> actors;
-            for (const auto &i : Playlist::media())
+            for (const auto &i : ContainerActor::media())
                 actors.push_back(media_.at(i));
 
             if (not actors.empty()) {
@@ -1486,14 +1469,14 @@ caf::message_handler PlaylistActor::message_handler() {
 
             if (into)
                 return false;
-            bool result = Playlist::move_container(uuid, uuid_before);
+            bool result = ContainerActor::move_container(uuid, uuid_before);
             if (result) {
                 anon_mail(utility::move_children_atom_v, uuid, uuid_before)
                     .send(child_containers_);
 
                 mail(utility::event_atom_v, move_container_atom_v, uuid, uuid_before, into)
-                    .send(Playlist::event_group());
-                Playlist::send_changed();
+                    .send(ContainerActor::event_group());
+                ContainerActor::send_changed();
             }
             return result;
         },
@@ -1518,7 +1501,7 @@ caf::message_handler PlaylistActor::message_handler() {
             const Uuid &uuid_before) -> bool {
             bool result = false;
             for (auto uuid : media_uuids) {
-                result |= Playlist::move_media(uuid, uuid_before);
+                result |= ContainerActor::move_media(uuid, uuid_before);
             }
             if (result) {
 
@@ -1527,7 +1510,7 @@ caf::message_handler PlaylistActor::message_handler() {
                         .send(media_list_);
                 }
 
-                Playlist::send_changed();
+                ContainerActor::send_changed();
                 send_content_changed_event();
             }
             return result;
@@ -1539,7 +1522,7 @@ caf::message_handler PlaylistActor::message_handler() {
                 return playhead_;
 
             std::stringstream ss;
-            ss << Playlist::name() << " Playhead";
+            ss << MediaContainer::name() << " Playhead";
             auto uuid  = utility::Uuid::generate();
             auto actor = spawn<playhead::PlayheadActor>(
                 ss.str(),
@@ -1555,12 +1538,12 @@ caf::message_handler PlaylistActor::message_handler() {
 
             monitor(actor, [this, addr = actor.address()](const error &) {
                 if (addr == playhead_.actor()) {
-                    mail(utility::event_atom_v, change_atom_v).send(Playlist::event_group());
-                    Playlist::send_changed();
+                    mail(utility::event_atom_v, change_atom_v).send(ContainerActor::event_group());
+                    ContainerActor::send_changed();
                 }
             });
 
-            Playlist::send_changed();
+            ContainerActor::send_changed();
 
             auto rp = make_response_promise<UuidActor>();
 
@@ -1606,16 +1589,16 @@ caf::message_handler PlaylistActor::message_handler() {
         [=](reflag_container_atom, const std::string &flag, const utility::Uuid &uuid) -> bool {
 
             auto found = container_.find(uuid);
-            if (uuid == Playlist::uuid() || found != container_.end()) {
-                if (uuid == Playlist::uuid()) {
-                    Playlist::set_flag(flag);
+            if (uuid == ContainerActor::uuid() || found != container_.end()) {
+                if (uuid == ContainerActor::uuid()) {
+                    ContainerActor::set_flag(flag);
                     set_data_value(session::flagColourRole, flag);
                 } else {
                     anon_mail(reflag_container_atom_v, flag).send(found->second);
                 }
                 mail(utility::event_atom_v, reflag_container_atom_v, uuid, flag)
-                    .send(Playlist::event_group());
-                Playlist::send_changed();
+                    .send(ContainerActor::event_group());
+                ContainerActor::send_changed();
                 return true;
             }
             return false;
@@ -1631,7 +1614,7 @@ caf::message_handler PlaylistActor::message_handler() {
             bool something_removed = false;
 
             for (const auto &i : cuuids) {
-                if (Playlist::has_container(i)) {
+                if (ContainerActor::has_container(i)) {
                     something_removed = true;
                     anon_mail(remove_container_atom_v, i, remove_orphans)
                         .send(actor_cast<caf::actor>(this));
@@ -1648,7 +1631,7 @@ caf::message_handler PlaylistActor::message_handler() {
             UuidVector check_media;
             caf::scoped_actor sys(system());
 
-            if (Playlist::remove_container(cuuid)) {
+            if (ContainerActor::remove_container(cuuid)) {
                 result = true;
                 if (container_.count(cuuid)) {
                     auto a = container_[cuuid];
@@ -1677,8 +1660,8 @@ caf::message_handler PlaylistActor::message_handler() {
                         .send(actor_cast<caf::actor>(this));
                 }
                 mail(utility::event_atom_v, remove_container_atom_v, cuuid)
-                    .send(Playlist::event_group());
-                Playlist::send_changed();
+                    .send(ContainerActor::event_group());
+                ContainerActor::send_changed();
             }
 
             return result;
@@ -1712,12 +1695,12 @@ caf::message_handler PlaylistActor::message_handler() {
             // this needs to propergate to children somehow..
             auto rp = make_response_promise<bool>();
 
-            if (Playlist::remove_media(uuid)) {
+            if (ContainerActor::remove_media(uuid)) {
 
                 auto removed_media = media_.at(uuid);
                 media_.erase(media_.find(uuid));
                 unlink_from(removed_media);
-                set_data_value(session::mediaCountRole, int(Playlist::num_media_items()));
+                set_data_value(session::mediaCountRole, int(ContainerActor::num_media_items()));
 
                 std::vector<caf::actor> actors;
                 for (const auto &i : container_)
@@ -1727,7 +1710,7 @@ caf::message_handler PlaylistActor::message_handler() {
                     send_exit(removed_media, caf::exit_reason::user_shutdown);
                     rp.deliver(true);
                     send_content_changed_event();
-                    Playlist::send_changed();
+                    ContainerActor::send_changed();
                 } else {
                     fan_out_request<policy::select_all>(
                         actors, infinite, remove_media_atom_v, uuid)
@@ -1736,13 +1719,13 @@ caf::message_handler PlaylistActor::message_handler() {
                                 send_exit(removed_media, caf::exit_reason::user_shutdown);
                                 rp.deliver(true);
                                 send_content_changed_event();
-                                Playlist::send_changed();
+                                ContainerActor::send_changed();
                             },
                             [=](error &) mutable {
                                 send_exit(removed_media, caf::exit_reason::user_shutdown);
                                 rp.deliver(true);
                                 send_content_changed_event();
-                                Playlist::send_changed();
+                                ContainerActor::send_changed();
                             });
                 }
             } else {
@@ -1771,7 +1754,7 @@ caf::message_handler PlaylistActor::message_handler() {
                 .then(
                     [=](const UuidActorVector &result) mutable {
                         if (not result.empty())
-                            anon_mail(add_media_atom_v, result, Playlist::next_media(media_uuid))
+                            anon_mail(add_media_atom_v, result, ContainerActor::next_media(media_uuid))
                                 .send(caf::actor_cast<caf::actor>(this));
                         rp.deliver(result);
                     },
@@ -1789,9 +1772,9 @@ caf::message_handler PlaylistActor::message_handler() {
             // this needs to propergate to children somehow..
             bool changed = false;
             for (const auto &uuid : uuids) {
-                if (Playlist::remove_media(uuid)) {
+                if (ContainerActor::remove_media(uuid)) {
                     changed = true;
-                    set_data_value(session::mediaCountRole, int(Playlist::num_media_items()));
+                    set_data_value(session::mediaCountRole, int(ContainerActor::num_media_items()));
                     auto a  = media_.at(uuid);
                     media_.erase(media_.find(uuid));
                     unlink_from(a);
@@ -1804,7 +1787,7 @@ caf::message_handler PlaylistActor::message_handler() {
             }
             if (changed) {
                 send_content_changed_event();
-                Playlist::send_changed();
+                ContainerActor::send_changed();
             }
             return changed;
         },
@@ -1881,8 +1864,8 @@ caf::message_handler PlaylistActor::message_handler() {
             if (found != container_.end()) {
                 anon_mail(name_atom_v, name).send(found->second);
                 mail(utility::event_atom_v, rename_container_atom_v, uuid, name)
-                    .send(Playlist::event_group());
-                Playlist::send_changed();
+                    .send(ContainerActor::event_group());
+                ContainerActor::send_changed();
                 return true;
             }
             return false;
@@ -1896,7 +1879,7 @@ caf::message_handler PlaylistActor::message_handler() {
         // ignore child events..
         [=](session::media_rate_atom, const FrameRate &rate) {
             Playlist::set_media_rate(rate);
-            Playlist::send_changed();
+            ContainerActor::send_changed();
         },
 
         [=](sort_by_media_display_info_atom,
@@ -1908,7 +1891,7 @@ caf::message_handler PlaylistActor::message_handler() {
         [=](utility::event_atom,
             playlist::add_media_atom,
             const utility::UuidActorVector &uav) {
-            mail(utility::event_atom_v, add_media_atom_v, uav).send(Playlist::event_group());
+            mail(utility::event_atom_v, add_media_atom_v, uav).send(ContainerActor::event_group());
         },
 
         [=](utility::event_atom, playlist::move_media_atom, const UuidVector &, const Uuid &) {
@@ -1937,7 +1920,7 @@ caf::message_handler PlaylistActor::message_handler() {
                 } catch (...) {
                 }
             } else if (current_sender() == json_store_)
-                mail(json_store::update_atom_v, change, path, full).send(Playlist::event_group());
+                mail(json_store::update_atom_v, change, path, full).send(ContainerActor::event_group());
         },
 
         [=](json_store::update_atom, const JsonStore &full) mutable {
@@ -1948,7 +1931,7 @@ caf::message_handler PlaylistActor::message_handler() {
                 } catch (...) {
                 }
             } else if (current_sender() == json_store_)
-                mail(json_store::update_atom_v, full).send(Playlist::event_group());
+                mail(json_store::update_atom_v, full).send(ContainerActor::event_group());
         },
 
         [=](session::import_atom,
@@ -2049,7 +2032,7 @@ caf::message_handler PlaylistActor::message_handler() {
             auto rp = make_response_promise<JsonStore>();
 
             mail(json_store::get_json_atom_v, "")
-                .request(json_store_, infinite)
+                .request(caf::actor_cast<caf::actor>(this), infinite)
                 .then(
                     [=](const JsonStore &meta) mutable {
                         std::vector<caf::actor> clients;
@@ -2073,12 +2056,12 @@ caf::message_handler PlaylistActor::message_handler() {
                                         JsonStore jsn;
                                         jsn["store"]  = meta;
                                         jsn["base"]   = Playlist::serialise();
-                                        jsn["base"]["container_tree"] =
+                                        /*jsn["base"]["container_tree"] =
                                             serialise_legacy_container_order(
                                                 Playlist::name(),
                                                 Playlist::type(),
-                                                Playlist::uuid(),
-                                                legacy_container_records());
+                                                ContainerActor::uuid(),
+                                                legacy_container_records());*/
                                         jsn["actors"] = {};
                                         for (const auto &j : json) {
                                             jsn["actors"][static_cast<std::string>(
@@ -2113,12 +2096,12 @@ caf::message_handler PlaylistActor::message_handler() {
                             JsonStore jsn;
                             jsn["store"]  = meta;
                             jsn["base"]   = Playlist::serialise();
-                            jsn["base"]["container_tree"] =
+                            /*jsn["base"]["container_tree"] =
                                 serialise_legacy_container_order(
                                     Playlist::name(),
                                     Playlist::type(),
-                                    Playlist::uuid(),
-                                    legacy_container_records());
+                                    ContainerActor::uuid(),
+                                    legacy_container_records());*/
                             jsn["actors"] = {};
                             rp.deliver(jsn);
                         }
@@ -2126,38 +2109,38 @@ caf::message_handler PlaylistActor::message_handler() {
                     [=](error &err) mutable { rp.deliver(std::move(err)); });
 
             return rp;
-        }};
+        }}).or_else(ContainerActor::message_handler());
 }
 
 
 void PlaylistActor::init() {
-    print_on_create(this, *this);
-    print_on_exit(this, *this);
+    print_on_create(this, static_cast<const utility::MediaContainer &>(*this));
+    print_on_exit(this, static_cast<const utility::MediaContainer &>(*this));
 
     // for the class hierarchy that is reflecgted in the UI we add an XStudioActor that groups all the
     // media items in this playlist. This allows us to separate from other children, namely sub-containers
     // like Subset, COntactSheet, Timeline etc.
     const auto media_list_uuid = utility::Uuid::generate();
-    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::XStudioActor>("MediaList", "Media List", media_list_uuid));
+    media_list_ = utility::UuidActor(media_list_uuid, spawn<core::XStudioActor>("MediaList", "Media List", media_list_uuid));
     add_child(utility::UuidActor(media_list_uuid, media_list_));
     link_to(media_list_.actor());
 
     // we need to add media already added to the PlaylistActor (in the constructor) to the media_list_ (if any)
     utility::UuidActorVector all_media;
-    for (auto & m: Playlist::media()) {
+    for (auto & m: ContainerActor::media()) {
         all_media.push_back(utility::UuidActor(m, media_[m]));
     }
     anon_mail(utility::add_children_atom_v, all_media).send(media_list_);
 
     const auto child_containers_uuid = utility::Uuid::generate();
-    child_containers_ = utility::UuidActor(child_containers_uuid, spawn<utility::XStudioActor>("ChildContainers", "Child Containers", child_containers_uuid));
+    child_containers_ = utility::UuidActor(child_containers_uuid, spawn<core::XStudioActor>("ChildContainers", "Child Containers", child_containers_uuid));
     add_child(utility::UuidActor(child_containers_uuid, child_containers_));
     link_to(child_containers_.actor());
 
     // Add all child containers (that may have been added in the constructor if the PlaylistActor
     // was constructed from JsonStore serialisation) to the child_containers_ XStudioActor.
     utility::UuidActorVector containers;
-    for (const auto &uuid : Playlist::containers()) {
+    for (const auto &uuid : ContainerActor::containers()) {
         auto it = container_.find(uuid);
         if (it != container_.end()) {
             containers.push_back(utility::UuidActor(it->first, it->second));
@@ -2165,7 +2148,7 @@ void PlaylistActor::init() {
     }
     anon_mail(utility::add_children_atom_v, containers).send(child_containers_);
 
-    // Playlist::event_group() =
+    // ContainerActor::event_group() =
     // system().groups().get_local(to_string(actor_cast<caf::actor>(this)));//system().groups().anonymous();
     change_event_group_ = spawn<broadcast::BroadcastActor>(this);
     link_to(change_event_group_);
@@ -2174,7 +2157,7 @@ void PlaylistActor::init() {
 
     if (!selection_actor_) {
         selection_actor_ = spawn<playhead::PlayheadSelectionActor>(
-            Playlist::name() + " SelectionActor", caf::actor_cast<caf::actor>(this));
+            MediaContainer::name() + " SelectionActor", caf::actor_cast<caf::actor>(this));
         add_child(selection_actor_);
         link_to(selection_actor_);
     }
@@ -2221,7 +2204,7 @@ void PlaylistActor::create_container(
                 container_[detail.uuid_] = actor;
                 link_to(actor);
                 join_event_group(this, actor);
-                Playlist::insert_container(detail.uuid_, uuid_before);
+                ContainerActor::insert_container(utility::UuidActor(detail.uuid_, actor), uuid_before);
                 if (detail.type_ == "ContainerDivider") {
                     dividers_.insert(detail.uuid_);
                 }
@@ -2234,9 +2217,9 @@ void PlaylistActor::create_container(
                     create_session_object_atom_v,
                     detail.type_,
                     UuidActor(detail.uuid_, actor))
-                    .send(Playlist::event_group());
+                    .send(ContainerActor::event_group());
 
-                Playlist::send_changed();
+                ContainerActor::send_changed();
                 rp.deliver(std::make_pair(detail.uuid_, UuidActor(detail.uuid_, actor)));
             },
             [=](error &err) mutable { rp.deliver(err); });
@@ -2251,9 +2234,9 @@ void PlaylistActor::add_media(
     media_[ua.uuid()] = ua.actor();
     join_event_group(this, ua.actor());
     link_to(ua.actor());
-    Playlist::insert_media(ua.uuid(), uuid_before);
+    ContainerActor::insert_media(ua.uuid(), uuid_before);
     anon_mail(utility::add_children_atom_v, ua, uuid_before).send(media_list_);
-    set_data_value(session::mediaCountRole, int(Playlist::num_media_items()));
+    set_data_value(session::mediaCountRole, int(ContainerActor::num_media_items()));
 
     if (delayed and delayed_add_media_.empty()) {
         delayed_add_media_.push_back(ua);
@@ -2282,9 +2265,9 @@ void PlaylistActor::add_media(
                         });
 
                 // mail(utility::event_atom_v, add_media_atom_v,
-                // UuidActorVector({ua})).send(Playlist::event_group());
+                // UuidActorVector({ua})).send(ContainerActor::event_group());
                 send_content_changed_event();
-                Playlist::send_changed();
+                ContainerActor::send_changed();
                 rp.deliver(ua);
                 if (is_in_viewer_)
                     open_media_reader(ua.actor());
@@ -2293,7 +2276,7 @@ void PlaylistActor::add_media(
                 // silence as it's spammy when media has no sources.
                 // log_caf_error(err, spdlog::level::warn, to_string(ua.actor()));
                 send_content_changed_event();
-                Playlist::send_changed();
+                ContainerActor::send_changed();
                 rp.deliver(ua);
             });
 }
@@ -2345,7 +2328,7 @@ void PlaylistActor::duplicate_container(
 
         container_[duplicate.uuid()] = duplicate.actor();
         link_to(duplicate.actor());
-        Playlist::insert_container(duplicate.uuid(), uuid_before);
+        ContainerActor::insert_container(duplicate, uuid_before);
         anon_mail(utility::add_children_atom_v, duplicate, uuid_before)
             .send(child_containers_);
         mail(
@@ -2353,8 +2336,8 @@ void PlaylistActor::duplicate_container(
             create_session_object_atom_v,
             detail.type_,
             duplicate)
-            .send(Playlist::event_group());
-        Playlist::send_changed();
+            .send(ContainerActor::event_group());
+        ContainerActor::send_changed();
         rp.deliver(UuidVector{duplicate.uuid()});
     } catch (const std::exception &err) {
         rp.deliver(make_error(xstudio_error::error, err.what()));
@@ -2389,7 +2372,7 @@ void PlaylistActor::duplicate_container(
 
 void PlaylistActor::open_media_readers() {
 
-    const utility::UuidList media = Playlist::media();
+    const utility::UuidList media = ContainerActor::media();
     for (auto i : media) {
         if (media_.count(i)) {
             open_media_reader(media_.at(i));
@@ -2449,11 +2432,11 @@ void PlaylistActor::open_media_reader(caf::actor media_actor) {
 void PlaylistActor::send_content_changed_event(const bool queue) {
     if (not queue) {
         std::vector<UuidActor> actors;
-        for (const auto &i : Playlist::media())
+        for (const auto &i : ContainerActor::media())
             actors.emplace_back(i, media_.at(i));
 
         mail(utility::event_atom_v, media_content_changed_atom_v, actors)
-            .send(Playlist::event_group());
+            .send(ContainerActor::event_group());
         mail(utility::event_atom_v, utility::change_atom_v).send(change_event_group_);
         content_changed_ = false;
         // spdlog::warn("{} {}", __PRETTY_FUNCTION__,
@@ -2469,30 +2452,15 @@ void PlaylistActor::send_content_changed_event(const bool queue) {
     }
 }
 
-std::vector<LegacyContainerRecord> PlaylistActor::legacy_container_records() const {
-    caf::scoped_actor sys(system());
-    std::vector<LegacyContainerRecord> result;
-    for (const auto &uuid : Playlist::containers()) {
-        auto found = container_.find(uuid);
-        if (found == container_.end())
-            throw std::runtime_error("Ordered child actor is missing");
-        auto detail =
-            request_receive<ContainerDetail>(*sys, found->second, utility::detail_atom_v);
-        result.push_back(
-            LegacyContainerRecord{uuid, detail.name_, detail.type_, detail.flag_});
-    }
-    return result;
-}
-
 JsonStore PlaylistActor::container_model_json() const {
     caf::scoped_actor sys(system());
     JsonStore result;
     result["id"]       = Uuid::generate();
-    result["type"]     = Playlist::type();
-    result["name"]     = Playlist::name();
+    result["type"]     = MediaContainer::type();
+    result["name"]     = MediaContainer::name();
     result["children"] = JsonStore::array();
 
-    for (const auto &uuid : Playlist::containers()) {
+    for (const auto &uuid : ContainerActor::containers()) {
         auto found = container_.find(uuid);
         if (found == container_.end())
             continue;
@@ -2563,13 +2531,13 @@ JsonStore PlaylistActor::container_model_json() const {
 // sub items should own their own media.. add media before reparenting, as that'll handle the
 // relinking. this should support cloning entire content.. (no cuuids)
 
-void PlaylistActor::copy_container(
+/*void PlaylistActor::copy_container(
     const std::vector<utility::Uuid> &cuuids,
     caf::actor bookmarks,
     caf::typed_response_promise<utility::CopyResult> rp) {
     UuidVector selected = cuuids;
     if (selected.empty())
-        selected = Playlist::containers();
+        selected = ContainerActor::containers();
 
     caf::scoped_actor sys(system());
     std::set<Uuid> media_uuids;
@@ -2577,7 +2545,7 @@ void PlaylistActor::copy_container(
     UuidVector duplicate_order;
 
     if (cuuids.empty()) {
-        const auto media = Playlist::media();
+        const auto media = ContainerActor::media();
         media_uuids = std::set<Uuid>(media.begin(), media.end());
     } else {
         for (const auto &uuid : selected) {
@@ -2619,7 +2587,7 @@ void PlaylistActor::copy_container(
 
     UuidActorVector media;
     UuidUuidMap media_map;
-    for (const auto &uuid : Playlist::media()) {
+    for (const auto &uuid : ContainerActor::media()) {
         if (!media_uuids.count(uuid))
             continue;
         auto result = request_receive<UuidUuidActor>(
@@ -2629,7 +2597,7 @@ void PlaylistActor::copy_container(
     }
 
     rp.deliver(CopyResult(duplicate_order, duplicated_containers, media, media_map));
-}
+}*/
 
 void PlaylistActor::sort_by_media_display_info(
     const int sort_column_index, const bool ascending) {
@@ -2702,14 +2670,14 @@ void PlaylistActor::duplicate(
 
     auto uuid = utility::Uuid::generate();
     auto actor =
-        spawn<PlaylistActor>(Playlist::name(), uuid, caf::actor_cast<caf::actor>(session_));
+        spawn<PlaylistActor>(MediaContainer::name(), uuid, caf::actor_cast<caf::actor>(session_));
 
     anon_mail(session::media_rate_atom_v, Playlist::media_rate()).send(actor);
 
     {
-        caf::scoped_actor sys(system());
+        /*caf::scoped_actor sys(system());
         auto json = request_receive<JsonStore>(*sys, json_store_, json_store::get_json_atom_v);
-        anon_mail(json_store::set_json_atom_v, json, "").send(actor);
+        anon_mail(json_store::set_json_atom_v, json, "").send(actor);*/
     }
 
     // clone media into new playlist
@@ -2736,7 +2704,7 @@ void PlaylistActor::duplicate(
                     UuidUuidMap media_map;
                     UuidActorVector new_media;
 
-                    for (const auto &i : Playlist::media()) {
+                    for (const auto &i : ContainerActor::media()) {
                         media_map[i] = dmedia_map[i].uuid();
                         new_media.push_back(dmedia_map[i]);
                     }
@@ -2768,7 +2736,7 @@ void PlaylistActor::duplicate_containers(
     try {
         caf::scoped_actor sys(system());
 
-        for (const auto &uuid : Playlist::containers()) {
+        for (const auto &uuid : ContainerActor::containers()) {
             auto source = container_.find(uuid);
             if (source == container_.end())
                 continue;
@@ -2814,7 +2782,7 @@ void PlaylistActor::duplicate_containers(
         }
 
         // have we really changed ?
-        Playlist::send_changed();
+        ContainerActor::send_changed();
         rp.deliver(new_playlist);
 
     } catch (const std::exception &err) {
@@ -2912,7 +2880,7 @@ void PlaylistActor::recursive_add_media_with_subsets(
             },
             [=](caf::error &err) mutable { rp.deliver(err); });
 
-    mail(utility::event_atom_v, loading_media_atom_v, true).send(Playlist::event_group());
+    mail(utility::event_atom_v, loading_media_atom_v, true).send(ContainerActor::event_group());
 }
 
 bool PlaylistActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
@@ -2922,7 +2890,7 @@ bool PlaylistActor::request_to_set_data_value(const int key, const utility::AnyP
         if (value && value->type() == typeid(std::string)) {
             auto flag = std::any_cast<const std::string &>(*value);
             // Handle the flag value as needed
-            anon_mail(reflag_container_atom_v, flag, Playlist::uuid()).send(caf::actor_cast<caf::actor>(this));
+            anon_mail(reflag_container_atom_v, flag, ContainerActor::uuid()).send(caf::actor_cast<caf::actor>(this));
             return false;
         }
     }

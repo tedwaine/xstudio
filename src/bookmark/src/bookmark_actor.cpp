@@ -31,7 +31,7 @@ void BookmarkActor::on_exit() {
 }
 
 BookmarkActor::BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &jsn)
-    : utility::XStudioActor(cfg, "BookmarkActor"), Bookmark(static_cast<utility::JsonStore>(jsn["base"])) {
+    : core::XStudioActor(cfg, "BookmarkActor"), Bookmark(static_cast<utility::JsonStore>(jsn["base"])) {
 
     if (not jsn.count("store") or jsn["store"].is_null()) {
         json_store_ = spawn<json_store::JsonStoreActor>(
@@ -53,7 +53,7 @@ BookmarkActor::BookmarkActor(caf::actor_config &cfg, const utility::JsonStore &j
 
 BookmarkActor::BookmarkActor(
     caf::actor_config &cfg, const utility::Uuid &uuid, const Bookmark &base)
-    : utility::XStudioActor(cfg, "BookmarkActor"), Bookmark(base) {
+    : core::XStudioActor(cfg, "BookmarkActor"), Bookmark(base) {
     Bookmark::set_uuid(uuid);
 
     json_store_ = spawn<json_store::JsonStoreActor>(

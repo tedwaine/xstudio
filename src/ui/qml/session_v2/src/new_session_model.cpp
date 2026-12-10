@@ -14,6 +14,7 @@ using namespace xstudio::ui::qml;
 #include "xstudio/utility/notification_handler.hpp"
 #include "xstudio/session/session_actor.hpp"
 #include "xstudio/bookmark/enums.hpp"
+#include "xstudio/core/xstudio_actor.hpp"
 
 CAF_PUSH_WARNINGS
 #include <QQmlExtensionPlugin>
@@ -22,6 +23,7 @@ CAF_POP_WARNINGS
 using namespace xstudio;
 using namespace xstudio::ui::qml;
 using namespace xstudio::utility;
+using namespace xstudio::core;
 
 #define SETUP_ROLES(enumName)\
 {\
@@ -280,7 +282,7 @@ void UIDataModel::init(caf::actor_system &_system) {
 
 }
 
-std::string get_name(const utility::ObjectDataTreePtr &node) {
+std::string get_name(const ObjectDataTreePtr &node) {
     if (node) {
         auto n = node->get_data_value<std::string>(session::nameRole);
         return n ? *n : "";

@@ -7,7 +7,7 @@
 // #include "xstudio/colour_pipeline/colour_pipeline.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/tree.hpp"
-#include "xstudio/utility/xstudio_actor.hpp"
+#include "xstudio/core/xstudio_actor.hpp"
 
 namespace xstudio::ui::model_data {
 
@@ -28,7 +28,7 @@ Model data can also be retrieved and written to preferences files. In
 this way we model the layout of the UI panels and maintain it in the
 user's preferences.
 */
-class GlobalUIModelData : public utility::XStudioActor {
+class GlobalUIModelData : public core::XStudioActor {
 
   public:
     GlobalUIModelData(caf::actor_config &cfg);

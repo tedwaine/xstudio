@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#include "xstudio/session/media_container.hpp"
+#include "xstudio/utility/media_container.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/frame_range.hpp"
@@ -23,7 +23,7 @@ static const std::set<std::string> TIMELINE_TYPES(
      "Timeline"});
 
 
-class Timeline : public session::MediaContainer {
+class Timeline : public utility::MediaContainer {
   public:
     Timeline(
         const std::string &name        = "Timeline",

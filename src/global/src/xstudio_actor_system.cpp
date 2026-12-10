@@ -97,7 +97,7 @@ void CafActorSystem::exit() {
 CafActorSystem::CafActorSystem() {
 
     ACTOR_INIT_GLOBAL_META()
-    core::init_global_meta_objects();
+    caf::core::init_global_meta_objects();
     io::middleman::init_global_meta_objects();
 
     // The Buffer class uses a singleton instance of ImageBufferRecyclerCache

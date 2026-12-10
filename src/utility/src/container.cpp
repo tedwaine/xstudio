@@ -3,63 +3,14 @@
 #include <caf/scoped_actor.hpp>
 
 #include "xstudio/utility/container.hpp"
+#include "xstudio/utility/media_container.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
-#include "xstudio/utility/xstudio_actor.hpp"
+//#include "xstudio/core/xstudio_actor.hpp"
 #include "xstudio/broadcast/broadcast_actor.hpp"
 
 using namespace xstudio;
 using namespace xstudio::utility;
-
-std::vector<LegacyContainerRecord>
-xstudio::utility::deserialise_legacy_container_order(const JsonStore &jsn) {
-    std::vector<LegacyContainerRecord> result;
-    if (jsn.is_null())
-        return result;
-
-    for (const auto &child : jsn.at("children")) {
-        const auto &value = child.at("value");
-        const auto type   = value.at("type").get<std::string>();
-        if (type == "ContainerGroup") {
-            throw std::runtime_error("ContainerGroup is no longer supported");
-        }
-        if (!child.at("children").empty()) {
-            throw std::runtime_error(
-                "Nested playlist containers are no longer supported");
-        }
-        result.push_back(
-            LegacyContainerRecord{
-                value.at("uuid").get<Uuid>(),
-                value.at("name").get<std::string>(),
-                type,
-                value.value("flag", std::string("#00000000"))});
-    }
-    return result;
-}
-
-JsonStore xstudio::utility::serialise_legacy_container_order(
-    const std::string &root_name,
-    const std::string &root_type,
-    const Uuid &root_uuid,
-    const std::vector<LegacyContainerRecord> &children) {
-    JsonStore root;
-    root["uuid"]   = root_uuid;
-    root["value"]  = {{"name", root_name}, {"type", root_type}, {"flag", "#00000000"},
-                      {"uuid", root_uuid}};
-    root["children"] = JsonStore::array();
-
-    for (const auto &child : children) {
-        root["children"].push_back(
-            {{"uuid", child.uuid_},
-             {"value",
-              {{"name", child.name_},
-               {"type", child.type_},
-               {"flag", child.flag_},
-               {"uuid", child.uuid_}}},
-             {"children", JsonStore::array()}});
-    }
-    return root;
-}
 
 std::map<std::string, std::pair<Container::SessionObjectFactorySignature, Container::SessionObjectFactorySignature2>> Container::playlist_object_factories;
 
@@ -145,11 +96,11 @@ caf::message_handler Container::default_event_handler() {
 caf::message_handler Container::container_message_handler(caf::event_based_actor *act) {
     
     actor_       = act;
-    object_actor_ = dynamic_cast<XStudioActor *>(act);
+    //object_actor_ = dynamic_cast<core::XStudioActor *>(act);
     event_group_ = actor_->spawn<broadcast::BroadcastActor>(actor_);
     actor_->link_to(event_group_);
 
-    if (object_actor_) {
+    /*if (object_actor_) {
         object_actor_->set_data_value(session::nameRole, name_);
         object_actor_->set_data_value(session::flagColourRole, flag_);
         if (type_ != "")
@@ -158,7 +109,7 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
         object_actor_->set_data_value(session::errorRole, 0);
         object_actor_->set_data_value(session::actorRole, caf::actor_cast<caf::actor_addr>(act));
         
-    }   
+    }   */
 
     return caf::message_handler({
         [=](name_atom, const std::string &name) { // make_set_name_handler
@@ -166,9 +117,9 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
                 name_ = name;
                 actor_->mail(event_atom_v, name_atom_v, name).send(event_group_);
                 send_changed();
-                if (object_actor_) {
+                /*if (object_actor_) {
                     object_actor_->set_data_value(session::nameRole, name_);
-                }
+                }*/
             }
         },
         [=](name_atom) -> std::string { return name_; }, // make_get_name_handler
@@ -176,8 +127,8 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
             if (flag == flag_)
                 return false;
             flag_ = flag;
-            if (object_actor_)
-                object_actor_->set_data_value(session::flagColourRole, flag_);
+            /*if (object_actor_)
+                object_actor_->set_data_value(session::flagColourRole, flag_);*/
             send_changed();
             return true;
         },
@@ -222,5 +173,8 @@ JsonStore Container::serialise() const {
     return jsn;
 }
 
+MediaContainer::MediaContainer(const JsonStore &jsn)
+    : Container(static_cast<JsonStore>(jsn["container"])),
+        media_list_(jsn.contains("media") ? static_cast<JsonStore>(jsn["media"]) : JsonStore()) { }
 
 

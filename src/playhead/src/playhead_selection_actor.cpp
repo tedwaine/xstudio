@@ -17,7 +17,7 @@ using namespace caf;
 
 PlayheadSelectionActor::PlayheadSelectionActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor monitored_playlist)
-    : utility::XStudioActor(cfg, "PlayheadSelectionActor"),
+    : core::XStudioActor(cfg, "PlayheadSelectionActor"),
       PlayheadSelection(static_cast<utility::JsonStore>(jsn["base"])),
       playlist_(std::move(monitored_playlist)) {
 
@@ -32,7 +32,7 @@ PlayheadSelectionActor::PlayheadSelectionActor(
 
 PlayheadSelectionActor::PlayheadSelectionActor(
     caf::actor_config &cfg, const std::string &name, caf::actor monitored_playlist)
-    : utility::XStudioActor(cfg, "PlayheadSelectionActor", name),
+    : core::XStudioActor(cfg, "PlayheadSelectionActor", name),
       PlayheadSelection(name, "PlayheadSelection"),
       playlist_(std::move(monitored_playlist)) {
     init();

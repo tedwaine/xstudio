@@ -71,7 +71,7 @@ void MediaActor::deserialise(const JsonStore &jsn) {
 }
 
 MediaActor::MediaActor(caf::actor_config &cfg, const JsonStore &jsn, const bool async)
-    : utility::XStudioActor(cfg, "MediaActor"), Media(JsonStore(jsn.at("base"))) {
+    : core::XStudioActor(cfg, "MediaActor"), Media(JsonStore(jsn.at("base"))) {
 
     init();
 
@@ -89,7 +89,7 @@ MediaActor::MediaActor(
     const std::string &name,
     const utility::Uuid &uuid,
     const utility::UuidActorVector &srcs)
-    : utility::XStudioActor(cfg, "MediaActor", name, uuid), Media(name) {
+    : core::XStudioActor(cfg, "MediaActor", name, uuid), Media(name) {
 
     if (not uuid.is_null())
         Media::set_uuid(uuid);

@@ -5,13 +5,13 @@
 #include <chrono>
 
 #include "xstudio/utility/container.hpp"
-#include "xstudio/utility/xstudio_actor.hpp"
+#include "xstudio/core/xstudio_actor.hpp"
 
 namespace xstudio {
 
 namespace playlist {
 
-    class PlaylistDividerActor : public xstudio::utility::XStudioActor, utility::Container {
+    class PlaylistDividerActor : public xstudio::core::XStudioActor, utility::Container {
         public:
 
         PlaylistDividerActor(

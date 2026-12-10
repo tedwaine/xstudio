@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xstudio/utility/xstudio_actor.hpp"
+#include "xstudio/core/xstudio_actor.hpp"
 #include "xstudio/utility/logging.hpp"
 
 namespace xstudio::module {
@@ -11,7 +11,7 @@ namespace xstudio::module {
  * 'group' of attributes. In the UI we can use XsSessionModelNode which exposes the parent XStudioActor and its
  * children via a QAbstractItemModel which is the most efficient way to represent hierarchical data in the UI.
  */
-class AttributeWatcherActor : public utility::XStudioActor {
+class AttributeWatcherActor : public core::XStudioActor {
 
     utility::Uuid attribute_uuid_;
     caf::actor module;
@@ -20,7 +20,7 @@ class AttributeWatcherActor : public utility::XStudioActor {
 
     AttributeWatcherActor(
         caf::actor_config &cfg,
-        const utility::PropertyMap &attribute_data,
+        const core::PropertyMap &attribute_data,
         const utility::Uuid &attribute_uuid,
         const std::string &module_name,
         caf::actor module);

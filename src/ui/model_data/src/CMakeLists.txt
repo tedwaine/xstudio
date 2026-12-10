@@ -1,5 +1,6 @@
 SET(LINK_DEPS
 	CAF::core
+	xstudio::core
 	xstudio::json_store
 	xstudio::global_store
     xstudio::utility

@@ -8,10 +8,10 @@
 #include "xstudio/playhead/playhead.hpp"
 #include "xstudio/playhead/playhead_selection.hpp"
 #include "xstudio/utility/json_store.hpp"
-#include "xstudio/utility/xstudio_actor.hpp"
+#include "xstudio/core/xstudio_actor.hpp"
 
 namespace xstudio::playhead {
-class PlayheadSelectionActor : public utility::XStudioActor, private PlayheadSelection {
+class PlayheadSelectionActor : public core::XStudioActor, private PlayheadSelection {
   public:
     PlayheadSelectionActor(
         caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist);

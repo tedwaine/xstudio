@@ -2,7 +2,7 @@
 #pragma once
 
 #include <caf/actor.hpp>
-#include "xstudio/utility/data_tree.hpp"
+#include "xstudio/core/data_tree.hpp"
 
 namespace xstudio::module {
 
@@ -200,7 +200,7 @@ class Attribute {
 
     [[nodiscard]] bool belongs_to_groups(const std::vector<std::string> &group_name) const;
 
-    const utility::PropertyMap &data_map() const { return role_data_; }
+    const core::PropertyMap &data_map() const { return role_data_; }
 
     // NOT defined inline, deliberately. get_role_data<T>() ends in a
     // std::any_cast, which matches on type_info IDENTITY, not on type name.
@@ -231,7 +231,7 @@ class Attribute {
 
     void notify_change(const int r, const bool owner_notify);
 
-    utility::PropertyMap role_data_;
+    core::PropertyMap role_data_;
 
   private:
     caf::actor watcher_;

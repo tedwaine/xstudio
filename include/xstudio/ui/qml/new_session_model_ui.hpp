@@ -15,7 +15,7 @@ CAF_PUSH_WARNINGS
 CAF_POP_WARNINGS
 
 #include "xstudio/ui/qml/helper_ui.hpp"
-#include "xstudio/utility/xstudio_actor.hpp"
+#include "xstudio/core/xstudio_actor.hpp"
 
 namespace xstudio::ui::qml {
 
@@ -132,7 +132,7 @@ class UIDataModel : public caf::mixin::actor_object<QAbstractItemModel> {
     virtual void set_source_of_data(caf::actor source);
 
     // Replaces the whole tree. The model takes (shared) ownership of the nodes.
-    void set_root(const utility::ObjectDataTreePtr &root);
+    void set_root(const core::ObjectDataTreePtr &root);
 
   protected:
 
@@ -140,17 +140,17 @@ class UIDataModel : public caf::mixin::actor_object<QAbstractItemModel> {
 
     // QModelIndex::internalId() is a never-reused id from nodes_by_id_, not a pointer, so a
     // stale index can never resolve to a freed (or address-recycled) node.
-    [[nodiscard]] const utility::ObjectDataTree *node_from_index(const QModelIndex &index) const;
-    [[nodiscard]] quintptr id_of(const utility::ObjectDataTree *node) const;
-    void register_subtree(const utility::ObjectDataTree *node);
+    [[nodiscard]] const core::ObjectDataTree *node_from_index(const QModelIndex &index) const;
+    [[nodiscard]] quintptr id_of(const core::ObjectDataTree *node) const;
+    void register_subtree(const core::ObjectDataTree *node);
     // Call for every subtree removed, inside beginRemoveRows/endRemoveRows.
-    void unregister_subtree(const utility::ObjectDataTree *node);
+    void unregister_subtree(const core::ObjectDataTree *node);
 
-    utility::ObjectDataTreePtr root_;
-    utility::ObjectDataTreePtr test_root_;
+    core::ObjectDataTreePtr root_;
+    core::ObjectDataTreePtr test_root_;
     
-    std::unordered_map<quintptr, const utility::ObjectDataTree *> nodes_by_id_;
-    std::unordered_map<const utility::ObjectDataTree *, quintptr> ids_by_node_;
+    std::unordered_map<quintptr, const core::ObjectDataTree *> nodes_by_id_;
+    std::unordered_map<const core::ObjectDataTree *, quintptr> ids_by_node_;
     quintptr next_id_ = 1;
     QHash<int, QByteArray> data_roles_;
     QMap<QString, int> data_roles_inverse_;

@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#include "xstudio/session/media_container.hpp"
+#include "xstudio/utility/media_container.hpp"
 #include "xstudio/utility/frame_rate.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
@@ -13,7 +13,7 @@
 namespace xstudio {
 namespace subset {
     
-class Subset : public session::MediaContainer {
+class Subset : public utility::MediaContainer {
   public:
     Subset(
         const std::string &name   = "Subset",

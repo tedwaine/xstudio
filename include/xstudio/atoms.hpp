@@ -85,13 +85,14 @@ namespace utility {
 
     struct absolute_receive_timeout;
     struct ContainerDetail;
-    struct CopyResult;
 
     typedef std::shared_ptr<const std::any> AnyPtr;
+}
+
+namespace core {
     class ObjectDataTree;    
     typedef std::shared_ptr<const ObjectDataTree> ObjectDataTreePtr;
-
-} // namespace utility
+} // namespace core
 
 namespace colour_pipeline {
     class ColourPipeline;
@@ -215,7 +216,7 @@ CAF_ALLOW_UNSAFE_MESSAGE_TYPE(xstudio::ui::viewport::GPUShaderPtr)
 CAF_ALLOW_UNSAFE_MESSAGE_TYPE(xstudio::ui::viewport::ViewportRendererPtr)
 CAF_ALLOW_UNSAFE_MESSAGE_TYPE(xstudio::ui::viewport::ViewportFramePostProcessorPtr)
 CAF_ALLOW_UNSAFE_MESSAGE_TYPE(xstudio::utility::AnyPtr)
-CAF_ALLOW_UNSAFE_MESSAGE_TYPE(xstudio::utility::ObjectDataTreePtr)
+CAF_ALLOW_UNSAFE_MESSAGE_TYPE(xstudio::core::ObjectDataTreePtr)
 
 
 // clang-format off
@@ -281,7 +282,6 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_simple_types, FIRST_CUSTOM_ID)
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::ui::viewport::ViewportFramePostProcessorPtr))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::absolute_receive_timeout))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::ContainerDetail))
-    CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::CopyResult))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::FrameList))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::FrameRange))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::FrameRate))
@@ -298,7 +298,7 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_simple_types, FIRST_CUSTOM_ID)
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::Uuid))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::UuidActorMap))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::AnyPtr))
-    CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::ObjectDataTreePtr))
+    CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::core::ObjectDataTreePtr))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::xstudio_error))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::ui::viewport::ImageFormat))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::timeline::Marker))

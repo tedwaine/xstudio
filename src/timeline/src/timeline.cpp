@@ -9,7 +9,7 @@ using namespace xstudio::utility;
 
 Timeline::Timeline(
     const std::string &name, const FrameRate &rate, const Uuid &_uuid, const caf::actor &actor)
-    : session::MediaContainer(name, "Timeline", _uuid),
+    : utility::MediaContainer(name, "Timeline", _uuid),
       item_(
           ItemType::IT_TIMELINE,
           UuidActorAddr(uuid(), caf::actor_cast<caf::actor_addr>(actor)),
@@ -19,12 +19,12 @@ Timeline::Timeline(
 }
 
 Timeline::Timeline(const JsonStore &jsn)
-    : session::MediaContainer(jsn),
+    : utility::MediaContainer(jsn),
       item_(static_cast<JsonStore>(jsn.at("item"))),
       audio_mode_(static_cast<AudioMode>(jsn.value("audio_mode", 0))) {}
 
 JsonStore Timeline::serialise() const {
-    JsonStore jsn = session::MediaContainer::serialise();
+    JsonStore jsn = utility::MediaContainer::serialise();
     jsn["item"]      = item_.serialise(1);
     jsn["audio_mode"] = audio_mode();
 
@@ -34,7 +34,7 @@ JsonStore Timeline::serialise() const {
 Timeline Timeline::duplicate() const {
     JsonStore jsn;
 
-    auto dup_container = session::MediaContainer::duplicate();
+    auto dup_container = utility::MediaContainer::duplicate();
     auto dup_item      = item_;
     dup_item.set_uuid(dup_container.uuid());
 

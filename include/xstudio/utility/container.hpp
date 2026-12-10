@@ -43,6 +43,10 @@ struct PlaylistObjectFactoryRegistrar {                                         
 } __registrar;                                                                                              \
 } // namespace
 
+namespace xstudio::core {
+class XStudioActor;
+}
+
 namespace xstudio::utility {
 
 struct ContainerDetail {
@@ -78,28 +82,7 @@ struct ContainerDetail {
     std::string flag_;
 };
 
-class XStudioActor;
-
-struct LegacyContainerRecord {
-    Uuid uuid_;
-    std::string name_;
-    std::string type_;
-    std::string flag_ = "#00000000";
-
-    bool operator==(const LegacyContainerRecord &rhs) const {
-        return uuid_ == rhs.uuid_ && name_ == rhs.name_ && type_ == rhs.type_ &&
-               flag_ == rhs.flag_;
-    }
-};
-
-std::vector<LegacyContainerRecord>
-deserialise_legacy_container_order(const JsonStore &jsn);
-
-JsonStore serialise_legacy_container_order(
-    const std::string &root_name,
-    const std::string &root_type,
-    const Uuid &root_uuid,
-    const std::vector<LegacyContainerRecord> &children);
+inline static const std::string SESSION_FILE_VERSION = "3.0.0";
 
 class Container {
   public:
@@ -111,6 +94,8 @@ class Container {
           type_(std::move(type)),
           uuid_(std::move(uuid)),
           version_(PROJECT_VERSION) {
+
+        set_file_version(SESSION_FILE_VERSION);
         // register_container(*this);
     }
     explicit Container(const utility::JsonStore &jsn);
@@ -279,9 +264,9 @@ class Container {
     typedef std::function<caf::actor(caf::actor_system &system, const std::string &, const utility::Uuid &, const caf::actor &)> SessionObjectFactorySignature2;
     static void register_session_object_factory(const std::string_view object_name, SessionObjectFactorySignature factory, SessionObjectFactorySignature2 factory2);
 
-  private:
+  protected:
 
-    XStudioActor *object_actor_{nullptr};
+    //core::XStudioActor *object_actor_{nullptr};
     caf::event_based_actor *actor_{nullptr};
     caf::actor event_group_;
     std::string name_;
@@ -299,42 +284,5 @@ class Container {
 std::ostream &operator<<(std::ostream &out, const Container &rhs) {
     return out << to_string(rhs.uuid_) << " " << rhs.name_ << " " << rhs.type_;
 }
-
-struct CopyResult {
-    CopyResult()  = default;
-    ~CopyResult() = default;
-    CopyResult(
-        utility::UuidVector container_uuids,
-        utility::UuidActorVector containers,
-        utility::UuidActorVector media,
-        utility::UuidUuidMap media_map)
-        : container_uuids_(std::move(container_uuids)),
-          containers_(std::move(containers)),
-          media_(std::move(media)),
-          media_map_(std::move(media_map)) {}
-
-    utility::UuidVector container_uuids_;
-    utility::UuidActorVector containers_;
-    utility::UuidActorVector media_;
-    utility::UuidUuidMap media_map_;
-
-    template <class Inspector> friend bool inspect(Inspector &f, CopyResult &x) {
-        return f.object(x).fields(
-            f.field("u", x.container_uuids_),
-            f.field("c", x.containers_),
-            f.field("m", x.media_),
-            f.field("mm", x.media_map_));
-    }
-
-    void push_back(struct CopyResult cr) {
-        container_uuids_.insert(
-            container_uuids_.end(),
-            cr.container_uuids_.begin(),
-            cr.container_uuids_.end());
-        containers_.insert(containers_.end(), cr.containers_.begin(), cr.containers_.end());
-        media_.insert(media_.end(), cr.media_.begin(), cr.media_.end());
-        media_map_.merge(cr.media_map_);
-    }
-};
 
 } // namespace xstudio::utility

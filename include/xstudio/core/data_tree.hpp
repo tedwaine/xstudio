@@ -8,7 +8,7 @@
 #include "xstudio/utility/json_store.hpp"
 
 namespace xstudio {
-namespace utility {
+namespace core {
 
 using AnyPtr = std::shared_ptr<const std::any>;
 
@@ -221,5 +221,5 @@ public:
 
 };
 
-} // namespace utility
+} // namespace core
 } // namespace xstudio

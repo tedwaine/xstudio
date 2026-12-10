@@ -7,7 +7,7 @@
 #include "xstudio/playlist/playlist.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
-#include "xstudio/utility/xstudio_actor.hpp"
+#include "xstudio/core/container_actor.hpp"
 
 namespace xstudio {
 
@@ -17,7 +17,7 @@ namespace utility {
 
 namespace playlist {
 
-    class PlaylistActor : public xstudio::utility::XStudioActor, Playlist {
+    class PlaylistActor : public core::ContainerActor, Playlist {
       public:
         PlaylistActor(
             caf::actor_config &cfg,
@@ -32,7 +32,7 @@ namespace playlist {
         ~PlaylistActor() override = default;
 
         void on_exit() override;
-        [[nodiscard]] const char *name() const override { return NAME.c_str(); }
+        //[[nodiscard]] const char *name() const override { return NAME.c_str(); }
 
         static caf::message_handler default_event_handler();
 
@@ -44,8 +44,7 @@ namespace playlist {
         caf::message_handler message_handler() override;
 
         caf::message_handler extra_message_handlers() override {
-            return Playlist::container_message_handler(this)
-                .or_else(notification_.message_handler(this, Playlist::event_group()))
+            return notification_.message_handler(this, core::ContainerActor::event_group())
                 .or_else(utility::NotificationHandler::default_event_handler());
         }
 
@@ -66,11 +65,6 @@ namespace playlist {
             const utility::Uuid &uuid_before,
             const bool into);
 
-        void copy_container(
-            const std::vector<utility::Uuid> &cuuids,
-            caf::actor bookmarks,
-            caf::typed_response_promise<utility::CopyResult> rp);
-
         void duplicate_container(
             caf::typed_response_promise<utility::UuidVector> rp,
             const utility::Uuid &uuid,
@@ -81,7 +75,6 @@ namespace playlist {
         void open_media_reader(caf::actor media_actor);
         void send_content_changed_event(const bool queue = true);
         void sort_by_media_display_info(const int sort_column_index, const bool ascending);
-        std::vector<utility::LegacyContainerRecord> legacy_container_records() const;
         utility::JsonStore container_model_json() const;
 
         void duplicate(

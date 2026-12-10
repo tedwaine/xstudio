@@ -1,8 +1,10 @@
 #include "xstudio/broadcast/broadcast_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
-#include "xstudio/utility/xstudio_actor.hpp"
+#include "xstudio/core/xstudio_actor.hpp"
 
+using namespace xstudio::core;
 using namespace xstudio::utility;
+
 namespace {
     std::string get_name(const ObjectDataTree &node) {
         auto t = node.get_data_value<std::string>(xstudio::session::typeRole);

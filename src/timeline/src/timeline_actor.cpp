@@ -1161,7 +1161,7 @@ void timeline_importer(
 
 TimelineActor::TimelineActor(
     caf::actor_config &cfg, const JsonStore &jsn, const caf::actor &playlist)
-    : xstudio::utility::XStudioActor(cfg, "TimelineActor"),
+    : xstudio::core::XStudioActor(cfg, "TimelineActor"),
       Timeline(static_cast<JsonStore>(jsn["base"])),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
     Timeline::item().set_actor_addr(this);
@@ -1207,7 +1207,7 @@ TimelineActor::TimelineActor(
     const caf::actor &playlist,
     const FrameRate &rate,
     const bool with_tracks)
-    : xstudio::utility::XStudioActor(cfg, "TimelineActor"),
+    : xstudio::core::XStudioActor(cfg, "TimelineActor"),
       Timeline(name, rate, uuid, this),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
 
@@ -2982,7 +2982,7 @@ void TimelineActor::init() {
     // media items in this playlist. This allows us to separate from other children, namely sub-containers
     // like Subset, COntactSheet, Timeline etc.
     const auto media_list_uuid = utility::Uuid::generate();
-    media_list_ = utility::UuidActor(media_list_uuid, spawn<utility::XStudioActor>("MediaList", "Media List", media_list_uuid));
+    media_list_ = utility::UuidActor(media_list_uuid, spawn<core::XStudioActor>("MediaList", "Media List", media_list_uuid));
     add_child(utility::UuidActor(media_list_uuid, media_list_));
     link_to(media_list_);
 

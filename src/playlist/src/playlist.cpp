@@ -8,70 +8,24 @@
 using namespace xstudio::playlist;
 using namespace xstudio::utility;
 
-Playlist::Playlist(const std::string &name)
-    : session::MediaContainer(name, "Playlist"),
-      media_rate_(timebase::k_flicks_24fps) {
-    set_version(PROJECT_VERSION);
-    set_file_version(PLAYLIST_FILE_VERSION);
+Playlist::Playlist()
+    : media_rate_(timebase::k_flicks_24fps) {
 }
 
-Playlist::Playlist(const JsonStore &jsn)
-    : session::MediaContainer(jsn) {
+Playlist::Playlist(const JsonStore &jsn) {
     media_rate_    = jsn["media_rate"];
-    for (const auto &record : deserialise_legacy_container_order(
-             static_cast<utility::JsonStore>(jsn["container_tree"]))) {
-        containers_.push_back(record.uuid_);
-    }
     expanded_ = jsn.value("expanded", false);
-
-    set_version(PROJECT_VERSION);
-    set_file_version(PLAYLIST_FILE_VERSION, true);
 }
 
 JsonStore Playlist::serialise() const {
     JsonStore jsn;
-
-    jsn = session::MediaContainer::serialise();
     jsn["media_rate"]   = media_rate_;
     jsn["playhead_rate"] = timebase::k_flicks_24fps; // retain backwards compatibility
-    std::vector<LegacyContainerRecord> records;
+    /*std::vector<LegacyContainerRecord> records;
     for (const auto &uuid : containers_)
-        records.push_back({uuid, "", "", "#00000000"});
-    jsn["container_tree"] = serialise_legacy_container_order(
-        session::MediaContainer::name(), session::MediaContainer::type(), session:: MediaContainer::uuid(), records);
+        records.push_back({uuid, "", "", "#00000000"});*/
+    /*jsn["container_tree"] = serialise_legacy_container_order(
+        utility::MediaContainer::name(), utility::MediaContainer::type(), utility::MediaContainer::uuid(), records);*/
     jsn["expanded"] = expanded_;
     return jsn;
-}
-
-bool Playlist::has_container(const utility::Uuid &uuid) const {
-    return std::find(containers_.begin(), containers_.end(), uuid) != containers_.end();
-}
-
-bool Playlist::insert_container(
-    const utility::Uuid &uuid, const utility::Uuid &uuid_before) {
-    if (uuid.is_null() || has_container(uuid))
-        return false;
-
-    auto before = std::find(containers_.begin(), containers_.end(), uuid_before);
-    containers_.insert(before == containers_.end() ? containers_.end() : before, uuid);
-    return true;
-}
-
-bool Playlist::remove_container(const utility::Uuid &uuid) {
-    auto found = std::find(containers_.begin(), containers_.end(), uuid);
-    if (found == containers_.end())
-        return false;
-    containers_.erase(found);
-    return true;
-}
-
-bool Playlist::move_container(
-    const utility::Uuid &uuid, const utility::Uuid &uuid_before) {
-    if (uuid == uuid_before || !has_container(uuid))
-        return false;
-
-    containers_.erase(std::find(containers_.begin(), containers_.end(), uuid));
-    auto before = std::find(containers_.begin(), containers_.end(), uuid_before);
-    containers_.insert(before == containers_.end() ? containers_.end() : before, uuid);
-    return true;
 }

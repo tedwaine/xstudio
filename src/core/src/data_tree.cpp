@@ -1,5 +1,6 @@
-#include "xstudio/utility/data_tree.hpp"
+#include "xstudio/core/data_tree.hpp"
 
+using namespace xstudio::core;
 using namespace xstudio::utility;
 
 namespace {
