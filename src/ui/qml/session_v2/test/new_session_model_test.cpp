@@ -188,7 +188,6 @@ TEST(UIModelDataTest, CreatePlaylistAndChildren) {
             "Timeline 1",
             utility::FrameRate(24.0),
             utility::Uuid(),
-            false,
             true
         );
         process_ui_events();

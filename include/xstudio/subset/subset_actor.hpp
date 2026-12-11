@@ -3,14 +3,13 @@
 
 #include <caf/all.hpp>
 
-#include "xstudio/subset/subset.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/json_store/json_store_handler.hpp"
-#include "xstudio/core/xstudio_actor.hpp"
+#include "xstudio/core/container_actor.hpp"
 
 namespace xstudio::subset {
-class SubsetActor : public xstudio::core::XStudioActor, protected Subset {
+class SubsetActor : public xstudio::core::ContainerActor {
   public:
     SubsetActor(caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist);
     SubsetActor(
@@ -20,13 +19,6 @@ class SubsetActor : public xstudio::core::XStudioActor, protected Subset {
         caf::actor playlist = caf::actor());
     ~SubsetActor() override = default;
 
-    [[nodiscard]] const char *name() const override { return NAME.c_str(); }
-
-    caf::message_handler extra_message_handlers() override {
-        return Subset::container_message_handler(this)
-            .or_else(jsn_handler_.message_handler());
-    }
-    inline static const std::string NAME = "SubsetActor";
     void init();
 
     caf::message_handler message_handler() override;
@@ -65,6 +57,5 @@ class SubsetActor : public xstudio::core::XStudioActor, protected Subset {
     utility::UuidActorMap actors_;
     utility::UuidActor playhead_;
 
-    json_store::JsonStoreHandler jsn_handler_;
 };
 } // namespace xstudio::subset

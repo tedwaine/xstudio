@@ -46,8 +46,11 @@ protected:
 
 private:
 
+    void make_child_containers_actor();
+
     caf::actor json_store_;
     utility::UuidActorVector child_container_actors_;
+    utility::UuidActor child_containers_node_;
 
 };
 

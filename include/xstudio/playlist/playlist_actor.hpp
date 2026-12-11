@@ -62,8 +62,7 @@ namespace playlist {
         void create_container(
             caf::actor actor,
             caf::typed_response_promise<utility::UuidUuidActor> rp,
-            const utility::Uuid &uuid_before,
-            const bool into);
+            const utility::Uuid &uuid_before);
 
         void duplicate_container(
             caf::typed_response_promise<utility::UuidVector> rp,
@@ -99,17 +98,13 @@ namespace playlist {
         caf::actor change_event_group_;
         caf::actor global_prefs_actor_;
         std::map<utility::Uuid, caf::actor> media_;
-        std::map<utility::Uuid, caf::actor> container_;
+
         std::set<utility::Uuid> dividers_;
 
         // XStudioActor node that groups all media items in this playlist
         utility::UuidActor media_list_; 
 
-        // XStudioActor node that groups all child containers in this playlist (SUbsets, ContactSheets, Timelines, etc.)
-        utility::UuidActor child_containers_; 
-
         bool is_in_viewer_ = {false};
-        caf::actor json_store_;
         bool content_changed_{false};
         caf::actor playlist_broadcast_;
         caf::actor selection_actor_;

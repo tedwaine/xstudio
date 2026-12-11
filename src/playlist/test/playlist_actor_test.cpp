@@ -291,7 +291,7 @@ TEST(PlaylistActorContainerTest, Test) {
             },
             [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
 
-    f.self->mail(create_session_object_atom_v, "Subset", "SubsetTest", divider, false)
+    f.self->mail(create_session_object_atom_v, "Subset", "SubsetTest", divider)
         .request(tmp, infinite)
         .receive(
             [&](const UuidUuidActor &a) {
@@ -306,7 +306,7 @@ TEST(PlaylistActorContainerTest, Test) {
             [&](const bool result) { EXPECT_TRUE(result); },
             [&](const caf::error &err) { EXPECT_TRUE(false) << to_string(err); });
 
-    f.self->mail(create_session_object_atom_v, "Subset", "SubsetTest2", Uuid(), false)
+    f.self->mail(create_session_object_atom_v, "Subset", "SubsetTest2", Uuid())
         .request(tmp, infinite)
         .receive(
             [&](const UuidUuidActor &a) {

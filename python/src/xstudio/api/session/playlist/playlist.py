@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from xstudio.core import get_playhead_atom, get_media_atom, get_container_atom
 from xstudio.core import Uuid, create_session_object_atom, add_media_atom
-from xstudio.core import rename_container_atom
 from xstudio.core import move_container_atom, remove_container_atom, type_atom, parse_posix_path
 from xstudio.core import create_divider_atom, media_rate_atom, URI, FrameRate
 from xstudio.core import remove_media_atom, VectorUuid, move_media_atom, get_playhead_atom, selection_actor_atom
@@ -237,22 +236,6 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
 
         return Container(self.connection, result.actor, result.uuid)
 
-
-    def rename_container(self, name, container):
-        """Rename container in tree.
-
-        Args:
-            name(str): New name.
-            container(Container/Uuid): Item to rename.
-
-        Returns:
-            success(bool): Returns result.
-        """
-        if not isinstance(container, Uuid):
-            container = container.uuid
-
-        return self.connection.request_receive(self.remote, rename_container_atom(), name, container)[0]
-
     def reflag_container(self, flag, container):
         """Reflag container in tree.
 
@@ -302,13 +285,12 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
 
         return self.connection.request_receive(self.remote, remove_container_atom(), src)[0]
 
-    def create_subset(self, name="Subset", before=Uuid(), into=False):
+    def create_subset(self, name="Subset", before=Uuid()):
         """Create new subset.
 
         Kwargs:
             name(str): Name of new subset
             before(Uuid): Insert before this item.
-            into(bool): Insert into this container (not used).
 
         Returns:
             subset(Uuid,Subset): Returns container Uuid and Subset.
@@ -316,7 +298,7 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         if not isinstance(before, Uuid):
             before = before.uuid
 
-        result = self.connection.request_receive(self.remote, create_session_object_atom(), "Subset", name, before, into)[0]
+        result = self.connection.request_receive(self.remote, create_session_object_atom(), "Subset", name, before)[0]
 
         return (result[0], Subset(self.connection, result[1].actor, result[1].uuid))
 
@@ -336,13 +318,12 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         return import_timeline_from_file(self, path, name, before)
 
 
-    def create_timeline(self, name="Timeline", before=Uuid(), into=False, with_tracks=True, rate=None):
+    def create_timeline(self, name="Timeline", before=Uuid(), with_tracks=True, rate=None):
         """Create new timeline.
 
         Kwargs:
             name(str): Name of new timeline
             before(Uuid): Insert before this item.
-            into(bool): Insert into this container (not used).
             with_tracks(bool): Add default tracks.
             rate(FrameRate): Timeline frame rate. Uses the playlist rate when omitted.
 
@@ -359,7 +340,6 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
                 "Timeline",
                 name,
                 before,
-                into,
                 with_tracks
             )[0]
         else:
@@ -370,19 +350,17 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
                 name,
                 rate,
                 before,
-                into,
                 with_tracks
             )[0]
 
         return (result[0], Timeline(self.connection, result[1].actor, result[1].uuid))
 
-    def create_contact_sheet(self, name="ContactSheet", before=Uuid(), into=False):
+    def create_contact_sheet(self, name="ContactSheet", before=Uuid()):
         """Create new contact sheet.
 
         Kwargs:
             name(str): Name of new contact sheet
             before(Uuid): Insert before this item.
-            into(bool): Insert into this container (not used).
 
         Returns:
             subset(Uuid,ContactSheet): Returns container Uuid and contact sheet.
@@ -390,8 +368,32 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         if not isinstance(before, Uuid):
             before = before.uuid
 
-        result = self.connection.request_receive(self.remote, create_session_object_atom(), "ContactSheet", name, before, into)[0]
+        result = self.connection.request_receive(self.remote, create_session_object_atom(), "ContactSheet", name, before)[0]
         return (result[0], ContactSheet(self.connection, result[1].actor, result[1].uuid))
+
+    def create_child_container(self, name, container_type, before=Uuid()):
+        """Create new child container.
+
+        Kwargs:
+            name(str): Name of new child container
+            container_type(str): Type of new child container (e.g., "Subset", "ContactSheet", "Timeline")
+            before(Uuid): Insert before this item.
+
+        Returns:
+            container(Subset/ContactSheet/Timeline): Returns container Uuid and child container.
+        """
+        if not isinstance(before, Uuid):
+            before = before.uuid
+
+        result = self.connection.request_receive(self.remote, create_session_object_atom(), container_type, name, before)
+        if container_type == "Subset":
+            return Subset(self.connection, result[1])
+        elif container_type == "ContactSheet":
+            return ContactSheet(self.connection, result[1])
+        elif container_type == "Timeline":
+            return Timeline(self.connection, result[1])
+    
+        return result
 
     @property
     def media_rate(self):

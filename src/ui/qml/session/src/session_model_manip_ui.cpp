@@ -541,7 +541,7 @@ QModelIndexList SessionModel::insertRows(
                         //     count);
 
                         for (auto i = 0; i < count; i++) {
-                            anon_mail(playlist::create_session_object_atom_v, "Subset", name, before, false)
+                            anon_mail(playlist::create_session_object_atom_v, "Subset", name, before)
                                 .send(actor);
                             result.push_back(index(row + i, 0, parent));
                         }
@@ -569,7 +569,7 @@ QModelIndexList SessionModel::insertRows(
 
                         for (auto i = 0; i < count; i++) {
                             anon_mail(
-                                playlist::create_session_object_atom_v, "ContactSheet", name, before, false)
+                                playlist::create_session_object_atom_v, "ContactSheet", name, before)
                                 .send(actor);
                             result.push_back(index(row + i, 0, parent));
                         }
@@ -599,7 +599,7 @@ QModelIndexList SessionModel::insertRows(
                             spdlog::warn("{}", StdFromQString(qrate));
                             if (qrate == "")
                                 anon_mail(
-                                    playlist::create_session_object_atom_v, "Timeline", name, before, false, true)
+                                    playlist::create_session_object_atom_v, "Timeline", name, before, true)
                                     .send(actor);
                             else {
                                 anon_mail(
@@ -607,7 +607,6 @@ QModelIndexList SessionModel::insertRows(
                                     name,
                                     FrameRate(StdFromQString(qrate)),
                                     before,
-                                    false,
                                     true)
                                     .send(actor);
                             }

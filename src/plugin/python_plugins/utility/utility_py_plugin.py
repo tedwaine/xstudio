@@ -129,7 +129,7 @@ class UtilityPythonPlugin(PluginBase):
         Args:
             session_items_uuids (list): List of UUIDs of session items to remove.
         """
-        object_uuids = [Uuid(a) for a in args]
+        object_uuids = [a for a in args]
         container_uuids = self.__object_uuid_to_container_uuid(
             self.connection.api.session.containers,
             object_uuids)
@@ -183,7 +183,7 @@ class UtilityPythonPlugin(PluginBase):
         else:
             target_uuid = self.__object_uuid_to_container_uuid(
                 parent.containers,
-                [Uuid(move_before_this_item)]
+                [move_before_this_item]
             )
             if not target_uuid:
                 raise ValueError("Target UUID not found for move_before_this_item.")
@@ -297,7 +297,7 @@ class UtilityPythonPlugin(PluginBase):
 
     def save_selected_playlists(self, path, playlist_uuids):
         """Load media files into the session."""
-        self.connection.api.session.save_playlists(path, [Uuid(p) for p in playlist_uuids])
+        self.connection.api.session.save_playlists(path, playlist_uuids)
 
     def duplicate_selected_media(self):
         """Duplicate the selected media in the session."""
@@ -340,7 +340,7 @@ class UtilityPythonPlugin(PluginBase):
     def rescan_media(self, media_uuids):
         """Rescan the specified media items in the session."""
         for media_uuid in media_uuids:
-            media = self.connection.api.session.get_media(Uuid(media_uuid))
+            media = self.connection.api.session.get_media(media_uuid)
             if media:
                 media.rescan()
 
@@ -355,7 +355,7 @@ class UtilityPythonPlugin(PluginBase):
     def invalidate_cache(self, media_uuids):
         """Invalidate the cache for the specified media items in the session."""
         for media_uuid in media_uuids:
-            media = self.connection.api.session.get_media(Uuid(media_uuid))
+            media = self.connection.api.session.get_media(media_uuid)
             if media:
                 media.invalidate_cache(asynchronous=True)
 
@@ -363,17 +363,17 @@ class UtilityPythonPlugin(PluginBase):
         """Decompose the specified media items in the session."""
         parent_playlist = None
         for playlist in self.connection.api.session.playlists:
-            if playlist.uuid == Uuid(container_uuid):
+            if playlist.uuid == container_uuid:
                 parent_playlist = playlist
                 break
             for container in playlist.containers:
-                if container.uuid == Uuid(container_uuid):
+                if container.uuid == container_uuid:
                     parent_playlist = playlist
                     break
             if parent_playlist:
                 break
         if parent_playlist:
-            parent_playlist.decompose_media([Uuid(m) for m in media_uuids])
+            parent_playlist.decompose_media(media_uuids)
         else:
             raise RuntimeError(f"Container with UUID {container_uuid} not found.")
 
@@ -436,6 +436,23 @@ class UtilityPythonPlugin(PluginBase):
             for media in selected_media:
                 container.remove_media(media, False) # do not destroy the media
                 new_playlist.add_media(media)
+
+    def add_playlist_child(self, target_uuid, container_type, name):
+        target_playlist = None
+        before=Uuid()
+        for playlist in self.connection.api.session.playlists:
+            if playlist.uuid == target_uuid:
+                target_playlist = playlist
+                break
+            for i in range(len(playlist.containers)):
+                if playlist.containers[i].uuid == target_uuid:
+                    target_playlist = playlist
+                    if i < len(playlist.containers) - 1:
+                        before = playlist.containers[i + 1].uuid
+                    break
+        if not target_playlist:
+            raise RuntimeError(f"Playlist with UUID {playlist_uuid} not found.")
+        target_playlist.create_child_container(name=name, container_type=container_type, before=before)
 
 
 def create_plugin_instance(connection):

@@ -347,7 +347,7 @@ Item {
         if (clipboard.data) {
 
             // FIXME
-            let targetUuid = playlistSelectionModel.currentIndex.isValid ? playlistsModelData.getData(playlistSelectionModel.currentIndex, "uuidRole") : null
+            let targetUuid = playlistsSelectionModel.currentIndex.valid ? playlistsModelData.getData(playlistsSelectionModel.currentIndex, "uuidRole") : null
             sessionFunctions.handleDragDrop("add media", {"text/clipboard": clipboard.data}, targetUuid)
 
         }

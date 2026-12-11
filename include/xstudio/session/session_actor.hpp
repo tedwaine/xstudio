@@ -157,8 +157,6 @@ class SessionActor : public core::ContainerActor, protected Session {
     caf::actor bookmarks_;
     caf::actor ioactor_;
 
-    utility::UuidActor playlists_root_;
-
     // store gui conext information
     utility::UuidActor viewedContainer_;
     utility::UuidActor inspectedContainer_;

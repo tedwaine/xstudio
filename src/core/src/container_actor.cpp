@@ -46,12 +46,19 @@ ContainerActor::ContainerActor(
 
 void ContainerActor::on_exit() {
     // Perform any cleanup here
+    std::cerr << "EXITING " << Container::serialise().dump(2) << "\n";
+    clear_containers();
+    XStudioActor::on_exit();
 }
 
 caf::message_handler ContainerActor::message_handler() {
     
     event_group_ = spawn<broadcast::BroadcastActor>(this);
     link_to(event_group_);
+
+    if ( Container::type() == "Session" || Container::type() == "Playlist")
+        make_child_containers_actor();
+
 
     set_data_value(session::nameRole, Container::name());
     set_data_value(session::flagColourRole, Container::flag());
@@ -115,6 +122,65 @@ caf::message_handler ContainerActor::message_handler() {
 
         [=](json_store::set_json_atom atom, const JsonStore &json, const std::string &path) {
             return mail(atom, json, path).delegate(json_store_);
+        },
+
+        [=](playlist::get_media_atom) -> result<UuidActorVector> {
+            return make_error(xstudio_error::error, "Not implemented");
+        },
+
+        [=](playlist::get_container_atom, const Uuid &uuid) -> caf::result<UuidActor> {
+            auto found = get_container(uuid);
+            if (not found)
+                return make_error(xstudio_error::error, "Container not found");
+            return found;
+        },
+
+        [=](playlist::get_container_atom, const bool) -> std::vector<UuidActor> {
+            return containers();
+        },
+
+        [=](utility::serialise_atom) -> utility::JsonStore {
+            return utility::JsonStore();
+        },
+
+        [=](utility::serialise_atom,
+            std::vector<caf::actor> &session_children) -> result<JsonStore> {
+
+            // we need this to re-produce the legacy 'PlaylistTree' json serialisation
+            // that stores the order of containers in the session and their flags.
+            // It's only necessary for forwards/backwards compatibility with older session formats.
+            auto rp = make_response_promise<utility::JsonStore>();
+
+            if (session_children.empty()) {
+                rp.deliver(nlohmann::json::array());
+                return rp;
+            }
+
+            auto auto_responder = utility::AutoResponder<JsonStore>(
+                session_children.size(), 
+                rp);
+            auto_responder.result() = nlohmann::json::array();
+            auto_responder.result().get_ref<nlohmann::json::array_t &>().resize(session_children.size());
+            for (size_t i = 0; i < session_children.size(); ++i) {
+                mail(utility::detail_atom_v).request(session_children[i], infinite).then(
+                    [=](const ContainerDetail &detail) mutable {
+                        auto_responder.result()[i]["uuid"] = detail.uuid_;
+                        auto_responder.result()[i]["value"]["name"] = detail.name_;
+                        auto_responder.result()[i]["value"]["type"] = detail.type_;
+                        auto_responder.result()[i]["value"]["flag"] = detail.flag_;
+                        auto_responder.result()[i]["value"]["uuid"] = detail.uuid_;
+                        auto_responder.decrement();
+                    },
+                    [=](error &err) mutable {
+                        // handle error if needed
+                        auto_responder.decrement(err);
+                    });
+            }
+            return rp;
+        },
+
+        [=](caf::message &msg) {
+            std::cerr << "Received unknown message: " << Container::name() << to_string(msg) << std::endl;
         }
 
     });
@@ -122,18 +188,19 @@ caf::message_handler ContainerActor::message_handler() {
 
 JsonStore ContainerActor::serialise() {
 
-    JsonStore result;
+    JsonStore result = MediaContainer::serialise();
     caf::scoped_actor sys(system());
     try {
         result["store"] = request_receive<JsonStore>(*sys, json_store_, json_store::get_json_atom_v);
     } catch (const std::exception &e) {
-        spdlog::error("Exception in serialise: {}", e.what());
+        spdlog::error("Exception in serialise: {} - {}", e.what(), Container::name());
     }
 
     return result;
 }
 
 void ContainerActor::insert_container(const UuidActor &playlist, const Uuid &before) {
+
     auto it = std::find_if(
         child_container_actors_.begin(),
         child_container_actors_.end(),
@@ -143,6 +210,19 @@ void ContainerActor::insert_container(const UuidActor &playlist, const Uuid &bef
     } else {
         child_container_actors_.push_back(playlist);
     }
+    link_to(playlist.actor());
+
+    if (child_containers_node_) {
+        // we only insert into our child containers actor if we have been initialised,
+        // otherwise this step happens at initialisation. This way if we are a playlist
+        // that is loading from serialisation, we defer this step until after serialisation is complete.
+        // Therefore it happens in one step
+        anon_mail(
+            utility::add_children_atom_v, playlist, before)
+            .send(child_containers_node_);
+        send_changed();
+    }
+
 }
 
 bool ContainerActor::move_container(const Uuid &uuid, const Uuid &uuid_before) {
@@ -164,7 +244,11 @@ bool ContainerActor::move_container(const Uuid &uuid, const Uuid &uuid_before) {
         } else {
             child_container_actors_.push_back(p_copy);
         }
+
+        anon_mail(utility::move_children_atom_v, uuid, uuid_before).send(child_containers_node_);                
+        send_changed();
         return true;
+
     }
     return false;
 }
@@ -207,3 +291,17 @@ bool ContainerActor::has_container(const utility::Uuid &uuid) const {
         [&uuid](const UuidActor &p) { return p.uuid() == uuid; });
     return it != child_container_actors_.end();
 }
+
+void ContainerActor::make_child_containers_actor() {
+
+    const auto child_containers_uuid = utility::Uuid::generate();
+    child_containers_node_ = utility::UuidActor(child_containers_uuid, spawn<core::XStudioActor>("ChildContainers", "Child Containers", child_containers_uuid));
+    add_child(child_containers_node_);
+    link_to(child_containers_node_.actor());
+
+    if (child_container_actors_.size() > 0) {
+        anon_mail(utility::add_children_atom_v, child_container_actors_).send(child_containers_node_);
+        send_changed();
+    }
+}
+    

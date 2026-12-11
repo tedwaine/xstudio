@@ -161,21 +161,35 @@ Item {
         }
     }
 
+    function addPlaylistChild(name, type) {
+        let targetUuid = playlistsSelectionModel.currentIndex.valid ? playlistsModelData.getData(playlistsSelectionModel.currentIndex, "uuidRole") : null
+        Future.promise(
+            helpers.pythonAsyncCallback("UtilityPythonPlugin", "add_playlist_child", {'target_uuid': targetUuid, 'container_type': type, 'name': name})
+            ).then(function(result) {
+        },
+        function(__rr) {
+            dialogHelpers.errorDialogFunc(
+                "Add Playlist Child ...",
+                "An error occurred while adding a playlist child: " + __rr
+                )
+        })
+    }
+
     function addSubset(new_name, button) {
         if (button == "Add") {
-            theSessionData.createSubItem(new_name, "Subset")
+            addPlaylistChild(new_name, "Subset")
         }
     }
 
     function addContactSheet(new_name, button) {
         if (button == "Add") {
-            theSessionData.createSubItem(new_name, "ContactSheet")
+            addPlaylistChild(new_name, "ContactSheet")
         }
     }
 
     function addTimeline(new_name, fps, button) {
         if (button == "Add") {
-            theSessionData.createSubItem(new_name, "Timeline", fps)
+            addPlaylistChild(new_name, "Timeline")
         }
     }
 

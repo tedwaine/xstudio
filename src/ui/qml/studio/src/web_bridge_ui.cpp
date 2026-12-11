@@ -402,7 +402,6 @@ int WebBridgeUI::createTimeline(const QString &playlistUuid, const QString &name
                       "Timeline",
                       StdFromQString(name),
                       Uuid(),
-                      false,
                       false)
                       .second;
         return with_uuid(register_timeline(tl));
@@ -845,8 +844,7 @@ int WebBridgeUI::createContactSheet(const QString &playlistUuid, const QString &
                       playlist::create_session_object_atom_v,
                       "ContactSheet",
                       StdFromQString(name),
-                      Uuid(),
-                      false)
+                      Uuid())
                       .second;
         std::lock_guard lock(mutex_);
         contact_sheets_[cs.uuid()] = cs.actor();

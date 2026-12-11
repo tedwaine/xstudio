@@ -41,7 +41,7 @@ Item {
     XsSessionModelNode {
         id: playlistsModelData    
         childSearchPropertyKey: "nameRole"
-        childSearchPropertyValue: "PlaylistsRoot"
+        childSearchPropertyValue: "Child Containers"
     }
     property alias playlistsModelData: playlistsModelData
     property var inspectedContainerActor: the_session.values.inspectedContainerRole

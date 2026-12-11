@@ -994,6 +994,12 @@ void EmbeddedPythonActor::main_loop() {
                                     if (actor) {
                                         py::str s(p.key());
                                         args_list[s] = py::cast(actor);
+                                    } else {
+                                        // or might it be a UUID
+                                        const auto uuid = utility::parse_uuid_string(v);
+                                        if (uuid) {
+                                            args_list[py::str(p.key())] = py::cast(*uuid);
+                                        }
                                     }
                                 } else if (p.value().is_array()) {
                                     std::vector<utility::Uuid> uuids;

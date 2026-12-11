@@ -520,10 +520,9 @@ SessionActor::~SessionActor() { spdlog::debug("{}", __PRETTY_FUNCTION__); }
 
 SessionActor::SessionActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, const caf::uri &path)
-    : core::ContainerActor(cfg, "SessionActor", static_cast<utility::JsonStore>(jsn["base"])), Session() {
+    : core::ContainerActor(cfg, "Session", static_cast<utility::JsonStore>(jsn["base"])), Session(static_cast<utility::JsonStore>(jsn["base"]), path) {
     // deserialize actors..
     // and inject into maps..
-    std::cerr << "Base JSON: " << jsn["base"].dump(2) << std::endl;
 
     utility::Uuid uuid = utility::Uuid::generate();
     if (not jsn.count("bookmarks") or jsn["bookmarks"].is_null()) {
@@ -541,7 +540,7 @@ SessionActor::SessionActor(
     for (const auto &[key, value] : jsn["actors"].items()) {
 
         try {
-
+            //std::cerr << "Creating session container for key: " << value["base"].dump(2) << std::endl;
             session_containers_map[key] = utility::UuidActor(key, Container::create_session_object(
                 system(),
                 value["base"]["container"]["type"].get<std::string>(),
@@ -558,7 +557,7 @@ SessionActor::SessionActor(
     // the placement of dividers is found at /base/playlists/children
     utility::UuidActorVector ordered_children;
     const nlohmann::json children = jsn["base"]["playlists"]["children"];
-    std::cerr << "Children: " << children.dump(2) << std::endl;
+   // std::cerr << "Children: " << children.dump(2) << std::endl;
     for (auto &jj : children) {
         auto &j = jj["value"];
         auto uuid = utility::Uuid(j["uuid"].get<std::string>());
@@ -566,7 +565,7 @@ SessionActor::SessionActor(
         auto type = j["type"].get<std::string>();
         auto flag = j["flag"].get<std::string>();
         if (session_containers_map.find(uuid) != session_containers_map.end()) {
-            anon_mail(playlist::reflag_container_atom_v, flag, uuid).send(session_containers_map[uuid].actor());
+            anon_mail(playlist::reflag_container_atom_v, flag).send(session_containers_map[uuid].actor());
             ContainerActor::insert_container(session_containers_map[uuid]);
         } else {
             try {
@@ -586,9 +585,6 @@ SessionActor::SessionActor(
             }            
         }
     }
-
-    // We add these children to the XStudioActor heirarchy here:
-    anon_mail(utility::add_children_atom_v, ContainerActor::containers()).send(playlists_root_);
     
     check_media_hook_plugin_version(jsn, path);
 
@@ -605,7 +601,7 @@ SessionActor::SessionActor(
 }
 
 SessionActor::SessionActor(caf::actor_config &cfg, const std::string &name)
-    : core::ContainerActor(cfg, "SessionActor", name), Session() {
+    : core::ContainerActor(cfg, "Session", name), Session() {
 
     try {
 
@@ -639,14 +635,6 @@ void SessionActor::init() {
 
     ioactor_ = spawn<SessionIOActor>();
     link_to(ioactor_);
-
-    // This object actor acts as the root for all playlists within the session.
-    const utility::Uuid root_uuid = utility::Uuid::generate();
-    playlists_root_ = utility::UuidActor(root_uuid, spawn<core::XStudioActor>("PlaylistsRoot", "PlaylistsRoot", root_uuid));
-    add_child(playlists_root_);
-    link_to(playlists_root_.actor());
-
-    anon_mail(property_atom_v, broadcast::join_broadcast_atom_v, caf::actor_cast<caf::actor>(this)).send(playlists_root_.actor());
 
     /* Here we create a playhead used exclusively for comparing multiple timelines,
     which is a special 'mode' activated when the user selects multiple timelines
@@ -1165,14 +1153,8 @@ caf::message_handler SessionActor::message_handler() {
                 name,
                 uuid,
                 caf::actor_cast<caf::actor>(this));
-            link_to(actor);
             ContainerActor::insert_container(utility::UuidActor(uuid, actor), uuid_before);
-            mail(utility::add_children_atom_v, UuidActor(uuid, actor), uuid_before)
-                .request(playlists_root_.actor(), infinite)
-                .then(
-                    [=](bool) mutable { rp.deliver(uuid); },
-                    [=](error &err) mutable { rp.deliver(err); });
-            ContainerActor::send_changed();
+            rp.deliver(uuid);
             mail(utility::event_atom_v, playlist::create_divider_atom_v, uuid)
                 .send(ContainerActor::event_group());
             return rp;
@@ -1424,10 +1406,7 @@ caf::message_handler SessionActor::message_handler() {
             bool changed = ContainerActor::move_container(uuid, uuid_before);
 
             if (changed) {
-                anon_mail(utility::move_children_atom_v, uuid, uuid_before)
-                    .send(playlists_root_);
                 
-                ContainerActor::send_changed();
                 mail(utility::event_atom_v, playlist::move_container_atom_v, uuid, uuid_before)
                     .send(ContainerActor::event_group());
             }
@@ -1468,20 +1447,6 @@ caf::message_handler SessionActor::message_handler() {
                 .send(ContainerActor::event_group());
 
             return true;
-        },
-
-        [=](playlist::rename_container_atom,
-            const std::string &name,
-            const Uuid &uuid) -> bool {
-            auto target =ContainerActor::get_container(uuid);
-            if (target) {
-                anon_mail(name_atom_v, name).send(target);
-                ContainerActor::send_changed();
-                mail(utility::event_atom_v, playlist::rename_container_atom_v, uuid, name)
-                    .send(ContainerActor::event_group());
-                return true;
-            }
-            return false;
         },
 
         [=](session::active_media_container_atom, const UuidActor &playlist) -> bool {
@@ -1689,34 +1654,6 @@ caf::message_handler SessionActor::message_handler() {
         },
         [=](json_store::update_atom, const JsonStore &) {},
 
-        [=](utility::serialise_atom,
-            std::vector<caf::actor> &session_children) -> result<JsonStore> {
-
-            // we need this to re-produce the legacy 'PlaylistTree' json serialisation
-            // that stores the order of containers in the session and their flags.
-            // It's only necessary for forwards/backwards compatibility with older session formats.
-            auto rp = make_response_promise<utility::JsonStore>();
-            auto auto_responder = utility::AutoResponder<JsonStore>(
-                session_children.size(), 
-                rp);
-            auto_responder.result() = nlohmann::json::array();
-            auto_responder.result().get_ref<nlohmann::json::array_t &>().resize(session_children.size());
-            for (size_t i = 0; i < session_children.size(); ++i) {
-                mail(utility::detail_atom_v).request(session_children[i], infinite).then(
-                    [=](const ContainerDetail &detail) mutable {
-                        auto_responder.result()[i]["value"]["name"] = detail.name_;
-                        auto_responder.result()[i]["value"]["type"] = detail.type_;
-                        auto_responder.result()[i]["value"]["uuid"] = detail.uuid_;
-                        auto_responder.result()[i]["value"]["flag"] = detail.flag_;
-                        auto_responder.decrement();
-                    },
-                    [=](error &err) mutable {
-                        // handle error if needed
-                        auto_responder.decrement(err);
-                    });
-            }
-            return rp;
-        },
 
         [=](utility::serialise_atom,
             const std::vector<utility::Uuid> &containers) -> result<JsonStore> {
@@ -2029,22 +1966,9 @@ void SessionActor::create_container(
                 link_to(actor);
                 join_event_group(this, actor);
                 ContainerActor::insert_container(UuidActor(detail.uuid_, actor), uuid_before);
-
-                ContainerActor::send_changed();
                 mail(utility::event_atom_v, add_playlist_atom_v, UuidActor(detail.uuid_, actor))
                     .send(ContainerActor::event_group());
-
-                mail(utility::add_children_atom_v, UuidActor(detail.uuid_, actor)).request(playlists_root_.actor(), infinite).then(
-                    [=](bool) mutable {
-                        rp.deliver(
-                            std::make_pair(detail.uuid_, UuidActor(detail.uuid_, actor)));
-                    },
-                    [=](error &err) mutable {
-                        rp.deliver(
-                            std::make_pair(detail.uuid_, UuidActor(detail.uuid_, actor)));
-                    }
-                );
-
+                rp.deliver(std::make_pair(detail.uuid_, UuidActor(detail.uuid_, actor)));
 
             },
             [=](error &err) mutable { rp.deliver(err); });
@@ -2107,11 +2031,6 @@ UuidVector SessionActor::duplicate_containers(
             anon_mail(name_atom_v, name).send(duplicate.actor());
         }
         ContainerActor::insert_container(duplicate, uuid_before);
-        anon_mail(
-            utility::add_children_atom_v, duplicate, uuid_before)
-            .send(playlists_root_.actor());
-        link_to(duplicate.actor());
-        join_event_group(this, duplicate.actor());
         if (detail.type_ == "ContainerDivider") {
             mail(
                 utility::event_atom_v,
@@ -2696,7 +2615,10 @@ void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
             // media_hook_versions, actors
         rp);
     auto_responder.result()["_Application_"] = "xStudio";
-    auto_responder.result()["base"]          = Session::serialise();
+
+    utility::JsonStore session_serialisation = Session::serialise();
+    session_serialisation.merge(ContainerActor::serialise());
+    auto_responder.result()["base"]          = session_serialisation;
 
     mail(utility::serialise_atom_v, "SESSION")
         .request(
@@ -2752,44 +2674,39 @@ void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
                 auto_responder.decrement(err);
             });
 
-    if (ContainerActor::container_actors().empty()) {
-        auto_responder.result()["actors"] = {};
-        auto_responder.result()["base"]["playlists"]["children"] = nlohmann::json::array();
-        auto_responder.decrement();
-    } else {
+    // this awkward step is needed to retain the legacy serialisation where the order and flag colour
+    // of children is written to /base/playlists/children
+    mail(serialise_atom_v, ContainerActor::container_actors()).request(caf::actor_cast<caf::actor>(this), infinite).then(
+        [=](const utility::JsonStore playlist_tree) mutable {
 
-        // this awkward step is needed to retain the legacy serialisation where the order and flag colour
-        // of children is written to /base/playlists/children
-        mail(serialise_atom_v, ContainerActor::container_actors()).request(caf::actor_cast<caf::actor>(this), infinite).then(
-            [=](const utility::JsonStore playlist_tree) mutable {
-
-                if (playlist_actors().empty()) {
-                    auto_responder.result()["actors"] = {};
-                    auto_responder.result()["base"]["playlists"]["children"] = playlist_tree;
-                    auto_responder.decrement();
-                } else {
-                    fan_out_request<policy::select_all>(
-                        playlist_actors(), infinite, serialise_atom_v)
-                        .then(
-                            [=](std::vector<JsonStore> json) mutable {
-                            auto_responder.result()["actors"] = {};
-                            for (const auto &j : json) {
-                                auto_responder
-                                    .result()["actors"][static_cast<std::string>(
-                                        j["base"]["container"]["uuid"])] = j;
-                            }
-                            auto_responder.result()["base"]["playlists"]["children"] = playlist_tree;
-                            auto_responder.decrement();
-                        },
-                        [=](error &err) mutable {
-                            log_caf_error(err, spdlog::level::warn, "actors");
-                            auto_responder.decrement(err);
-                        });
-                }
-            },
-            [=](caf::error &err) mutable {
-                log_caf_error(err, spdlog::level::warn, "actors");
-                rp.deliver(err);
-            });
-    }
+            if (playlist_actors().empty()) {
+                auto_responder.result()["actors"] = {};
+                auto_responder.result()["base"]["playlists"]["children"] = playlist_tree;
+                auto_responder.decrement();
+            } else {
+                fan_out_request<policy::select_all>(
+                    playlist_actors(), infinite, serialise_atom_v)
+                    .then(
+                        [=](std::vector<JsonStore> json) mutable {
+                        auto_responder.result()["actors"] = {};
+                        for (const auto &j : json) {
+                            if (j.is_null()) // skip divider or any other non serialisable actors
+                                continue;
+                            auto_responder
+                                .result()["actors"][static_cast<std::string>(
+                                    j["base"]["container"]["uuid"])] = j;
+                        }
+                        auto_responder.result()["base"]["playlists"]["children"] = playlist_tree;
+                        auto_responder.decrement();
+                    },
+                    [=](error &err) mutable {
+                        log_caf_error(err, spdlog::level::warn, "actors");
+                        auto_responder.decrement(err);
+                    });
+            }
+        },
+        [=](caf::error &err) mutable {
+            log_caf_error(err, spdlog::level::warn, "actors");
+            rp.deliver(err);
+        });
 }

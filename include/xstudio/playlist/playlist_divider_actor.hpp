@@ -4,14 +4,13 @@
 #include <caf/all.hpp>
 #include <chrono>
 
-#include "xstudio/utility/container.hpp"
-#include "xstudio/core/xstudio_actor.hpp"
+#include "xstudio/core/container_actor.hpp"
 
 namespace xstudio {
 
 namespace playlist {
 
-    class PlaylistDividerActor : public xstudio::core::XStudioActor, utility::Container {
+    class PlaylistDividerActor : public xstudio::core::ContainerActor {
         public:
 
         PlaylistDividerActor(
@@ -26,17 +25,9 @@ namespace playlist {
             const caf::actor &parent = caf::actor());
 
         ~PlaylistDividerActor() override = default;
-
-        [[nodiscard]] const char *name() const override { return NAME.c_str(); }
         
         protected:
 
-        caf::message_handler extra_message_handlers() override {
-            return Container::container_message_handler(this);
-        }
-
-        private:
-        inline static const std::string NAME = "PlaylistDividerActor";
     };
 
 } // namespace playlist

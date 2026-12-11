@@ -1454,11 +1454,11 @@ bool SessionModel::setData(const QModelIndex &index, const QVariant &qvalue, int
 
                             if (pactor) {
                                 // spdlog::warn("Send update {} {}", j["name"], value);
-                                anon_mail(
+                                /*anon_mail(
                                     playlist::rename_container_atom_v,
                                     value.get<std::string>(),
                                     j.at("container_uuid").get<Uuid>())
-                                    .send(pactor);
+                                    .send(pactor);*/
                                 j["name"] = value;
                                 result    = true;
                             }

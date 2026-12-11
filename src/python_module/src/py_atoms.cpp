@@ -129,7 +129,6 @@ void py_config::add_atoms() {
     ADD_ATOM(xstudio::playlist, remove_container_atom);
     ADD_ATOM(xstudio::playlist, remove_media_atom);
     ADD_ATOM(xstudio::playlist, remove_orphans_atom);
-    ADD_ATOM(xstudio::playlist, rename_container_atom);
     ADD_ATOM(xstudio::playlist, selection_actor_atom);
     ADD_ATOM(xstudio::playlist, select_all_media_atom);
     ADD_ATOM(xstudio::playlist, select_media_atom);

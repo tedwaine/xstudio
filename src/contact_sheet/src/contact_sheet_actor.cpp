@@ -22,14 +22,14 @@ ContactSheetActor::ContactSheetActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist)
     : SubsetActor(cfg, jsn, playlist) {
 
-    Subset::override_type("ContactSheet");
+    Container::override_type("ContactSheet");
     init();
 }
 
 ContactSheetActor::ContactSheetActor(
     caf::actor_config &cfg, const std::string &name, const utility::Uuid &uuid, caf::actor playlist)
     : SubsetActor(cfg, name, uuid, playlist) {
-    Subset::override_type("ContactSheet");
+    Container::override_type("ContactSheet");
     init();
 }
 
@@ -50,31 +50,6 @@ void ContactSheetActor::init() {
     override_behaviour_ = caf::message_handler{
 
         [=](duplicate_atom) -> result<UuidActor> {
-            // clone ourself..
-            auto uuid = utility::Uuid::generate();
-            auto actor = Container::create_session_object(system(),"ContactSheet", Subset::name(), uuid, caf::actor_cast<caf::actor>(playlist_));
-            // get uuid from actor..
-            try {
-                caf::scoped_actor sys(system());
-                // get uuid..
-
-                // maybe not be safe.. as ordering isn't implicit..
-                std::vector<UuidActor> media_actors;
-                for (const auto &i : Subset::media())
-                    media_actors.emplace_back(UuidActor(i, actors_[i]));
-
-                request_receive<bool>(
-                    *sys, actor, playlist::add_media_atom_v, media_actors, Uuid());
-
-                // duplicates the selection and playhead state
-                SubsetActor::duplicate_children(actor);
-
-                return UuidActor(uuid, actor);
-
-            } catch (const std::exception &err) {
-                spdlog::warn("{} {}", __PRETTY_FUNCTION__, err.what());
-            }
-
             return make_error(xstudio_error::error, "Invalid uuid");
         },
 

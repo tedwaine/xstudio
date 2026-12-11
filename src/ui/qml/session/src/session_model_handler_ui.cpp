@@ -803,16 +803,6 @@ void SessionModel::init(caf::actor_system &_system) {
             //     }
             // },
 
-            [=](utility::event_atom,
-                playlist::rename_container_atom,
-                const Uuid &uuid,
-                const std::string &name) {
-                // update model..
-                // spdlog::info("rename_container_atom {} {}", to_string(uuid), name);
-                receivedData(
-                    json(uuid), containerUuidRole, QModelIndex(), nameRole, json(name));
-            },
-
             [=](utility::event_atom, session::add_playlist_atom, const UuidActor &ua) {
                 auto src     = caf::actor_cast<caf::actor>(self()->current_sender());
                 auto src_str = actorToString(system(), src);
