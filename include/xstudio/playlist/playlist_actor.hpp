@@ -31,7 +31,9 @@ namespace playlist {
 
         ~PlaylistActor() override = default;
 
-        void on_exit() override;
+        void initialise_playhead(
+            const utility::UuidActor &playhead,
+            caf::typed_response_promise<utility::UuidActor> rp) override;
         //[[nodiscard]] const char *name() const override { return NAME.c_str(); }
 
         static caf::message_handler default_event_handler();
@@ -91,23 +93,16 @@ namespace playlist {
       private:
 
         utility::NotificationHandler notification_;
-        utility::JsonStore playhead_serialisation_;
 
         caf::actor_addr session_;
-        utility::UuidActor playhead_;
         caf::actor change_event_group_;
         caf::actor global_prefs_actor_;
-        std::map<utility::Uuid, caf::actor> media_;
 
         std::set<utility::Uuid> dividers_;
-
-        // XStudioActor node that groups all media items in this playlist
-        utility::UuidActor media_list_; 
 
         bool is_in_viewer_ = {false};
         bool content_changed_{false};
         caf::actor playlist_broadcast_;
-        caf::actor selection_actor_;
         bool auto_gather_sources_{false};
 
         utility::UuidActorVector delayed_add_media_;

@@ -32,21 +32,17 @@ SubsetActor::SubsetActor(
     anon_mail(playhead::source_atom_v, playlist, media_uuids).send(this);
 
     if (jsn.contains("playhead")) {
-        playhead_serialisation_ = jsn["playhead"];
+        set_playhead_serialisation(jsn["playhead"]);
     }
 
     if (jsn.contains("selection_actor")) {
-        try {
-
-            selection_actor_ = system().spawn<playhead::PlayheadSelectionActor>(
-                static_cast<utility::JsonStore>(jsn["selection_actor"]),
-                caf::actor_cast<caf::actor>(this));
-            link_to(selection_actor_);
-            add_child(selection_actor_);
-
-        } catch (const std::exception &e) {
-            spdlog::error("{}", e.what());
-        }
+        ContainerActor::init_playheads<
+            playhead::PlayheadActor,
+            playhead::PlayheadSelectionActor>(
+            "Subset Playhead",
+            "SubsetPlayheadSelectionActor",
+            playhead::GLOBAL_AUDIO,
+            static_cast<utility::JsonStore>(jsn["selection_actor"]));
     }
 
     // need to scan playlist to relink our media..
@@ -97,9 +93,7 @@ void SubsetActor::add_media(
     if (not ContainerActor::contains_media(uuid)) {
         ContainerActor::insert_media(utility::UuidActor(uuid, actor), before_uuid);
         actors_[uuid] = actor;
-        anon_mail(utility::add_children_atom_v, utility::UuidActor(uuid, actor), before_uuid).send(media_list_);
         monitor_media(actor);
-        set_data_value(session::mediaCountRole, int(ContainerActor::media().size()));
     }
 }
 
@@ -114,8 +108,6 @@ bool SubsetActor::remove_media(caf::actor actor, const utility::Uuid &uuid) {
         }
 
         actors_.erase(uuid);
-        anon_mail(utility::remove_children_atom_v, utility::UuidActor(uuid, actor)).send(media_list_);
-        set_data_value(session::mediaCountRole, int(ContainerActor::media().size()));
         result = true;
     }
 
@@ -133,13 +125,12 @@ caf::message_handler SubsetActor::message_handler() {
 
         [=](playhead::get_selection_atom atom) {
             // returns UuidList
-            return mail(atom).delegate(caf::actor_cast<caf::actor>(selection_actor_));
+            return mail(atom).delegate(ContainerActor::selection_actor());
         },
 
         [=](playlist::select_media_atom atom, const UuidList &media_uuids) {
             // returns bool
-            return mail(atom, media_uuids)
-                .delegate(caf::actor_cast<caf::actor>(selection_actor_));
+            return mail(atom, media_uuids).delegate(ContainerActor::selection_actor());
         },
 
         [=](duplicate_atom) -> result<UuidActor> {
@@ -232,7 +223,7 @@ caf::message_handler SubsetActor::message_handler() {
                 }
                 old_children.push_back(UuidActor(i.first, i.second));   
             }
-            anon_mail(utility::remove_children_atom_v, old_children).send(media_list_);
+            anon_mail(utility::remove_children_atom_v, old_children).send(ContainerActor::media_list_actor().actor());
 
             actors_.clear();
             playlist_ = caf::actor_cast<actor_addr>(new_parent_playlist);
@@ -271,7 +262,7 @@ caf::message_handler SubsetActor::message_handler() {
                     monitor_media(amap[ii]);
                     new_children.push_back(utility::UuidActor(ii, amap[ii]));
                 }
-                anon_mail(utility::add_children_atom_v, new_children).send(media_list_);
+                anon_mail(utility::add_children_atom_v, new_children).send(ContainerActor::media_list_actor().actor());
                 set_data_value(session::mediaCountRole, int(ContainerActor::media().size()));
 
             } catch (const std::exception &e) {
@@ -280,7 +271,7 @@ caf::message_handler SubsetActor::message_handler() {
             }
             ContainerActor::send_changed();
 
-            anon_mail(playhead::source_atom_v, swap).send(selection_actor_);
+            anon_mail(playhead::source_atom_v, swap).send(ContainerActor::selection_actor());
 
             // this is a bit of a hack ... we do this to force a ContactSheet
             // to tell its Playhead that the media it should be showing has
@@ -553,36 +544,6 @@ caf::message_handler SubsetActor::message_handler() {
             return true;
         },
 
-        [=](playlist::get_playhead_atom) -> result<UuidActor> {
-            if (playhead_)
-                return playhead_;
-            auto uuid  = utility::Uuid::generate();
-            auto actor = spawn<playhead::PlayheadActor>(
-                std::string("Subset Playhead"),
-                playhead::GLOBAL_AUDIO,
-                selection_actor_,
-                uuid,
-                caf::actor_cast<caf::actor_addr>(this));
-            link_to(actor);
-            add_child(UuidActor(uuid, actor));
-            set_data_value(session::activePlayheadActorRole, actor);
-
-            playhead_ = UuidActor(uuid, actor);
-
-            auto rp = make_response_promise<UuidActor>();
-
-            mail(module::deserialise_atom_v, playhead_serialisation_)
-                .request(playhead_.actor(), infinite)
-                .then(
-                    [=](bool) mutable { rp.deliver(playhead_); },
-                    [=](caf::error &err) mutable {
-                        log_caf_error(err);
-                        rp.deliver(playhead_);
-                    });
-
-            return rp;
-        },
-
         [=](playlist::get_media_atom) -> std::vector<UuidActor> {
             std::vector<UuidActor> result;
 
@@ -658,7 +619,7 @@ caf::message_handler SubsetActor::message_handler() {
 
                 for (const auto &uuid: media_uuids) {
                     anon_mail(utility::move_children_atom_v, uuid, uuid_before)
-                        .send(media_list_);
+                        .send(ContainerActor::media_list_actor().actor());
                 }
 
                 ContainerActor::send_changed();
@@ -703,8 +664,6 @@ caf::message_handler SubsetActor::message_handler() {
             }
             return not removed.empty();
         },
-
-        [=](playlist::selection_actor_atom) -> caf::actor { return selection_actor_; },
 
         [=](playlist::sort_by_media_display_info_atom,
             const int sort_column_index,
@@ -850,7 +809,7 @@ caf::message_handler SubsetActor::message_handler() {
                 .then([=](const JsonStore &meta) mutable {
                     j["store"] = meta;
                     mail(utility::serialise_atom_v)
-                        .request(selection_actor_, infinite)
+                        .request(ContainerActor::selection_actor(), infinite)
                         .then(
                             [=](const utility::JsonStore &selection_state) mutable {
                                 j["selection_actor"] = selection_state;
@@ -890,23 +849,13 @@ void SubsetActor::init() {
     print_on_create(this, *this);
     print_on_exit(this, *this);
 
-    // for the class hierarchy that is reflecgted in the UI we add an XStudioActor that groups all the
-    // media items in this playlist. This allows us to separate from other children, namely sub-containers
-    // like Subset, COntactSheet, Timeline etc.
-    const auto media_list_uuid = utility::Uuid::generate();
-    media_list_ = utility::UuidActor(media_list_uuid, spawn<core::XStudioActor>("MediaList", "Media List", media_list_uuid));
-    add_child(utility::UuidActor(media_list_uuid, media_list_));
-    link_to(media_list_);
+    ContainerActor::init_media_list();
+    ContainerActor::init_playheads<playhead::PlayheadActor, playhead::PlayheadSelectionActor>(
+        "Subset Playhead", "SubsetPlayheadSelectionActor", playhead::GLOBAL_AUDIO);
 
     change_event_group_ = spawn<broadcast::BroadcastActor>(this);
     link_to(change_event_group_);
 
-    if (!selection_actor_) {
-        selection_actor_ = spawn<playhead::PlayheadSelectionActor>(
-            "SubsetPlayheadSelectionActor", caf::actor_cast<caf::actor>(this));
-        link_to(selection_actor_);
-        add_child(selection_actor_);
-    }
 }
 
 void SubsetActor::add_media(
@@ -1029,7 +978,7 @@ void SubsetActor::duplicate_children(caf::actor duplicated_subset) {
         }
 
         auto selection = request_receive<utility::UuidList>(
-            *sys, selection_actor_, playhead::get_selection_atom_v);
+            *sys, ContainerActor::selection_actor(), playhead::get_selection_atom_v);
 
         request_receive<bool>(
             *sys, duplicated_subset, playlist::select_media_atom_v, selection);

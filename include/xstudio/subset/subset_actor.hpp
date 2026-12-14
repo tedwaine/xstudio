@@ -47,15 +47,12 @@ class SubsetActor : public xstudio::core::ContainerActor {
 
     std::map<caf::actor_addr, caf::disposable> monitor_;
 
-    utility::JsonStore playhead_serialisation_;
+
 
     caf::behavior behavior_;
     caf::actor_addr playlist_;
     caf::actor change_event_group_;
-    caf::actor selection_actor_;
-    caf::actor media_list_;
     utility::UuidActorMap actors_;
-    utility::UuidActor playhead_;
 
 };
 } // namespace xstudio::subset

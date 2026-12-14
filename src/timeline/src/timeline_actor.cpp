@@ -67,17 +67,13 @@ caf::actor TimelineActor::deserialise(const JsonStore &value, const bool replace
             }
         }
     } else if (value.at("base").at("container").at("type") == "PlayheadSelection") {
-
-        try {
-
-            selection_actor_ = system().spawn<playhead::PlayheadSelectionActor>(
-                static_cast<JsonStore>(value), caf::actor_cast<caf::actor>(this));
-            add_child(selection_actor_);
-            link_to(selection_actor_);
-
-        } catch (const std::exception &e) {
-            spdlog::error("{}", e.what());
-        }
+        ContainerActor::init_playheads<
+            playhead::PlayheadActor,
+            playhead::PlayheadSelectionActor>(
+            "Timeline Playhead",
+            "TimelinePlayheadSelectionActor",
+            playhead::GLOBAL_AUDIO,
+            static_cast<JsonStore>(value));
     }
 
     return actor;
@@ -1171,7 +1167,7 @@ TimelineActor::TimelineActor(
         anon_mail(playhead::source_atom_v, playlist, UuidUuidMap()).send(this);
 
     if (jsn.contains("playhead")) {
-        playhead_serialisation_ = jsn["playhead"];
+        set_playhead_serialisation(jsn["playhead"]);
     }
 
     jsn_handler_ = json_store::JsonStoreHandler(
@@ -2289,59 +2285,6 @@ caf::message_handler TimelineActor::message_handler() {
             return rp;
         },
 
-        [=](playlist::get_playhead_atom) -> result<UuidActor> {
-            if (playhead_)
-                return playhead_;
-
-            auto rp = make_response_promise<UuidActor>();
-
-            auto uuid = Uuid::generate();
-
-            // N.B. for now we're not using the 'selection_actor_' as this
-            // drives the playhead a list of selected media which the playhead
-            // will play. It will ignore this timeline completely if we do that.
-            // We want to play this timeline, not the media in the timeline
-            // that is selected.
-            auto playhead_actor = spawn<playhead::PlayheadActor>(
-                std::string("Timeline Playhead"),
-                playhead::GLOBAL_AUDIO,
-                selection_actor_,
-                uuid,
-                caf::actor_cast<caf::actor_addr>(this));
-            add_child(UuidActor(uuid, playhead_actor));
-            set_data_value(session::activePlayheadActorRole, playhead_actor);
-                
-            link_to(playhead_actor);
-            playhead_ = UuidActor(uuid, playhead_actor);
-
-            auto finalise = [=]() mutable {
-                mail(module::deserialise_atom_v, playhead_serialisation_)
-                    .request(playhead_.actor(), infinite)
-                    .then(
-                        [=](bool) mutable { rp.deliver(playhead_); },
-                        [=](caf::error &err) mutable {
-                            log_caf_error(err);
-                            rp.deliver(playhead_);
-                        });
-            };
-
-            // now make this timeline and its vide tracks the source for the playhead
-            video_tracks_ = Timeline::item().find_all_uuid_actors(IT_VIDEO_TRACK, true);
-            mail(
-                playhead::source_atom_v,
-                UuidActor(ContainerActor::uuid(), caf::actor_cast<caf::actor>(this)),
-                video_tracks_)
-                .request(playhead_actor, infinite)
-                .then(
-                    [=](bool) mutable { finalise(); },
-                    [=](caf::error &err) mutable {
-                        log_caf_error(err);
-                        finalise();
-                    });
-
-            return rp;
-        },
-
         [=](playlist::get_change_event_group_atom) -> caf::actor {
             return change_event_group_;
         },
@@ -2442,8 +2385,6 @@ caf::message_handler TimelineActor::message_handler() {
             return result;
         },
 
-        [=](playlist::selection_actor_atom) -> caf::actor { return selection_actor_; },
-
         [=](playlist::move_media_atom atom, const Uuid &uuid, const Uuid &uuid_before) {
             return mail(atom, UuidVector({uuid}), uuid_before)
                 .delegate(actor_cast<caf::actor>(this));
@@ -2467,7 +2408,7 @@ caf::message_handler TimelineActor::message_handler() {
 
                 for (const auto &uuid: media_uuids) {
                     anon_mail(utility::move_children_atom_v, uuid, uuid_before)
-                        .send(media_list_);
+                        .send(ContainerActor::media_list_actor().actor());
                 }
 
                 ContainerActor::send_changed();
@@ -2694,7 +2635,7 @@ caf::message_handler TimelineActor::message_handler() {
                 }
             }
             media_actors_.clear();
-            anon_mail(utility::remove_children_atom_v, old_children).send(media_list_);
+            anon_mail(utility::remove_children_atom_v, old_children).send(ContainerActor::media_list_actor().actor());
 
             playlist_ = caf::actor_cast<actor_addr>(playlist);
 
@@ -2732,7 +2673,7 @@ caf::message_handler TimelineActor::message_handler() {
                             monitor_media(amap[ii]);
                             new_children.push_back(UuidActor(ii, amap[ii]));
                         }
-                        anon_mail(utility::add_children_atom_v, new_children).send(media_list_);
+                        anon_mail(utility::add_children_atom_v, new_children).send(ContainerActor::media_list_actor().actor());
                         set_data_value(session::mediaCountRole, int(ContainerActor::media().size()));
 
                         // for(const auto &i: actors_)
@@ -2820,7 +2761,7 @@ caf::message_handler TimelineActor::message_handler() {
 
         [=](serialise_atom) -> result<JsonStore> {
             std::vector actors = map_value_to_vec(item_actors_);
-            actors.push_back(selection_actor_);
+            actors.push_back(ContainerActor::selection_actor());
             auto rp = make_response_promise<JsonStore>();
 
             // get json.
@@ -2900,7 +2841,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](playlist::select_media_atom atom, const UuidList &media_uuids) {
             // returns bool
             return mail(atom, media_uuids)
-                .delegate(caf::actor_cast<caf::actor>(selection_actor_));
+                .delegate(ContainerActor::selection_actor());
         },
 
         [=](playlist::select_media_atom) {},
@@ -2981,13 +2922,9 @@ void TimelineActor::init() {
     print_on_create(this, Container::name());
     print_on_exit(this, Container::name());
 
-    // for the class hierarchy that is reflecgted in the UI we add an XStudioActor that groups all the
-    // media items in this playlist. This allows us to separate from other children, namely sub-containers
-    // like Subset, COntactSheet, Timeline etc.
-    const auto media_list_uuid = utility::Uuid::generate();
-    media_list_ = utility::UuidActor(media_list_uuid, spawn<core::XStudioActor>("MediaList", "Media List", media_list_uuid));
-    add_child(utility::UuidActor(media_list_uuid, media_list_));
-    link_to(media_list_);
+    ContainerActor::init_media_list();
+    ContainerActor::init_playheads<playhead::PlayheadActor, playhead::PlayheadSelectionActor>(
+        "Timeline Playhead", "TimelinePlayheadSelectionActor", playhead::GLOBAL_AUDIO);
 
     change_event_group_ = spawn<broadcast::BroadcastActor>(this);
     link_to(change_event_group_);
@@ -2996,12 +2933,6 @@ void TimelineActor::init() {
     history_      = spawn<history::HistoryMapActor<sys_time_point, JsonStore>>(history_uuid_);
     link_to(history_);
 
-    if (!selection_actor_) {
-        selection_actor_ = spawn<playhead::PlayheadSelectionActor>(
-            "TimelinePlayheadSelectionActor", caf::actor_cast<caf::actor>(this));
-        link_to(selection_actor_);
-        add_child(selection_actor_);
-    }
 
     // set_down_handler([=](down_msg &msg) {
     //     // find in playhead list..
@@ -3129,7 +3060,6 @@ void TimelineActor::add_media(caf::actor actor, const Uuid &uuid, const Uuid &be
         if (not ContainerActor::contains_media(uuid)) {
             ContainerActor::insert_media(utility::UuidActor(uuid, actor), before_uuid);
             media_actors_[uuid] = actor;
-            anon_mail(utility::add_children_atom_v, utility::UuidActor(uuid, actor), before_uuid).send(media_list_);
             monitor_media(actor);
         }
     } else {
@@ -4013,7 +3943,7 @@ void TimelineActor::duplicate_playhead(caf::actor duplicated_timeline) {
         }
 
         auto selection = request_receive<utility::UuidList>(
-            *sys, selection_actor_, playhead::get_selection_atom_v);
+            *sys, ContainerActor::selection_actor(), playhead::get_selection_atom_v);
 
         request_receive<bool>(
             *sys, duplicated_timeline, playlist::select_media_atom_v, selection);
@@ -4021,6 +3951,24 @@ void TimelineActor::duplicate_playhead(caf::actor duplicated_timeline) {
     } catch (std::exception &e) {
         spdlog::warn("{} {}", __PRETTY_FUNCTION__, e.what());
     }
+}
+
+void TimelineActor::initialise_playhead(
+    const UuidActor &playhead, caf::typed_response_promise<UuidActor> rp) {
+    video_tracks_ = Timeline::item().find_all_uuid_actors(IT_VIDEO_TRACK, true);
+    mail(
+        playhead::source_atom_v,
+        UuidActor(ContainerActor::uuid(), caf::actor_cast<caf::actor>(this)),
+        video_tracks_)
+        .request(playhead.actor(), infinite)
+        .then(
+            [=](bool) mutable {
+                ContainerActor::initialise_playhead(playhead, rp);
+            },
+            [=](caf::error &err) mutable {
+                log_caf_error(err);
+                ContainerActor::initialise_playhead(playhead, rp);
+            });
 }
 
 void TimelineActor::serialise_selection_for_clipboard(

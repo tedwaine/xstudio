@@ -46,6 +46,9 @@ ContainerActor::ContainerActor(
 void ContainerActor::on_exit() {
     // Perform any cleanup here
     std::cerr << "EXITING " << Container::serialise().dump(2) << "\n";
+    if (playhead_) {
+        send_exit(playhead_.actor(), caf::exit_reason::user_shutdown);
+    }
     clear_containers();
     XStudioActor::on_exit();
 }
@@ -141,6 +144,12 @@ caf::message_handler ContainerActor::message_handler() {
             return containers();
         },
 
+        [=](playlist::get_playhead_atom) -> caf::result<UuidActor> {
+            return request_playhead();
+        },
+
+        [=](playlist::selection_actor_atom) -> caf::actor { return selection_actor_; },
+
         [=](utility::serialise_atom) -> utility::JsonStore {
             return utility::JsonStore();
         },
@@ -191,7 +200,7 @@ caf::message_handler ContainerActor::message_handler() {
 JsonStore ContainerActor::serialise() {
 
     JsonStore result = Container::serialise();
-    //result["media"] = media_list_.serialise();
+    //result["media"] = media_list_node_.serialise();
     
     caf::scoped_actor sys(system());
     try {
@@ -317,10 +326,31 @@ utility::UuidList ContainerActor::media() const {
     return result; 
 }
 
+std::vector<caf::actor> ContainerActor::media_actors() const {
+    std::vector<caf::actor> result;
+    result.reserve(media_.size());
+    for (const auto &item : media_) {
+        result.push_back(item.actor());
+    }
+    return result;
+}
+
+UuidActor ContainerActor::get_media(const Uuid &uuid) const {
+    const auto it = std::find_if(
+        media_.begin(),
+        media_.end(),
+        [&uuid](const UuidActor &item) { return item.uuid() == uuid; });
+    return it != media_.end() ? *it : UuidActor();
+}
+
 void ContainerActor::insert_media(
     const utility::UuidActor &media, const utility::Uuid &uuid_before) {
 
-   auto it = std::find_if(
+    if (contains_media(media.uuid())) {
+        return;
+    }
+
+    auto it = std::find_if(
         media_.begin(),
         media_.end(),
         [&uuid_before](const UuidActor &p) { return p.uuid() == uuid_before; });
@@ -328,6 +358,11 @@ void ContainerActor::insert_media(
         media_.insert(it, media);
     } else {
         media_.push_back(media);
+    }
+    link_to(media.actor());
+    set_data_value(session::mediaCountRole, int(media_.size()));
+    if (media_list_node_) {
+        anon_mail(utility::add_children_atom_v, media, uuid_before).send(media_list_node_);
     }
 }
 
@@ -337,10 +372,76 @@ bool ContainerActor::remove_media(const utility::Uuid &uuid) {
         media_.end(),
         [&uuid](const UuidActor &p) { return p.uuid() == uuid; });
     if (it != media_.end()) {
+        const auto removed = *it;
         media_.erase(it);
+        unlink_from(removed.actor());
+        set_data_value(session::mediaCountRole, int(media_.size()));
+        if (media_list_node_) {
+            anon_mail(utility::remove_children_atom_v, removed).send(media_list_node_);
+        }
         return true;
     }
     return false;
+}
+
+void ContainerActor::init_media_list() {
+
+    if (media_list_node_) {
+        return;
+    }
+
+    const auto uuid = utility::Uuid::generate();
+    media_list_node_ = utility::UuidActor(
+        uuid, spawn<core::XStudioActor>("MediaList", "Media List", uuid));
+    add_child(media_list_node_);
+    link_to(media_list_node_.actor());
+
+    if (!media_.empty()) {
+        anon_mail(utility::add_children_atom_v, media_).send(media_list_node_);
+    }
+    set_data_value(session::mediaCountRole, int(media_.size()));
+}
+
+caf::result<UuidActor> ContainerActor::request_playhead() {
+    if (playhead_) {
+        return playhead_;
+    }
+    if (!playhead_factory_) {
+        return make_error(xstudio_error::error, "Playhead management is not configured");
+    }
+
+    const auto uuid = utility::Uuid::generate();
+    auto actor      = playhead_factory_(
+        playhead_name_.empty() ? Container::name() + " Playhead" : playhead_name_, uuid);
+    playhead_ = UuidActor(uuid, actor);
+    add_child(playhead_);
+    link_to(actor);
+    set_data_value(session::activePlayheadActorRole, actor);
+
+    monitor(actor, [this, addr = actor.address()](const error &) {
+        if (playhead_ && addr == playhead_.actor()) {
+            playhead_ = UuidActor();
+            mail(utility::event_atom_v, change_atom_v).send(ContainerActor::event_group());
+            send_changed();
+        }
+    });
+    send_changed();
+
+    auto rp = make_response_promise<UuidActor>();
+    initialise_playhead(playhead_, rp);
+    return rp;
+}
+
+void ContainerActor::initialise_playhead(
+    const UuidActor &playhead, caf::typed_response_promise<UuidActor> rp) {
+    mail(module::deserialise_atom_v, playhead_serialisation_)
+        .request(playhead.actor(), infinite)
+        .then(
+            [=](bool) mutable { rp.deliver(playhead_); },
+            [=](caf::error &err) mutable {
+                log_caf_error(err);
+                rp.deliver(playhead_);
+            });
 }
 
 bool ContainerActor::move_media(const utility::Uuid &uuid, const utility::Uuid &uuid_before) {

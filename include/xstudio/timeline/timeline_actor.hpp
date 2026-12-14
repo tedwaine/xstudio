@@ -106,6 +106,9 @@ class TimelineActor : public xstudio::core::ContainerActor, protected Timeline {
     void monitor_media(const caf::actor &actor);
 
     void duplicate_playhead(caf::actor duplicated_timeline);
+    void initialise_playhead(
+        const utility::UuidActor &playhead,
+        caf::typed_response_promise<utility::UuidActor> rp) override;
 
     void serialise_selection_for_clipboard(
         caf::typed_response_promise<utility::JsonStore> rp, const utility::UuidVector &selected_items);
@@ -126,17 +129,11 @@ class TimelineActor : public xstudio::core::ContainerActor, protected Timeline {
     utility::Uuid history_uuid_;
     caf::actor history_;
 
-    caf::actor selection_actor_;
-    caf::actor media_list_;
-
     utility::UuidActorMap item_actors_;
     utility::UuidActorMap media_actors_;
 
-    utility::JsonStore playhead_serialisation_;
-
     caf::actor_addr playlist_;
     bool content_changed_{false};
-    utility::UuidActor playhead_;
     // might need to prune.. ?
     std::set<utility::Uuid> events_processed_;
     utility::UuidActorVector video_tracks_;
