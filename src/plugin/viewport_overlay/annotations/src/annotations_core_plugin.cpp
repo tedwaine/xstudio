@@ -51,7 +51,13 @@ AnnotationsCore::AnnotationsCore(
 
 }
 
-// AnnotationsCore::~AnnotationsCore() {}
+AnnotationsCore::~AnnotationsCore() {
+}
+
+void AnnotationsCore::on_exit() {
+    system().registry().erase("ANNOTATIONS_CORE_PLUGIN");
+    StandardPlugin::on_exit();
+}
 
 caf::message_handler AnnotationsCore::message_handler_extensions() {
 

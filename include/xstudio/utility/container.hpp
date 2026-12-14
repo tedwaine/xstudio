@@ -133,7 +133,7 @@ class Container {
 
     [[nodiscard]] Container duplicate() const;
 
-    caf::message_handler container_message_handler(caf::event_based_actor *act);
+    caf::message_handler container_message_handler(caf::event_based_actor *act, const bool is_xstudio_actor=false);
 
     [[nodiscard]] caf::actor event_group() const { return event_group_; }
 

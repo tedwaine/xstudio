@@ -35,7 +35,7 @@ class PlayheadSelectionActor : public core::XStudioActor, private PlayheadSelect
     caf::message_handler message_handler() override;
 
     caf::message_handler extra_message_handlers() override {
-        return PlayheadSelection::container_message_handler(this);
+        return PlayheadSelection::container_message_handler(this, true);
     }
 
     void select_media(

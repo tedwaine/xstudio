@@ -317,4 +317,81 @@ Item {
 
     }
 
+    // FIXME: tidy these selectUp/selectDown functions to avoid code duplication and improve readability.
+    function selectUp() {
+
+        let num_selected = filteredmediaModelData.selectedSourceIndexes.length
+        if (!num_selected) return;
+
+        let min_row = 1000000
+        let max_row = -1000000
+        for (let i = 0; i < filteredmediaModelData.selectedSourceIndexes.length; i++) {
+            let row = filteredmediaModelData.sourceIndexToRow(filteredmediaModelData.selectedSourceIndexes[i])
+            min_row = Math.min(row, min_row)
+            max_row = Math.max(row, max_row)
+        }
+
+        let first_selected_row = filteredmediaModelData.sourceIndexToRow(filteredmediaModelData.selectedSourceIndexes[0])
+        let last_selected_row = filteredmediaModelData.sourceIndexToRow(filteredmediaModelData.selectedSourceIndexes[num_selected-1])
+
+        let selection = []
+
+        if (last_selected_row <= first_selected_row) {
+            if (min_row <= 0)
+                return;
+            // extend up
+            for (let i = max_row; i >= min_row-1; --i) {
+                var idx = filteredmediaModelData.rowToSourceIndex(i)
+                selection.push(idx.model.getData(idx, "uuidRole"))
+            }
+        } else {
+            // shrink up
+            for (let i = min_row; i <=  max_row-1; ++i) {
+                var idx = filteredmediaModelData.rowToSourceIndex(i)
+                selection.push(idx.model.getData(idx, "uuidRole"))
+            }
+        }            
+
+        mediaSelectionThingy.setMediaSelection(selection)
+    }
+
+    function selectDown() {
+
+        let num_selected = filteredmediaModelData.selectedSourceIndexes.length
+        if (!num_selected) return;
+
+        let min_row = 1000000
+        let max_row = -1000000
+        for (let i = 0; i < filteredmediaModelData.selectedSourceIndexes.length; i++) {
+            let row = filteredmediaModelData.sourceIndexToRow(filteredmediaModelData.selectedSourceIndexes[i])
+            min_row = Math.min(row, min_row)
+            max_row = Math.max(row, max_row)
+        }
+
+        let first_selected_row = filteredmediaModelData.sourceIndexToRow(filteredmediaModelData.selectedSourceIndexes[0])
+        let last_selected_row = filteredmediaModelData.sourceIndexToRow(filteredmediaModelData.selectedSourceIndexes[num_selected-1])
+
+        let selection = []
+
+        if (last_selected_row >= first_selected_row) {
+            if (max_row >= filteredmediaModelData.rowCount())
+                return
+            // extend down
+            for (let i = min_row; i <= max_row+1; ++i) {
+                var idx = filteredmediaModelData.rowToSourceIndex(i)
+                selection.push(idx.model.getData(idx, "uuidRole"))
+            }
+        } else {
+            // shrink down
+            for (let i = max_row; i >= min_row+1; --i) {
+                var idx = filteredmediaModelData.rowToSourceIndex(i)
+                selection.push(idx.model.getData(idx, "uuidRole"))
+            }
+        }            
+
+        mediaSelectionThingy.setMediaSelection(selection)
+
+    }
+
+
 }

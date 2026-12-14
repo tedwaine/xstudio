@@ -1844,7 +1844,7 @@ caf::message_handler SessionActor::message_handler() {
 
 
 void SessionActor::on_exit() {
-    spdlog::debug("{} {}", __PRETTY_FUNCTION__, MediaContainer::name());
+    spdlog::debug("{} {}", __PRETTY_FUNCTION__, Container::name());
     core::ContainerActor::on_exit();
 }
 
@@ -1852,7 +1852,7 @@ JsonStore SessionActor::container_model_json() const {
     caf::scoped_actor sys(system());
     JsonStore result;
     result["id"]       = Uuid::generate();
-    result["type"]     = MediaContainer::type();
+    result["type"]     = Container::type();
     result["name"]     = "New Session";
     result["children"] = JsonStore::array();
 

@@ -826,7 +826,19 @@ macro(build_studio_plugins STUDIO)
 endmacro()
 
 macro(set_python_to_proper_build_type)
-	#TODO Resolve linking error when running debug build: https://github.com/pybind/pybind11/issues/3403
+	# CMake selects Python's debug ABI for Debug builds on Unix. The bundled
+	# standard library and third-party modules are from the release Python
+	# installation, so mixing them with libpython*d is not ABI safe.
+	if(NOT WIN32)
+		get_target_property(_xstudio_python_release Python::Python IMPORTED_LOCATION_RELEASE)
+		if(_xstudio_python_release)
+			set_property(
+				TARGET Python::Python
+				PROPERTY IMPORTED_LOCATION_DEBUG "${_xstudio_python_release}"
+			)
+		endif()
+		unset(_xstudio_python_release)
+	endif()
 endmacro()
 
 

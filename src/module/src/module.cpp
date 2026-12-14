@@ -93,6 +93,7 @@ void Module::parent_actor_exiting() {
 
     if (self()) {
 
+        central_ui_models_actor_ = caf::actor();
         disconnect_from_ui();
 
         scoped_actor sys{self()->home_system()};
@@ -123,11 +124,13 @@ void Module::set_parent_actor_addr(caf::actor_addr addr) {
             utility::JsonStore j;
             auto a = caf::actor_cast<caf::event_based_actor *>(self());
             if (a) {
+                a->link_to(attribute_events_group_);
                 join_broadcast(a, prefs.get_group(j));
             } else {
                 auto b = caf::actor_cast<caf::blocking_actor *>(self());
                 if (b) {
                     join_broadcast(b, prefs.get_group(j));
+                    b->link_to(attribute_events_group_);
                 }
             }
             update_attrs_from_preferences(j);

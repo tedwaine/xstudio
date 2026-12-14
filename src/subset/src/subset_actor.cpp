@@ -22,7 +22,14 @@ SubsetActor::SubsetActor(
     : core::ContainerActor(cfg, "Subset", static_cast<JsonStore>(jsn["base"])),
       playlist_(caf::actor_cast<actor_addr>(playlist)) {
 
-    anon_mail(playhead::source_atom_v, playlist, UuidUuidMap()).send(this);
+    // this links the media list from the playlist to this subset actor
+    const auto &media_list = jsn["base"]["media"];
+    std::cerr << "media_list " << media_list.dump() << std::endl;
+    utility::UuidVector media_uuids;
+    for (const auto &m : media_list) {
+        media_uuids.push_back(utility::Uuid(m.get<std::string>()));
+    }
+    anon_mail(playhead::source_atom_v, playlist, media_uuids).send(this);
 
     if (jsn.contains("playhead")) {
         playhead_serialisation_ = jsn["playhead"];
@@ -88,7 +95,7 @@ void SubsetActor::monitor_media(const caf::actor &actor) {
 void SubsetActor::add_media(
     caf::actor actor, const utility::Uuid &uuid, const utility::Uuid &before_uuid) {
     if (not ContainerActor::contains_media(uuid)) {
-        ContainerActor::insert_media(uuid, before_uuid);
+        ContainerActor::insert_media(utility::UuidActor(uuid, actor), before_uuid);
         actors_[uuid] = actor;
         anon_mail(utility::add_children_atom_v, utility::UuidActor(uuid, actor), before_uuid).send(media_list_);
         monitor_media(actor);
@@ -179,6 +186,34 @@ caf::message_handler SubsetActor::message_handler() {
 
         [=](session::get_playlist_atom) -> caf::actor {
             return caf::actor_cast<caf::actor>(playlist_);
+        },
+
+        // set source (playlist), triggers relinking
+        [=](playhead::source_atom,
+            caf::actor new_parent_playlist,
+            const UuidVector ordered_media) {
+
+            playlist_ = caf::actor_cast<actor_addr>(new_parent_playlist);
+
+            mail(playlist::get_media_atom_v).request(new_parent_playlist, infinite).then(
+                [=](const UuidActorVector &_media) {
+
+                    for (const auto &i : ordered_media) {
+                        auto it = std::find_if(
+                            _media.begin(), _media.end(),
+                            [&](const UuidActor &ua) { return ua.uuid() == i; });
+                        if (it != _media.end()) {
+                            // do something with it->actor() if needed
+                            add_media(it->actor(), it->uuid());
+                        }
+                    }
+                   
+                },
+                [&](caf::error &err) {
+                    // handle error
+                    log_caf_error(err);
+                });
+
         },
 
         // set source (playlist), triggers relinking

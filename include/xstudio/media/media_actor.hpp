@@ -42,7 +42,7 @@ class MediaActor : public core::XStudioActor, private Media {
       caf::message_handler message_handler() override;
 
       caf::message_handler extra_message_handlers() override {
-          return Media::container_message_handler(this)
+          return Media::container_message_handler(this, true)
               .or_else(notification_.message_handler(this, Media::event_group()))
               .or_else(utility::NotificationHandler::default_event_handler());
       }
@@ -141,7 +141,7 @@ class MediaSourceActor  : public core::XStudioActor, private MediaSource {
     caf::message_handler message_handler() override;
 
     caf::message_handler extra_message_handlers() override {
-          return MediaSource::container_message_handler(this);
+          return MediaSource::container_message_handler(this, true);
       }
 
     [[nodiscard]] const char *name() const override { return NAME.c_str(); }
@@ -242,7 +242,7 @@ class MediaStreamActor : public core::XStudioActor, MediaStream {
     caf::message_handler message_handler() override;
     
     caf::message_handler extra_message_handlers() override {
-        return MediaStream::container_message_handler(this).or_else(jsn_handler_.message_handler());
+        return MediaStream::container_message_handler(this, true).or_else(jsn_handler_.message_handler());
     }
 
     bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;

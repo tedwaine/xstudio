@@ -46,9 +46,6 @@ Rectangle {
     property var exclusiveSelect: functions.exclusiveSelect
     property var inclusiveSelect: functions.inclusiveSelect
 
-    property int __selectionIndex: mediaSelection.indexOf(uuidRole)
-    property string selectionIndex: isSelected ? ("" + (__selectionIndex+1)) : ""
-
     property color highlightColor: XsStyleSheet.accentColor
     property color bgColorPressed: Qt.darker(XsStyleSheet.accentColor, 3)
     property color bgColorNormal: "transparent"

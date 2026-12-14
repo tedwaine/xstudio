@@ -36,7 +36,7 @@ class BookmarkActor : public core::XStudioActor, public Bookmark {
     caf::message_handler message_handler() override;
 
     caf::message_handler extra_message_handlers() override {
-        return Bookmark::container_message_handler(this);
+        return Bookmark::container_message_handler(this, true);
     }
 
     void build_annotation_via_plugin(const utility::JsonStore &anno_data);

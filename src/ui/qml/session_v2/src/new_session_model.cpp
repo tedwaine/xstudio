@@ -482,6 +482,8 @@ void UIDataModel::set_source_of_data(caf::actor source) {
             values_->setPropertyFromBackend(p.toStdString().c_str(), qvariantFromAnyPtr(child_data->get_data_value(data_roles_inverse_[p])));
         }
 
+    } else {
+        set_root(ObjectDataTreePtr(new ObjectDataTree()));
     }
 
 }
@@ -899,11 +901,7 @@ caf::message_handler SessionModelNode::message_handler() {
             // child of the playlist) which is the node containing all the 
             // Media items in the playlist.
 
-            if (child_we_searched_for) {
-                set_source_of_data(child_we_searched_for.actor());
-            } else {
-                set_source_of_data(root_actor_);
-            }
+            set_source_of_data(child_we_searched_for.actor());
 
         }
     }).or_else(SessionModelRoot::message_handler());

@@ -5,7 +5,7 @@
 #include <caf/all.hpp>
 
 #include "xstudio/utility/json_store.hpp"
-#include "xstudio/utility/media_container.hpp"
+#include "xstudio/utility/container.hpp"
 #include "xstudio/core/xstudio_actor.hpp"
 
 namespace xstudio::core {
@@ -17,7 +17,7 @@ namespace xstudio::core {
  * including a JSON store actor, playhead creation playhead selection actor creation, 
  * media list management
  */
-class ContainerActor : public XStudioActor, public utility::MediaContainer {
+class ContainerActor : public XStudioActor, public utility::Container {
 
 public:
 
@@ -34,6 +34,8 @@ public:
 
 protected:
 
+    /* Child container management - e.g. Subset, Contact Sheet, Timeline that live under Playlists or 
+    Playlists that live under the Session*/
     void insert_container(const utility::UuidActor &container, const utility::Uuid &before = utility::Uuid());
     bool move_container(const utility::Uuid &uuid, const utility::Uuid &uuid_before);
     bool remove_container(const utility::Uuid &uuid);
@@ -44,6 +46,20 @@ protected:
     void clear_containers() { child_container_actors_.clear(); }
     bool has_container(const utility::Uuid &uuid) const;
 
+    /* Media management - e.g. media items that live under Playlists, Subsets, Contact Sheets, Timelines etc.*/
+    [[nodiscard]] bool no_media() const { return media_.empty(); }
+    [[nodiscard]] size_t num_media_items() const { return media_.size(); }
+    [[nodiscard]] utility::UuidList media() const;
+    void insert_media(const utility::UuidActor &uuid, const utility::Uuid &uuid_before = utility::Uuid());
+    bool remove_media(const utility::Uuid &uuid);
+    bool move_media(const utility::Uuid &uuid, const utility::Uuid &uuid_before = utility::Uuid());
+    bool swap_media(const utility::Uuid &from, const utility::Uuid &to);
+    utility::Uuid next_media(const utility::Uuid &uuid);
+    [[nodiscard]] utility::UuidVector media_vector() const;
+    [[nodiscard]] bool contains_media(const utility::Uuid &uuid) const;
+    void clear_media() { media_.clear(); }
+
+
 private:
 
     void make_child_containers_actor();
@@ -51,6 +67,9 @@ private:
     caf::actor json_store_;
     utility::UuidActorVector child_container_actors_;
     utility::UuidActor child_containers_node_;
+
+    utility::UuidActorVector media_;
+
 
 };
 

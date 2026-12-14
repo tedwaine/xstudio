@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#include "xstudio/utility/media_container.hpp"
+#include "xstudio/utility/container.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/frame_range.hpp"
@@ -23,7 +23,7 @@ static const std::set<std::string> TIMELINE_TYPES(
      "Timeline"});
 
 
-class Timeline : public utility::MediaContainer {
+class Timeline {
   public:
     Timeline(
         const std::string &name        = "Timeline",
@@ -32,9 +32,9 @@ class Timeline : public utility::MediaContainer {
         const caf::actor &actor        = caf::actor());
     Timeline(const utility::JsonStore &jsn);
 
-    ~Timeline() override = default;
+    ~Timeline() = default;
 
-    [[nodiscard]] utility::JsonStore serialise() const override;
+    [[nodiscard]] utility::JsonStore serialise() const;
     [[nodiscard]] Timeline duplicate() const;
 
     [[nodiscard]] const Item &item() const { return item_; }

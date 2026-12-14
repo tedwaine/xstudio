@@ -3,7 +3,7 @@
 #include <caf/scoped_actor.hpp>
 
 #include "xstudio/utility/container.hpp"
-#include "xstudio/utility/media_container.hpp"
+#include "xstudio/utility/container.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
 //#include "xstudio/core/xstudio_actor.hpp"
@@ -93,13 +93,27 @@ caf::message_handler Container::default_event_handler() {
          [=](utility::event_atom, utility::last_changed_atom, const time_point &) {}});
 }
 
-caf::message_handler Container::container_message_handler(caf::event_based_actor *act) {
+template <typename T>
+void set_property(caf::event_based_actor *act, int role, const T &value) {
+    anon_mail(utility::property_atom_v, role, AnyPtr(std::make_shared<std::any>(value))).send(act);
+}
+
+caf::message_handler Container::container_message_handler(caf::event_based_actor *act, const bool is_xstudio_actor) {
     
     actor_       = act;
     //object_actor_ = dynamic_cast<core::XStudioActor *>(act);
     event_group_ = actor_->spawn<broadcast::BroadcastActor>(actor_);
     actor_->link_to(event_group_);
 
+    if (is_xstudio_actor) {
+        set_property(actor_, session::nameRole, name_);
+        set_property(actor_, session::flagColourRole, flag_);
+        set_property(actor_, session::uuidRole, uuid_);
+        if (type_ != "")
+            set_property(actor_, session::typeRole, type_);
+        set_property(actor_, session::errorRole, 0);
+        set_property(actor_, session::actorRole, caf::actor_cast<caf::actor_addr>(act));
+    }
     /*if (object_actor_) {
         object_actor_->set_data_value(session::nameRole, name_);
         object_actor_->set_data_value(session::flagColourRole, flag_);
@@ -117,9 +131,8 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
                 name_ = name;
                 actor_->mail(event_atom_v, name_atom_v, name).send(event_group_);
                 send_changed();
-                /*if (object_actor_) {
-                    object_actor_->set_data_value(session::nameRole, name_);
-                }*/
+                if (is_xstudio_actor)
+                set_property(actor_, session::nameRole, name_);
             }
         },
         [=](name_atom) -> std::string { return name_; }, // make_get_name_handler
@@ -129,6 +142,8 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
             flag_ = flag;
             /*if (object_actor_)
                 object_actor_->set_data_value(session::flagColourRole, flag_);*/
+            if (is_xstudio_actor)
+                set_property(actor_, session::flagColourRole, flag_);
             send_changed();
             return true;
         },
@@ -172,9 +187,3 @@ JsonStore Container::serialise() const {
     jsn["file_version"] = to_string(file_version_);
     return jsn;
 }
-
-MediaContainer::MediaContainer(const JsonStore &jsn)
-    : Container(static_cast<JsonStore>(jsn["container"])),
-        media_list_(jsn.contains("media") ? static_cast<JsonStore>(jsn["media"]) : JsonStore()) { }
-
-

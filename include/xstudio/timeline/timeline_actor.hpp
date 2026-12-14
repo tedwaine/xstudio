@@ -6,10 +6,10 @@
 #include "xstudio/timeline/timeline.hpp"
 #include "xstudio/utility/notification_handler.hpp"
 #include "xstudio/json_store/json_store_handler.hpp"
-#include "xstudio/core/xstudio_actor.hpp"
+#include "xstudio/core/container_actor.hpp"
 
 namespace xstudio::timeline {
-class TimelineActor : public xstudio::core::XStudioActor, protected Timeline {
+class TimelineActor : public xstudio::core::ContainerActor, protected Timeline {
   public:
 
     TimelineActor(
@@ -37,8 +37,7 @@ class TimelineActor : public xstudio::core::XStudioActor, protected Timeline {
     caf::message_handler message_handler() override;
 
     caf::message_handler extra_message_handlers() override {
-        return Timeline::container_message_handler(this)
-            .or_else(notification_.message_handler(this, Timeline::event_group()))
+        return notification_.message_handler(this, ContainerActor::event_group())
             .or_else(jsn_handler_.message_handler());
     }
 

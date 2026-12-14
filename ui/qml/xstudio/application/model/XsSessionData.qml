@@ -44,7 +44,7 @@ Item {
         childSearchPropertyValue: "Child Containers"
     }
     property alias playlistsModelData: playlistsModelData
-    property var inspectedContainerActor: the_session.values.inspectedContainerRole
+    readonly property var inspectedContainerActor: the_session.values.inspectedContainerRole
 
     XsSessionModelNode {
         id: __inspectedContainer  

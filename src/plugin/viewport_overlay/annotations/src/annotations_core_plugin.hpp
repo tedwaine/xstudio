@@ -16,7 +16,9 @@ class AnnotationsCore : public plugin::StandardPlugin {
         utility::Uuid("46f386a0-cb9a-4820-8e99-fb53f6c019eb");
 
     AnnotationsCore(caf::actor_config &cfg, const utility::JsonStore &init_settings);
-    ~AnnotationsCore() override = default;
+    ~AnnotationsCore() override;
+
+    void on_exit() override;
 
   protected:
     caf::message_handler message_handler_extensions() override;

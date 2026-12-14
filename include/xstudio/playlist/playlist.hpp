@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#include "xstudio/utility/media_container.hpp"
+#include "xstudio/utility/container.hpp"
 #include "xstudio/utility/frame_rate.hpp"
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"

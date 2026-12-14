@@ -110,7 +110,7 @@ void TimelineActor::item_post_event_callback(const JsonStore &event, Item &item)
             // item actor_addr will be wrong.. in ancestors
             // send special update..
             mail(event_atom_v, item_atom_v, child_item_it->make_actor_addr_update(), true)
-                .send(Timeline::event_group());
+                .send(ContainerActor::event_group());
         }
         // spdlog::warn("TimelineActor IT_INSERT");
         // rebuilt child.. trigger relink
@@ -231,9 +231,9 @@ void TimelineActor::item_pre_event_callback(const JsonStore &event, Item &item) 
                             event_atom_v,
                             playlist::add_media_atom_v,
                             UuidActorVector({UuidActor(media_uuid, mactor)}))
-                            .send(Timeline::event_group());
-                        Timeline::send_changed();
-                        mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+                            .send(ContainerActor::event_group());
+                        ContainerActor::send_changed();
+                        mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
                     } catch (const std::exception &err) {
                         spdlog::warn("{} {}", __PRETTY_FUNCTION__, err.what());
                     }
@@ -1161,7 +1161,7 @@ void timeline_importer(
 
 TimelineActor::TimelineActor(
     caf::actor_config &cfg, const JsonStore &jsn, const caf::actor &playlist)
-    : xstudio::core::XStudioActor(cfg, "TimelineActor"),
+    : xstudio::core::ContainerActor(cfg, "TimelineActor", JsonStore(jsn.at("base"))),
       Timeline(static_cast<JsonStore>(jsn["base"])),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
     Timeline::item().set_actor_addr(this);
@@ -1176,7 +1176,7 @@ TimelineActor::TimelineActor(
 
     jsn_handler_ = json_store::JsonStoreHandler(
         dynamic_cast<caf::event_based_actor *>(this),
-        Timeline::event_group(),
+        ContainerActor::event_group(),
         Uuid::generate(),
         not jsn.count("store") or jsn["store"].is_null()
             ? JsonStore()
@@ -1207,7 +1207,7 @@ TimelineActor::TimelineActor(
     const caf::actor &playlist,
     const FrameRate &rate,
     const bool with_tracks)
-    : xstudio::core::XStudioActor(cfg, "TimelineActor"),
+    : xstudio::core::ContainerActor(cfg, "TimelineActor", name, uuid),
       Timeline(name, rate, uuid, this),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
 
@@ -1238,7 +1238,7 @@ TimelineActor::TimelineActor(
         [this](const JsonStore &event, Item &item) { item_post_event_callback(event, item); });
 
     jsn_handler_ = json_store::JsonStoreHandler(
-        dynamic_cast<caf::event_based_actor *>(this), Timeline::event_group());
+        dynamic_cast<caf::event_based_actor *>(this), ContainerActor::event_group());
 
     init();
 }
@@ -1256,7 +1256,7 @@ caf::message_handler TimelineActor::default_event_handler() {
 
 
 caf::message_handler TimelineActor::message_handler() {
-    return caf::message_handler{
+    return caf::message_handler({
         [=](broadcast::broadcast_down_atom, const caf::actor_addr &) {},
 
         [=](history::history_atom) -> UuidActor { return UuidActor(history_uuid_, history_); },
@@ -1305,7 +1305,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](active_range_atom, const FrameRange &fr) -> JsonStore {
             auto jsn = Timeline::item().set_active_range(fr);
             if (not jsn.is_null()) {
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
                 anon_mail(history::log_atom_v, __sysclock_now(), jsn).send(history_);
             }
             return jsn;
@@ -1314,21 +1314,21 @@ caf::message_handler TimelineActor::message_handler() {
         [=](item_flag_atom, const std::string &value) -> JsonStore {
             auto jsn = Timeline::item().set_flag(value);
             if (not jsn.is_null())
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
             return jsn;
         },
 
         [=](item_lock_atom, const bool value) -> JsonStore {
             auto jsn = Timeline::item().set_locked(value);
             if (not jsn.is_null())
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
             return jsn;
         },
 
         [=](item_name_atom, const std::string &value) -> JsonStore {
             auto jsn = Timeline::item().set_name(value);
             if (not jsn.is_null())
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
             return jsn;
         },
 
@@ -1337,14 +1337,14 @@ caf::message_handler TimelineActor::message_handler() {
             p.update(value);
             auto jsn = Timeline::item().set_prop(p);
             if (not jsn.is_null())
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
             return jsn;
         },
 
         [=](item_prop_atom, const JsonStore &value) -> JsonStore {
             auto jsn = Timeline::item().set_prop(value);
             if (not jsn.is_null())
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
             return jsn;
         },
 
@@ -1358,7 +1358,7 @@ caf::message_handler TimelineActor::message_handler() {
             }
             auto jsn = Timeline::item().set_prop(prop);
             if (not jsn.is_null())
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
             return jsn;
         },
 
@@ -1367,7 +1367,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](available_range_atom, const FrameRange &fr) -> JsonStore {
             auto jsn = Timeline::item().set_available_range(fr);
             if (not jsn.is_null()) {
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
                 anon_mail(history::log_atom_v, __sysclock_now(), jsn).send(history_);
             }
             return jsn;
@@ -1388,7 +1388,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](plugin_manager::enable_atom, const bool value) -> JsonStore {
             auto jsn = Timeline::item().set_enabled(value);
             if (not jsn.is_null()) {
-                mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
                 anon_mail(history::log_atom_v, __sysclock_now(), jsn).send(history_);
             }
             return jsn;
@@ -1414,8 +1414,8 @@ caf::message_handler TimelineActor::message_handler() {
 
         [=](event_atom, change_atom, const bool) {
             content_changed_ = false;
-            // mail(event_atom_v, item_atom_v, Timeline::item()).send(Timeline::event_group());
-            mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+            // mail(event_atom_v, item_atom_v, Timeline::item()).send(ContainerActor::event_group());
+            mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
             mail(event_atom_v, change_atom_v).send(change_event_group_);
 
 
@@ -1430,7 +1430,7 @@ caf::message_handler TimelineActor::message_handler() {
 
                     anon_mail(
                         playhead::source_atom_v,
-                        UuidActor(Timeline::uuid(), caf::actor_cast<caf::actor>(this)),
+                        UuidActor(ContainerActor::uuid(), caf::actor_cast<caf::actor>(this)),
                         video_tracks_)
                         .send(playhead_.actor());
                 }
@@ -1466,7 +1466,7 @@ caf::message_handler TimelineActor::message_handler() {
                 auto more = Timeline::item().refresh();
                 if (not more.is_null()) {
                     more.insert(more.begin(), update.begin(), update.end());
-                    mail(event_atom_v, item_atom_v, more, hidden).send(Timeline::event_group());
+                    mail(event_atom_v, item_atom_v, more, hidden).send(ContainerActor::event_group());
                     if (not hidden)
                         anon_mail(history::log_atom_v, __sysclock_now(), more).send(history_);
 
@@ -1475,7 +1475,7 @@ caf::message_handler TimelineActor::message_handler() {
                 }
             }
 
-            mail(event_atom_v, item_atom_v, update, hidden).send(Timeline::event_group());
+            mail(event_atom_v, item_atom_v, update, hidden).send(ContainerActor::event_group());
             if (not hidden)
                 anon_mail(history::log_atom_v, __sysclock_now(), update).send(history_);
 
@@ -1616,7 +1616,7 @@ caf::message_handler TimelineActor::message_handler() {
             }
 
             // mail(event_atom_v, item_atom_v, JsonStore(inverted),
-            // true).send(Timeline::event_group());
+            // true).send(ContainerActor::event_group());
 
             if (not item_actors_.empty()) {
                 // push to children..
@@ -1626,13 +1626,13 @@ caf::message_handler TimelineActor::message_handler() {
                         [=](std::vector<bool> updated) mutable {
                             anon_mail(link_media_atom_v, media_actors_, false).send(this);
                             mail(event_atom_v, item_atom_v, JsonStore(inverted), true)
-                                .send(Timeline::event_group());
+                                .send(ContainerActor::event_group());
                             rp.deliver(true);
                         },
                         [=](error &err) mutable { rp.deliver(std::move(err)); });
             } else {
                 mail(event_atom_v, item_atom_v, JsonStore(inverted), true)
-                    .send(Timeline::event_group());
+                    .send(ContainerActor::event_group());
                 rp.deliver(true);
             }
             return rp;
@@ -1642,7 +1642,7 @@ caf::message_handler TimelineActor::message_handler() {
             auto rp = make_response_promise<bool>();
             Timeline::item().redo(hist);
 
-            // mail(event_atom_v, item_atom_v, hist, true).send(Timeline::event_group());
+            // mail(event_atom_v, item_atom_v, hist, true).send(ContainerActor::event_group());
 
             if (not item_actors_.empty()) {
                 // push to children..
@@ -1654,11 +1654,11 @@ caf::message_handler TimelineActor::message_handler() {
                             anon_mail(link_media_atom_v, media_actors_, false).send(this);
 
                             mail(event_atom_v, item_atom_v, hist, true)
-                                .send(Timeline::event_group());
+                                .send(ContainerActor::event_group());
                         },
                         [=](error &err) mutable { rp.deliver(std::move(err)); });
             } else {
-                mail(event_atom_v, item_atom_v, hist, true).send(Timeline::event_group());
+                mail(event_atom_v, item_atom_v, hist, true).send(ContainerActor::event_group());
                 rp.deliver(true);
             }
 
@@ -1932,7 +1932,7 @@ caf::message_handler TimelineActor::message_handler() {
         //     return result<media::AVFrameID>(make_error(xstudio_error::error, "No media"));
         // },
 
-        [=](playlist::get_media_uuid_atom) -> UuidVector { return Timeline::media_vector(); },
+        [=](playlist::get_media_uuid_atom) -> UuidVector { return ContainerActor::media_vector(); },
 
         [=](playlist::add_media_atom atom,
             const caf::uri &path,
@@ -1947,9 +1947,9 @@ caf::message_handler TimelineActor::message_handler() {
                             add_media(m.actor(), m.uuid(), uuid_before);
                         }
                         mail(event_atom_v, playlist::add_media_atom_v, new_media)
-                            .send(Timeline::event_group());
-                        Timeline::send_changed();
-                        mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+                            .send(ContainerActor::event_group());
+                        ContainerActor::send_changed();
+                        mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
                         mail(event_atom_v, change_atom_v).send(change_event_group_);
                         rp.deliver(new_media);
                     },
@@ -1996,10 +1996,10 @@ caf::message_handler TimelineActor::message_handler() {
                             event_atom_v,
                             playlist::add_media_atom_v,
                             UuidActorVector({UuidActor(uav[0].uuid(), uav[0].actor())}))
-                            .send(Timeline::event_group());
+                            .send(ContainerActor::event_group());
 
-                        Timeline::send_changed();
-                        mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+                        ContainerActor::send_changed();
+                        mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
                         mail(event_atom_v, change_atom_v).send(change_event_group_);
                     },
                     [=](const caf::error &err) mutable { rp.deliver(err); });
@@ -2054,9 +2054,9 @@ caf::message_handler TimelineActor::message_handler() {
                     event_atom_v,
                     playlist::add_media_atom_v,
                     UuidActorVector({UuidActor(uuid, actor)}))
-                    .send(Timeline::event_group());
-                Timeline::send_changed();
-                mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+                    .send(ContainerActor::event_group());
+                ContainerActor::send_changed();
+                mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
                 mail(event_atom_v, change_atom_v).send(change_event_group_);
             } catch (const std::exception &err) {
                 spdlog::warn("{} {}", __PRETTY_FUNCTION__, err.what());
@@ -2108,7 +2108,7 @@ caf::message_handler TimelineActor::message_handler() {
             //
             // This is used in ShotgunDataSourceActor, for example
 
-            const UuidList media = Timeline::media();
+            const UuidList media = ContainerActor::media();
 
             // get an iterator to the uuid of the next MediaActor item that has
             // been (or will be) added to this playlist
@@ -2145,13 +2145,13 @@ caf::message_handler TimelineActor::message_handler() {
             // shenanegans thanks to async requests ... the usual stuff!!
 
             if (filter_string.empty())
-                return Timeline::media();
+                return ContainerActor::media();
 
             auto rp = make_response_promise<UuidList>();
             // share ptr to store result for each media piece (in order)
-            auto vv = std::make_shared<std::vector<Uuid>>(Timeline::media().size());
+            auto vv = std::make_shared<std::vector<Uuid>>(ContainerActor::media().size());
             // keep count of responses with this
-            auto ct                        = std::make_shared<int>(Timeline::media().size());
+            auto ct                        = std::make_shared<int>(ContainerActor::media().size());
             const auto filter_string_lower = to_lower(filter_string);
 
             auto check_deliver = [=]() mutable {
@@ -2168,7 +2168,7 @@ caf::message_handler TimelineActor::message_handler() {
             };
 
             int idx = 0;
-            for (const auto &uuid : Timeline::media()) {
+            for (const auto &uuid : ContainerActor::media()) {
                 if (!media_actors_.count(uuid)) {
                     check_deliver();
                     continue;
@@ -2329,7 +2329,7 @@ caf::message_handler TimelineActor::message_handler() {
             video_tracks_ = Timeline::item().find_all_uuid_actors(IT_VIDEO_TRACK, true);
             mail(
                 playhead::source_atom_v,
-                UuidActor(Timeline::uuid(), caf::actor_cast<caf::actor>(this)),
+                UuidActor(ContainerActor::uuid(), caf::actor_cast<caf::actor>(this)),
                 video_tracks_)
                 .request(playhead_actor, infinite)
                 .then(
@@ -2396,7 +2396,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](playlist::get_media_atom, const bool) -> result<std::vector<ContainerDetail>> {
             std::vector<caf::actor> actors;
             // only media actors..
-            for (const auto &i : Timeline::media())
+            for (const auto &i : ContainerActor::media())
                 actors.push_back(media_actors_[i]);
 
             if (not actors.empty()) {
@@ -2408,7 +2408,7 @@ caf::message_handler TimelineActor::message_handler() {
                         [=](const std::vector<ContainerDetail> details) mutable {
                             std::vector<ContainerDetail> reordered_details;
 
-                            for (const auto &i : Timeline::media()) {
+                            for (const auto &i : ContainerActor::media()) {
                                 for (const auto &ii : details) {
                                     if (ii.uuid_ == i) {
                                         reordered_details.push_back(ii);
@@ -2428,7 +2428,7 @@ caf::message_handler TimelineActor::message_handler() {
         },
 
         [=](playlist::get_media_atom, const Uuid &uuid) -> result<caf::actor> {
-            if (Timeline::contains_media(uuid))
+            if (ContainerActor::contains_media(uuid))
                 return media_actors_[uuid];
             return make_error(xstudio_error::error, "Invalid uuid");
         },
@@ -2436,7 +2436,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](playlist::get_media_atom) -> UuidActorVector {
             UuidActorVector result;
 
-            for (const auto &i : Timeline::media())
+            for (const auto &i : ContainerActor::media())
                 result.emplace_back(UuidActor(i, media_actors_[i]));
 
             return result;
@@ -2461,7 +2461,7 @@ caf::message_handler TimelineActor::message_handler() {
             const Uuid &uuid_before) -> bool {
             bool result = false;
             for (auto uuid : media_uuids) {
-                result |= Timeline::move_media(uuid, uuid_before);
+                result |= ContainerActor::move_media(uuid, uuid_before);
             }
             if (result) {
 
@@ -2470,10 +2470,10 @@ caf::message_handler TimelineActor::message_handler() {
                         .send(media_list_);
                 }
 
-                Timeline::send_changed();
+                ContainerActor::send_changed();
                 mail(event_atom_v, playlist::move_media_atom_v, media_uuids, uuid_before)
-                    .send(Timeline::event_group());
-                mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+                    .send(ContainerActor::event_group());
+                mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
                 mail(event_atom_v, change_atom_v).send(change_event_group_);
             }
             return result;
@@ -2527,11 +2527,11 @@ caf::message_handler TimelineActor::message_handler() {
             }
 
             if (not removed.empty()) {
-                mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+                mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
                 mail(event_atom_v, playlist::remove_media_atom_v, removed)
-                    .send(Timeline::event_group());
+                    .send(ContainerActor::event_group());
                 mail(event_atom_v, change_atom_v).send(change_event_group_);
-                Timeline::send_changed();
+                ContainerActor::send_changed();
             }
             return not removed.empty();
         },
@@ -2648,7 +2648,7 @@ caf::message_handler TimelineActor::message_handler() {
                 // enable history
                 anon_mail(plugin_manager::enable_atom_v, true).send(hactor.actor());
 
-                rp.deliver(UuidActor(dup.uuid(), actor));
+                //rp.deliver(UuidActor(dup.uuid(), actor));
 
             } catch (const std::exception &err) {
                 spdlog::warn("{} {}", __PRETTY_FUNCTION__, err.what());
@@ -2666,7 +2666,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](focus_atom, const UuidVector &list) {
             Timeline::set_focus_list(list);
             // both ?
-            mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+            mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
             mail(event_atom_v, change_atom_v).send(change_event_group_);
         },
 
@@ -2710,12 +2710,12 @@ caf::message_handler TimelineActor::message_handler() {
                         bool clean = false;
                         while (not clean) {
                             clean = true;
-                            for (const auto &i : Timeline::media()) {
+                            for (const auto &i : ContainerActor::media()) {
                                 auto ii = (swap.count(i) ? swap.at(i) : i);
                                 if (not amap.count(ii)) {
                                     spdlog::error(
                                         "Failed to find media in playlist {}", to_string(ii));
-                                    Timeline::remove_media(i);
+                                    ContainerActor::remove_media(i);
                                     clean = false;
                                     break;
                                 }
@@ -2723,17 +2723,17 @@ caf::message_handler TimelineActor::message_handler() {
                         }
                         // link
                         utility::UuidActorVector new_children;
-                        for (const auto &i : Timeline::media()) {
+                        for (const auto &i : ContainerActor::media()) {
                             auto ii = (swap.count(i) ? swap.at(i) : i);
                             if (ii != i) {
-                                Timeline::swap_media(i, ii);
+                                ContainerActor::swap_media(i, ii);
                             }
                             media_actors_[ii] = amap[ii];
                             monitor_media(amap[ii]);
                             new_children.push_back(UuidActor(ii, amap[ii]));
                         }
                         anon_mail(utility::add_children_atom_v, new_children).send(media_list_);
-                        set_data_value(session::mediaCountRole, int(Timeline::media().size()));
+                        set_data_value(session::mediaCountRole, int(ContainerActor::media().size()));
 
                         // for(const auto &i: actors_)
                         //     spdlog::warn("{} {}", to_string(i.first),to_string(i.second));
@@ -2748,7 +2748,7 @@ caf::message_handler TimelineActor::message_handler() {
                             media_actors_)
                             .await(
                                 [=](std::vector<bool> items) mutable {
-                                    Timeline::send_changed();
+                                    ContainerActor::send_changed();
                                     rp.deliver(true);
                                 },
                                 [=](error &err) mutable {
@@ -2796,7 +2796,7 @@ caf::message_handler TimelineActor::message_handler() {
                     if (not more.is_null())
                         changes.insert(changes.begin(), more.begin(), more.end());
 
-                    mail(event_atom_v, item_atom_v, changes, false).send(Timeline::event_group());
+                    mail(event_atom_v, item_atom_v, changes, false).send(ContainerActor::event_group());
                     anon_mail(history::log_atom_v, __sysclock_now(), changes).send(history_);
                     mail(event_atom_v, change_atom_v).send(this);*/
                     rp.deliver(changes);
@@ -2832,7 +2832,10 @@ caf::message_handler TimelineActor::message_handler() {
                             .then(
                                 [=](std::vector<JsonStore> json) mutable {
                                     JsonStore jsn;
-                                    jsn["base"]   = Timeline::serialise();
+                                    
+                                    auto base = Timeline::serialise();
+                                    base.merge(JsonStore(ContainerActor::serialise()));
+                                    jsn["base"]   = base;
                                     jsn["store"]  = meta;
                                     jsn["actors"] = {};
                                     for (const auto &j : json)
@@ -2883,10 +2886,10 @@ caf::message_handler TimelineActor::message_handler() {
             return media::MediaKeyVector();
         },
 
-        [=](playhead::get_selection_atom) -> UuidList { return UuidList{Timeline::uuid()}; },
+        [=](playhead::get_selection_atom) -> UuidList { return UuidList{ContainerActor::uuid()}; },
 
         [=](playhead::get_selection_atom, caf::actor requester) {
-            anon_mail(event_atom_v, playhead::selection_changed_atom_v, UuidList{Timeline::uuid()})
+            anon_mail(event_atom_v, playhead::selection_changed_atom_v, UuidList{ContainerActor::uuid()})
                 .send(requester);
         },
 
@@ -2946,7 +2949,7 @@ caf::message_handler TimelineActor::message_handler() {
                 timeline_importer,
                 rp,
                 caf::actor_cast<caf::actor>(playlist_),
-                UuidActor(Timeline::uuid(), actor_cast<caf::actor>(this)),
+                UuidActor(ContainerActor::uuid(), actor_cast<caf::actor>(this)),
                 path,
                 data);
             return rp;
@@ -2959,24 +2962,24 @@ caf::message_handler TimelineActor::message_handler() {
         [=](audio_mode_atom, const AudioMode am) {
             if (am != Timeline::audio_mode()) {
                 Timeline::set_audio_mode(am);
-                mail(event_atom_v, audio_mode_atom_v, am).send(Timeline::event_group());
+                mail(event_atom_v, audio_mode_atom_v, am).send(ContainerActor::event_group());
             }
         },
 
         [=](event_atom, change_atom, clip_edited_status_atom, const utility::Uuid clip_id, const int edited_status, const utility::Uuid track_id, const utility::Uuid stack_id) {
 
             // event coming from a clip via track and stack. Send it on  (to UI layer)
-            mail(event_atom_v, change_atom_v, clip_edited_status_atom_v, clip_id, edited_status, track_id, stack_id, Timeline::item().uuid()).send(Timeline::event_group());
+            mail(event_atom_v, change_atom_v, clip_edited_status_atom_v, clip_id, edited_status, track_id, stack_id, Timeline::item().uuid()).send(ContainerActor::event_group());
 
         },
     
-    };
+    }).or_else(ContainerActor::message_handler());
 }
 
 
 void TimelineActor::init() {
-    print_on_create(this, Timeline::name());
-    print_on_exit(this, Timeline::name());
+    print_on_create(this, Container::name());
+    print_on_exit(this, Container::name());
 
     // for the class hierarchy that is reflecgted in the UI we add an XStudioActor that groups all the
     // media items in this playlist. This allows us to separate from other children, namely sub-containers
@@ -3011,13 +3014,13 @@ void TimelineActor::init() {
 
     //             // if media..
     //             if (Timeline::remove_media(it->first)) {
-    //                 mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+    //                 mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
     //                 mail(
     //                     event_atom_v,
     //                     playlist::remove_media_atom_v,
     //                     UuidVector({it->first}))
-    //                     .send(Timeline::event_group());
-    //                 Timeline::send_changed();
+    //                     .send(ContainerActor::event_group());
+    //                 ContainerActor::send_changed();
     //             }
 
     //             media_actors_.erase(it);
@@ -3031,7 +3034,7 @@ void TimelineActor::init() {
     //         if (not more.is_null())
     //             jsn.insert(jsn.begin(), more.begin(), more.end());
 
-    //         mail(event_atom_v, item_atom_v, jsn, false).send(Timeline::event_group());
+    //         mail(event_atom_v, item_atom_v, jsn, false).send(ContainerActor::event_group());
     //     }
     // });
 
@@ -3055,14 +3058,14 @@ void TimelineActor::monitor_media(const caf::actor &actor) {
 
                 if (addr == it->second) {
                     // if media..
-                    if (Timeline::remove_media(it->first)) {
-                        mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+                    if (ContainerActor::remove_media(it->first)) {
+                        mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
                         mail(
                             event_atom_v,
                             playlist::remove_media_atom_v,
                             UuidVector({it->first}))
-                            .send(Timeline::event_group());
-                        Timeline::send_changed();
+                            .send(ContainerActor::event_group());
+                        ContainerActor::send_changed();
                     }
 
                     media_actors_.erase(it);
@@ -3108,7 +3111,7 @@ void TimelineActor::add_item(const UuidActor &ua) {
                                 jsn.insert(jsn.begin(), more.begin(), more.end());
 
                             mail(event_atom_v, item_atom_v, jsn, false)
-                                .send(Timeline::event_group());
+                                .send(ContainerActor::event_group());
                         }
 
                         break;
@@ -3123,8 +3126,8 @@ void TimelineActor::add_item(const UuidActor &ua) {
 void TimelineActor::add_media(caf::actor actor, const Uuid &uuid, const Uuid &before_uuid) {
 
     if (actor) {
-        if (not Timeline::contains_media(uuid)) {
-            Timeline::insert_media(uuid, before_uuid);
+        if (not ContainerActor::contains_media(uuid)) {
+            ContainerActor::insert_media(utility::UuidActor(uuid, actor), before_uuid);
             media_actors_[uuid] = actor;
             anon_mail(utility::add_children_atom_v, utility::UuidActor(uuid, actor), before_uuid).send(media_list_);
             monitor_media(actor);
@@ -3163,9 +3166,9 @@ void TimelineActor::add_media(
 
         add_media(actor, ua.uuid(), before_uuid);
         mail(event_atom_v, playlist::add_media_atom_v, UuidActorVector({ua}))
-            .send(Timeline::event_group());
-        Timeline::send_changed();
-        mail(event_atom_v, change_atom_v).send(Timeline::event_group());
+            .send(ContainerActor::event_group());
+        ContainerActor::send_changed();
+        mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
 
         // mail(event_atom_v, change_atom_v).send(change_event_group_);
 
@@ -3179,7 +3182,7 @@ void TimelineActor::add_media(
 bool TimelineActor::remove_media(caf::actor actor, const Uuid &uuid) {
     bool result = false;
 
-    if (Timeline::remove_media(uuid)) {
+    if (ContainerActor::remove_media(uuid)) {
         if (auto mit = monitor_.find(caf::actor_cast<caf::actor_addr>(actor));
             mit != std::end(monitor_)) {
             mit->second.dispose();
@@ -3196,7 +3199,7 @@ bool TimelineActor::remove_media(caf::actor actor, const Uuid &uuid) {
 void TimelineActor::on_exit() {
     for (const auto &i : item_actors_)
         send_exit(i.second, caf::exit_reason::user_shutdown);
-    XStudioActor::on_exit();
+    ContainerActor::on_exit();
 }
 
 // void TimelineActor::deliver_media_pointer(
@@ -3207,7 +3210,7 @@ void TimelineActor::on_exit() {
 //     spdlog::stopwatch sw;
 
 //     std::vector<caf::actor> actors;
-//     for (const auto &i : Timeline::media())
+//     for (const auto &i : ContainerActor::media())
 //         actors.push_back(media_actors_[i]);
 
 //     fan_out_request<policy::select_all>(actors, infinite, media::media_reference_atom_v,
@@ -3216,7 +3219,7 @@ void TimelineActor::on_exit() {
 //             [=](std::vector<std::pair<Uuid, MediaReference>> refs) mutable {
 //                 // re-order vector based on playlist order
 //                 std::vector<std::pair<Uuid, MediaReference>> ordered_refs;
-//                 for (const auto &i : Timeline::media()) {
+//                 for (const auto &i : ContainerActor::media()) {
 //                     for (const auto &ii : refs) {
 //                         const auto &[uuid, ref] = ii;
 //                         if (uuid == i) {
@@ -3269,7 +3272,7 @@ void TimelineActor::sort_by_media_display_info(
     auto sort_keys_vs_uuids = std::make_shared<std::vector<SourceAndUuid>>();
 
     int idx = 0;
-    for (const auto &i : Timeline::media()) {
+    for (const auto &i : ContainerActor::media()) {
 
         // Pro tip: because i is a reference, it's the reference that is captured in our lambda
         // below and therefore it is 'unstable' so we make a copy here and use that in the
@@ -3300,7 +3303,7 @@ void TimelineActor::sort_by_media_display_info(
                     (*sort_keys_vs_uuids)
                         .push_back(std::make_pair(sort_key, media_actor.uuid()));
 
-                    if (sort_keys_vs_uuids->size() == Timeline::media().size()) {
+                    if (sort_keys_vs_uuids->size() == ContainerActor::media().size()) {
 
                         std::sort(
                             sort_keys_vs_uuids->begin(),
@@ -3375,7 +3378,7 @@ void TimelineActor::insert_items(
                     if (not more.is_null())
                         changes.insert(changes.begin(), more.begin(), more.end());
 
-                    mail(event_atom_v, item_atom_v, changes, false).send(Timeline::event_group());
+                    mail(event_atom_v, item_atom_v, changes, false).send(ContainerActor::event_group());
                     anon_mail(history::log_atom_v, __sysclock_now(), changes).send(history_);
                     mail(event_atom_v, change_atom_v).send(this);
 
@@ -3428,7 +3431,7 @@ TimelineActor::remove_items(const int index, const int count) {
             changes.insert(changes.begin(), more.begin(), more.end());
 
         // why was this commented out ?
-        // mail(event_atom_v, item_atom_v, changes, false).send(Timeline::event_group());
+        // mail(event_atom_v, item_atom_v, changes, false).send(ContainerActor::event_group());
 
         anon_mail(history::log_atom_v, __sysclock_now(), changes).send(history_);
 

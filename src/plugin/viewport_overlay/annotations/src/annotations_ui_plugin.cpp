@@ -232,7 +232,10 @@ AnnotationsUI::AnnotationsUI(caf::actor_config &cfg, const utility::JsonStore &i
         toggle_active_hotkey_);
 }
 
-AnnotationsUI::~AnnotationsUI() { colour_pipelines_.clear(); }
+AnnotationsUI::~AnnotationsUI() { 
+    core_plugin_ = caf::actor();
+    colour_pipelines_.clear(); 
+}
 
 void AnnotationsUI::attribute_changed(const utility::Uuid &attribute_uuid, const int role) {
 

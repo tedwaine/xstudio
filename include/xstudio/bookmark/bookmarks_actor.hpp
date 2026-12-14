@@ -30,7 +30,7 @@ class BookmarksActor : public core::XStudioActor, public Bookmarks {
     caf::message_handler message_handler() override;
 
     caf::message_handler extra_message_handlers() override {
-        return Bookmarks::container_message_handler(this);
+        return Bookmarks::container_message_handler(this, true);
     }
 
     void csv_export(

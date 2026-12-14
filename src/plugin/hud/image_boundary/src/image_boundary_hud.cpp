@@ -70,7 +70,7 @@ XSTUDIO_REGISTER_PLUGIN(
     ImageBoundaryHUD::PLUGIN_UUID,
     Image Boundary HUD,
     plugin_manager::PluginFlags::PF_HEAD_UP_DISPLAY | plugin_manager::PluginFlags::PF_VIEWPORT_OVERLAY,
-    false,
+    true,
     Clement Jovet,
     Image Boundary HUD Plugin,
     1.0.0)

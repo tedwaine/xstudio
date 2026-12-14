@@ -5,7 +5,7 @@
 #include <caf/all.hpp>
 #include "xstudio/atoms.hpp"
 #include "xstudio/utility/uuid.hpp"
-#include "xstudio/utility/media_container.hpp"
+#include "xstudio/utility/container.hpp"
 #include "xstudio/core/data_tree.hpp"
 
 namespace xstudio {
