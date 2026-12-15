@@ -248,7 +248,6 @@ XsListView {
         }
 
         var idx = mediaList.indexAt(10, dropCoordY + contentY)
-        console.log("Index at dropCoordY:", idx)
         if (idx == -1 && mediaList.count) {
             dragTargetIndex = mediaList.count-1
             dragToEnd = true
@@ -266,7 +265,6 @@ XsListView {
             // the index that we are going to drop items into cannot
             // be one of the selected items. Find the nearest unselected
             // index
-            console.log(data)
             if (source == "MediaList" && mediaList.itemAtIndex(idx).isSelected) {
                 dragTargetIndex = undefined
                 dragToEnd = false
@@ -278,8 +276,6 @@ XsListView {
         } else {
             dragTargetIndex = undefined
         }
-
-        console.log("Drag target index:", dragTargetIndex)
 
         if (oldDragTarget && oldDragTarget != dragTargetIndex) {
             if (mediaList.itemAtIndex(oldDragTarget)) {

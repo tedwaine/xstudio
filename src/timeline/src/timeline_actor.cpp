@@ -1157,7 +1157,7 @@ void timeline_importer(
 
 TimelineActor::TimelineActor(
     caf::actor_config &cfg, const JsonStore &jsn, const caf::actor &playlist)
-    : xstudio::core::ContainerActor(cfg, "TimelineActor", JsonStore(jsn.at("base"))),
+    : xstudio::core::MediaContainerActor(cfg, "TimelineActor", JsonStore(jsn.at("base"))),
       Timeline(static_cast<JsonStore>(jsn["base"])),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
     Timeline::item().set_actor_addr(this);
@@ -1203,7 +1203,7 @@ TimelineActor::TimelineActor(
     const caf::actor &playlist,
     const FrameRate &rate,
     const bool with_tracks)
-    : xstudio::core::ContainerActor(cfg, "TimelineActor", name, uuid),
+    : xstudio::core::MediaContainerActor(cfg, "TimelineActor", name, uuid),
       Timeline(name, rate, uuid, this),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
 
@@ -1928,7 +1928,7 @@ caf::message_handler TimelineActor::message_handler() {
         //     return result<media::AVFrameID>(make_error(xstudio_error::error, "No media"));
         // },
 
-        [=](playlist::get_media_uuid_atom) -> UuidVector { return ContainerActor::media_vector(); },
+        [=](playlist::get_media_uuid_atom) -> UuidVector { return MediaContainerActor::media_vector(); },
 
         [=](playlist::add_media_atom atom,
             const caf::uri &path,
@@ -2104,7 +2104,7 @@ caf::message_handler TimelineActor::message_handler() {
             //
             // This is used in ShotgunDataSourceActor, for example
 
-            const UuidList media = ContainerActor::media();
+            const UuidList media = MediaContainerActor::media();
 
             // get an iterator to the uuid of the next MediaActor item that has
             // been (or will be) added to this playlist
@@ -2141,13 +2141,13 @@ caf::message_handler TimelineActor::message_handler() {
             // shenanegans thanks to async requests ... the usual stuff!!
 
             if (filter_string.empty())
-                return ContainerActor::media();
+                return MediaContainerActor::media();
 
             auto rp = make_response_promise<UuidList>();
             // share ptr to store result for each media piece (in order)
-            auto vv = std::make_shared<std::vector<Uuid>>(ContainerActor::media().size());
+            auto vv = std::make_shared<std::vector<Uuid>>(MediaContainerActor::media().size());
             // keep count of responses with this
-            auto ct                        = std::make_shared<int>(ContainerActor::media().size());
+            auto ct                        = std::make_shared<int>(MediaContainerActor::media().size());
             const auto filter_string_lower = to_lower(filter_string);
 
             auto check_deliver = [=]() mutable {
@@ -2164,7 +2164,7 @@ caf::message_handler TimelineActor::message_handler() {
             };
 
             int idx = 0;
-            for (const auto &uuid : ContainerActor::media()) {
+            for (const auto &uuid : MediaContainerActor::media()) {
                 if (!media_actors_.count(uuid)) {
                     check_deliver();
                     continue;
@@ -2339,7 +2339,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](playlist::get_media_atom, const bool) -> result<std::vector<ContainerDetail>> {
             std::vector<caf::actor> actors;
             // only media actors..
-            for (const auto &i : ContainerActor::media())
+            for (const auto &i : MediaContainerActor::media())
                 actors.push_back(media_actors_[i]);
 
             if (not actors.empty()) {
@@ -2351,7 +2351,7 @@ caf::message_handler TimelineActor::message_handler() {
                         [=](const std::vector<ContainerDetail> details) mutable {
                             std::vector<ContainerDetail> reordered_details;
 
-                            for (const auto &i : ContainerActor::media()) {
+                            for (const auto &i : MediaContainerActor::media()) {
                                 for (const auto &ii : details) {
                                     if (ii.uuid_ == i) {
                                         reordered_details.push_back(ii);
@@ -2371,7 +2371,7 @@ caf::message_handler TimelineActor::message_handler() {
         },
 
         [=](playlist::get_media_atom, const Uuid &uuid) -> result<caf::actor> {
-            if (ContainerActor::contains_media(uuid))
+            if (MediaContainerActor::contains_media(uuid))
                 return media_actors_[uuid];
             return make_error(xstudio_error::error, "Invalid uuid");
         },
@@ -2379,7 +2379,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](playlist::get_media_atom) -> UuidActorVector {
             UuidActorVector result;
 
-            for (const auto &i : ContainerActor::media())
+            for (const auto &i : MediaContainerActor::media())
                 result.emplace_back(UuidActor(i, media_actors_[i]));
 
             return result;
@@ -2402,15 +2402,9 @@ caf::message_handler TimelineActor::message_handler() {
             const Uuid &uuid_before) -> bool {
             bool result = false;
             for (auto uuid : media_uuids) {
-                result |= ContainerActor::move_media(uuid, uuid_before);
+                result |= MediaContainerActor::move_media(uuid, uuid_before);
             }
             if (result) {
-
-                for (const auto &uuid: media_uuids) {
-                    anon_mail(utility::move_children_atom_v, uuid, uuid_before)
-                        .send(ContainerActor::media_list_actor().actor());
-                }
-
                 ContainerActor::send_changed();
                 mail(event_atom_v, playlist::move_media_atom_v, media_uuids, uuid_before)
                     .send(ContainerActor::event_group());
@@ -2635,7 +2629,7 @@ caf::message_handler TimelineActor::message_handler() {
                 }
             }
             media_actors_.clear();
-            anon_mail(utility::remove_children_atom_v, old_children).send(ContainerActor::media_list_actor().actor());
+            anon_mail(utility::remove_children_atom_v, old_children).send(MediaContainerActor::media_list_actor().actor());
 
             playlist_ = caf::actor_cast<actor_addr>(playlist);
 
@@ -2651,12 +2645,12 @@ caf::message_handler TimelineActor::message_handler() {
                         bool clean = false;
                         while (not clean) {
                             clean = true;
-                            for (const auto &i : ContainerActor::media()) {
+                            for (const auto &i : MediaContainerActor::media()) {
                                 auto ii = (swap.count(i) ? swap.at(i) : i);
                                 if (not amap.count(ii)) {
                                     spdlog::error(
                                         "Failed to find media in playlist {}", to_string(ii));
-                                    ContainerActor::remove_media(i);
+                                    MediaContainerActor::remove_media(i);
                                     clean = false;
                                     break;
                                 }
@@ -2664,17 +2658,17 @@ caf::message_handler TimelineActor::message_handler() {
                         }
                         // link
                         utility::UuidActorVector new_children;
-                        for (const auto &i : ContainerActor::media()) {
+                        for (const auto &i : MediaContainerActor::media()) {
                             auto ii = (swap.count(i) ? swap.at(i) : i);
                             if (ii != i) {
-                                ContainerActor::swap_media(i, ii);
+                                MediaContainerActor::swap_media(i, ii);
                             }
                             media_actors_[ii] = amap[ii];
                             monitor_media(amap[ii]);
                             new_children.push_back(UuidActor(ii, amap[ii]));
                         }
-                        anon_mail(utility::add_children_atom_v, new_children).send(ContainerActor::media_list_actor().actor());
-                        set_data_value(session::mediaCountRole, int(ContainerActor::media().size()));
+                        anon_mail(utility::add_children_atom_v, new_children).send(MediaContainerActor::media_list_actor().actor());
+                        set_data_value(session::mediaCountRole, int(MediaContainerActor::media().size()));
 
                         // for(const auto &i: actors_)
                         //     spdlog::warn("{} {}", to_string(i.first),to_string(i.second));
@@ -2914,7 +2908,7 @@ caf::message_handler TimelineActor::message_handler() {
 
         },
     
-    }).or_else(ContainerActor::message_handler());
+    }).or_else(MediaContainerActor::message_handler());
 }
 
 
@@ -2922,7 +2916,7 @@ void TimelineActor::init() {
     print_on_create(this, Container::name());
     print_on_exit(this, Container::name());
 
-    ContainerActor::init_media_list();
+    MediaContainerActor::init_media_list();
     ContainerActor::init_playheads<playhead::PlayheadActor, playhead::PlayheadSelectionActor>(
         "Timeline Playhead", "TimelinePlayheadSelectionActor", playhead::GLOBAL_AUDIO);
 
@@ -2989,7 +2983,7 @@ void TimelineActor::monitor_media(const caf::actor &actor) {
 
                 if (addr == it->second) {
                     // if media..
-                    if (ContainerActor::remove_media(it->first)) {
+                    if (MediaContainerActor::remove_media(it->first)) {
                         mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
                         mail(
                             event_atom_v,
@@ -3057,8 +3051,8 @@ void TimelineActor::add_item(const UuidActor &ua) {
 void TimelineActor::add_media(caf::actor actor, const Uuid &uuid, const Uuid &before_uuid) {
 
     if (actor) {
-        if (not ContainerActor::contains_media(uuid)) {
-            ContainerActor::insert_media(utility::UuidActor(uuid, actor), before_uuid);
+        if (not MediaContainerActor::contains_media(uuid)) {
+            MediaContainerActor::insert_media(utility::UuidActor(uuid, actor), before_uuid);
             media_actors_[uuid] = actor;
             monitor_media(actor);
         }
@@ -3112,7 +3106,7 @@ void TimelineActor::add_media(
 bool TimelineActor::remove_media(caf::actor actor, const Uuid &uuid) {
     bool result = false;
 
-    if (ContainerActor::remove_media(uuid)) {
+    if (MediaContainerActor::remove_media(uuid)) {
         if (auto mit = monitor_.find(caf::actor_cast<caf::actor_addr>(actor));
             mit != std::end(monitor_)) {
             mit->second.dispose();
@@ -3140,7 +3134,7 @@ void TimelineActor::on_exit() {
 //     spdlog::stopwatch sw;
 
 //     std::vector<caf::actor> actors;
-//     for (const auto &i : ContainerActor::media())
+//     for (const auto &i : MediaContainerActor::media())
 //         actors.push_back(media_actors_[i]);
 
 //     fan_out_request<policy::select_all>(actors, infinite, media::media_reference_atom_v,
@@ -3149,7 +3143,7 @@ void TimelineActor::on_exit() {
 //             [=](std::vector<std::pair<Uuid, MediaReference>> refs) mutable {
 //                 // re-order vector based on playlist order
 //                 std::vector<std::pair<Uuid, MediaReference>> ordered_refs;
-//                 for (const auto &i : ContainerActor::media()) {
+//                 for (const auto &i : MediaContainerActor::media()) {
 //                     for (const auto &ii : refs) {
 //                         const auto &[uuid, ref] = ii;
 //                         if (uuid == i) {
@@ -3202,7 +3196,7 @@ void TimelineActor::sort_by_media_display_info(
     auto sort_keys_vs_uuids = std::make_shared<std::vector<SourceAndUuid>>();
 
     int idx = 0;
-    for (const auto &i : ContainerActor::media()) {
+    for (const auto &i : MediaContainerActor::media()) {
 
         // Pro tip: because i is a reference, it's the reference that is captured in our lambda
         // below and therefore it is 'unstable' so we make a copy here and use that in the
@@ -3233,7 +3227,7 @@ void TimelineActor::sort_by_media_display_info(
                     (*sort_keys_vs_uuids)
                         .push_back(std::make_pair(sort_key, media_actor.uuid()));
 
-                    if (sort_keys_vs_uuids->size() == ContainerActor::media().size()) {
+                    if (sort_keys_vs_uuids->size() == MediaContainerActor::media().size()) {
 
                         std::sort(
                             sort_keys_vs_uuids->begin(),

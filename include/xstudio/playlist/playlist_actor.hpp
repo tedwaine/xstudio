@@ -7,7 +7,7 @@
 #include "xstudio/playlist/playlist.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
-#include "xstudio/core/container_actor.hpp"
+#include "xstudio/core/media_container_actor.hpp"
 
 namespace xstudio {
 
@@ -17,7 +17,7 @@ namespace utility {
 
 namespace playlist {
 
-    class PlaylistActor : public core::ContainerActor, Playlist {
+    class PlaylistActor : public core::MediaContainerActor, Playlist {
       public:
         PlaylistActor(
             caf::actor_config &cfg,

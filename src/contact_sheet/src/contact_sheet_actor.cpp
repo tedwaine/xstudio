@@ -54,8 +54,10 @@ void ContactSheetActor::init() {
         },
 
         [=](playlist::get_playhead_atom) -> UuidActor {
+
             if (playhead_)
                 return playhead_;
+
             auto uuid  = utility::Uuid::generate();
             auto actor = spawn<playhead::PlayheadActor>(
                 std::string("Contact Sheet Playhead"),
@@ -99,18 +101,22 @@ void ContactSheetActor::init() {
             return playhead_;
         },
         [=](utility::event_atom, utility::change_atom) {
-            if (!playhead_)
-                return;
-            mail(playlist::get_media_atom_v)
-                .request(caf::actor_cast<caf::actor>(this), infinite)
-                .then(
-                    [=](const UuidActorVector &media) mutable {
-                        anon_mail(playhead::source_atom_v, media).send(playhead_.actor());
-                    },
-                    [=](caf::error &err) {
-                        log_caf_error(err);
-                    });
+            playhead_created();
         }};
+}
+
+void ContactSheetActor::playhead_created() {
+    if (!playhead())
+        return;
+    mail(playlist::get_media_atom_v)
+        .request(caf::actor_cast<caf::actor>(this), infinite)
+        .then(
+            [=](const UuidActorVector &media) mutable {
+                anon_mail(playhead::source_atom_v, media).send(playhead());
+            },
+            [=](caf::error &err) {
+                log_caf_error(err);
+            });
 }
 
 namespace {

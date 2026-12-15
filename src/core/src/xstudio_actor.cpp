@@ -111,6 +111,8 @@ void XStudioActor::child_moved(const Uuid &child_id, const Uuid &before_child_id
                 children_.insert(children_.begin() + before_cidx, to_move);
             }
         }
+        full_tree_state_.move_node(cidx, before_cidx == -1 ? (int)children_.size() : before_cidx);
+
         children_changed();
         // notify down the tree that a child has been moved
         mail(
@@ -178,17 +180,17 @@ caf::message_handler XStudioActor::private_message_handler() {
             int cindex = child_index(current_sender());
             if (cindex < 0) return;
 
+            index_in_tree.insert(index_in_tree.begin(), cindex);
 
             {
                 ObjectDataTree * node = full_tree_state_.get_node_in_tree(index_in_tree);
                 if (!node) {
-                    std::cerr << "DODGY 3\n";
+                    spdlog::warn("Attempted to move node in a null parent: {}", child_id);
                 } else {
                     node->move_node(child_id, before_child_id);
                 }
             }
 
-            index_in_tree.insert(index_in_tree.begin(), cindex);
             mail(event_atom_v, move_children_atom_v, index_in_tree, child_id, before_child_id).send(properties_events_group_);
 
         },
@@ -205,7 +207,7 @@ caf::message_handler XStudioActor::private_message_handler() {
                 index_in_tree.insert(index_in_tree.begin(), cindex);
                 ObjectDataTree * node = full_tree_state_.get_node_in_tree(index_in_tree);
                 if (!node) {
-                    std::cerr << "DODGY 2\n";
+                    spdlog::warn("Attempted to remove node from a null parent: {}", removed_index);
                 } else {
                     node->remove_node(removed_index);
                 }
@@ -375,7 +377,7 @@ caf::message_handler XStudioActor::private_message_handler() {
                 // update our local copy
                 ObjectDataTree * node = full_tree_state_.get_node_in_tree(index_in_tree);
                 if (!node) {
-                    spdlog::warn("Attempted to insert node into a null parent");
+                    spdlog::warn("Attempted to insert node into a null parent : {}", key);
                 } else {
                     node->set_data_value(key, value);
                 }

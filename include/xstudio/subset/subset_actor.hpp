@@ -6,10 +6,10 @@
 #include "xstudio/utility/json_store.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/json_store/json_store_handler.hpp"
-#include "xstudio/core/container_actor.hpp"
+#include "xstudio/core/media_container_actor.hpp"
 
 namespace xstudio::subset {
-class SubsetActor : public xstudio::core::ContainerActor {
+class SubsetActor : public xstudio::core::MediaContainerActor {
   public:
     SubsetActor(caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist);
     SubsetActor(
@@ -52,7 +52,5 @@ class SubsetActor : public xstudio::core::ContainerActor {
     caf::behavior behavior_;
     caf::actor_addr playlist_;
     caf::actor change_event_group_;
-    utility::UuidActorMap actors_;
-
 };
 } // namespace xstudio::subset

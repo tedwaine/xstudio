@@ -19,17 +19,18 @@ enum AudioPath { GLOBAL_AUDIO, INDEPENDENT_AUDIO, NO_AUDIO };
 
 class PlayheadActor : public core::XStudioActor, public PlayheadBase {
   public:
-    // Constructor for special 'offscreen only' playhead that doesn't need
-    // to connect to the UI to function
-    PlayheadActor(caf::actor_config &cfg, const std::string &name);
+
+    PlayheadActor(
+        caf::actor_config &cfg,
+        const utility::JsonStore &jsn,
+        const caf::actor &playlist_selection = caf::actor());
 
     PlayheadActor(
         caf::actor_config &cfg,
         const std::string &name,
-        const AudioPath,
-        caf::actor playlist_selection   = caf::actor(),
-        const utility::Uuid uuid        = utility::Uuid::generate(),
-        caf::actor_addr parent_playlist = caf::actor_addr());
+        const utility::Uuid &uuid = utility::Uuid(),
+        const caf::actor &playlist_selection = caf::actor());
+
 
     virtual ~PlayheadActor() override = default;
 

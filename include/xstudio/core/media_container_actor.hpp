@@ -1,0 +1,61 @@
+#pragma once
+
+#include "xstudio/core/container_actor.hpp"
+
+namespace xstudio::core {
+
+class MediaContainerActor : public ContainerActor {
+  public:
+    MediaContainerActor(
+        caf::actor_config &cfg,
+        const std::string &type,
+        const std::string &name,
+        const utility::Uuid &uuid = utility::Uuid::generate());
+    MediaContainerActor(
+        caf::actor_config &cfg, const std::string &type, const utility::JsonStore &jsn);
+
+    ~MediaContainerActor() override = default;
+
+    caf::message_handler message_handler() override;
+
+  protected:
+  
+    [[nodiscard]] bool no_media() const { return media_.empty(); }
+    [[nodiscard]] size_t num_media_items() const { return media_.size(); }
+    [[nodiscard]] utility::UuidList media() const;
+    [[nodiscard]] const utility::UuidActorVector &media_items() const { return media_; }
+    [[nodiscard]] std::vector<caf::actor> media_actors() const;
+    [[nodiscard]] utility::UuidActor get_media(const utility::Uuid &uuid) const;
+    void init_media_list();
+    const utility::UuidActor &media_list_actor() const { return media_list_node_; }
+    void insert_media(
+        const utility::UuidActor &media,
+        const utility::Uuid &uuid_before = utility::Uuid());
+    bool remove_media(const utility::Uuid &uuid);
+    bool move_media(
+        const utility::Uuid &uuid,
+        const utility::Uuid &uuid_before = utility::Uuid());
+    bool swap_media(const utility::Uuid &from, const utility::Uuid &to);
+    utility::Uuid next_media(const utility::Uuid &uuid);
+    [[nodiscard]] utility::UuidVector media_vector() const;
+    [[nodiscard]] bool contains_media(const utility::Uuid &uuid) const;
+    void clear_media() { media_.clear(); }
+
+    void make_playhead_selection(const utility::JsonStore &value = utility::JsonStore());
+
+    // override this to get a callback when the playhead has been created
+    virtual void playhead_created() {}
+
+    const caf::actor &selection_actor() const { return selection_actor_; }
+
+    utility::UuidActor playhead_;
+    utility::JsonStore playhead_serialisation_;
+    caf::actor selection_actor_;
+
+  private:
+
+    utility::UuidActorVector media_;
+    utility::UuidActor media_list_node_;
+};
+
+} // namespace xstudio::core

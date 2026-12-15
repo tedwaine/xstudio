@@ -117,10 +117,14 @@ utility::UuidVector to_uuid_vector(const utility::UuidActorVector &v) {
 
 } // namespace
 
+REGISTER_SESSION_OBJECT(PlayheadActor, Playlist, "")
 
-PlayheadActor::PlayheadActor(caf::actor_config &cfg, const std::string &name)
+PlayheadActor::PlayheadActor(caf::actor_config &cfg,
+        const std::string &name,
+        const utility::Uuid &uuid,
+        const caf::actor &playlist_selection)
     : core::XStudioActor(cfg, "PlayheadActor", name),
-      PlayheadBase(name, std::move(utility::Uuid::generate())),
+      PlayheadBase(name, uuid),
       offscreen_only_(true),
       audio_path_(NO_AUDIO) {
 
@@ -132,15 +136,12 @@ PlayheadActor::PlayheadActor(caf::actor_config &cfg, const std::string &name)
 
 PlayheadActor::PlayheadActor(
     caf::actor_config &cfg,
-    const std::string &name,
-    const AudioPath audio_path,
-    caf::actor playlist_selection,
-    const utility::Uuid uuid,
-    caf::actor_addr parent_playlist)
-    : core::XStudioActor(cfg, "PlayheadActor", name, uuid),
-      PlayheadBase(name, uuid),
-      parent_playlist_(std::move(parent_playlist)),
-      audio_path_(audio_path) {
+    const utility::JsonStore &jsn,
+    const caf::actor &playlist_selection)
+    : core::XStudioActor(cfg, "PlayheadActor", jsn["name"].get<std::string>(), jsn["uuid"].get<utility::Uuid>()),
+      PlayheadBase(jsn["name"].get<std::string>(), jsn["uuid"].get<utility::Uuid>()),
+      playlist_selection_(playlist_selection),
+      audio_path_(jsn.contains("audio_path") ? static_cast<AudioPath>(jsn["audio_path"].get<int>()) : NO_AUDIO) {
 
     set_data_value(session::typeRole, "Playhead");
     init();
@@ -204,7 +205,7 @@ void PlayheadActor::init() {
     // ensure we have a source and a child playhead, due to many messages
     // delagated to the child playhead
     empty_clip_ = utility::UuidActor(utility::Uuid::generate(), spawn<media::MediaActor>());
-    link_to(empty_clip_.actor());
+    //link_to(empty_clip_.actor());
     make_child_playhead(empty_clip_);
     switch_key_playhead(0);
 
@@ -308,6 +309,8 @@ caf::message_handler PlayheadActor::message_handler() {
         [=](utility::get_event_group_atom) -> caf::actor { return event_group_; },
 
         [=](utility::parent_atom) -> caf::actor_addr { return parent_playlist_; },
+
+        [=](utility::parent_atom, const caf::actor &playlist_selection) { parent_playlist_ = caf::actor_cast<caf::actor_addr>(playlist_selection); },
 
         [=](actual_playback_rate_atom atom) {
             return mail(atom).delegate(hero_sub_playhead_.actor());
