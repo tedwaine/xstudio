@@ -20,6 +20,10 @@ class MediaContainerActor : public ContainerActor {
 
   protected:
   
+    void on_exit() override;
+
+    utility::JsonStore serialise() override;
+
     [[nodiscard]] bool no_media() const { return media_.empty(); }
     [[nodiscard]] size_t num_media_items() const { return media_.size(); }
     [[nodiscard]] utility::UuidList media() const;
@@ -31,6 +35,10 @@ class MediaContainerActor : public ContainerActor {
     void insert_media(
         const utility::UuidActor &media,
         const utility::Uuid &uuid_before = utility::Uuid());
+    void insert_media(
+        const utility::UuidActorVector &media,
+        const utility::Uuid &uuid_before = utility::Uuid());
+
     bool remove_media(const utility::Uuid &uuid);
     bool move_media(
         const utility::Uuid &uuid,
@@ -46,11 +54,13 @@ class MediaContainerActor : public ContainerActor {
     // override this to get a callback when the playhead has been created
     virtual void playhead_created() {}
 
-    const caf::actor &selection_actor() const { return selection_actor_; }
+    const caf::actor &selection_actor() const { return selection_actor_.actor(); }
+    const caf::actor &playhead() const { return playhead_.actor(); }
 
     utility::UuidActor playhead_;
     utility::JsonStore playhead_serialisation_;
-    caf::actor selection_actor_;
+    utility::UuidActor selection_actor_;
+    caf::actor change_event_group_;
 
   private:
 

@@ -46,11 +46,7 @@ class SubsetActor : public xstudio::core::MediaContainerActor {
     bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
 
     std::map<caf::actor_addr, caf::disposable> monitor_;
-
-
-
-    caf::behavior behavior_;
     caf::actor_addr playlist_;
-    caf::actor change_event_group_;
+    
 };
 } // namespace xstudio::subset

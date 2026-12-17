@@ -14,6 +14,7 @@ using namespace std::chrono_literals;
 using namespace xstudio::utility;
 using namespace xstudio::playlist;
 using namespace xstudio::bookmark;
+using namespace xstudio::core;
 using namespace xstudio;
 
 using namespace caf;

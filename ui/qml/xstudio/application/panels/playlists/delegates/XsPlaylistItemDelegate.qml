@@ -21,6 +21,10 @@ XsPlaylistItemBase {
     property var subItemsModelIndex: modelIndex
     property var subItemsCount: subItemsModel.count
 
+    onSubItemsCountChanged: {
+        console.log("Sub items count changed: " + subItemsCount)
+    }
+
     /* Here we have a model to iterate over the contents of the playlist (if
         any) such as subsets, timelines, dividers etc */
     DelegateModel {
@@ -32,8 +36,9 @@ XsPlaylistItemBase {
         // we use the main session data model
         model: playlistsModelData
 
-        // Containers (Subset, ContactSheet, Divider etc.) are grouped under row=1, column=0 in the playlists model.
-        rootIndex: playlistsModelData.index(1, 0, subItemsModelIndex)
+        // Containers (Subset, ContactSheet, Divider etc.) are grouped under row=2, column=0 in the playlists model.
+        // row 0 is the playlist selection actor, 1 is the media list, 2 is the set of containers (Subset, ContactSheet, Divider etc.)
+        rootIndex: playlistsModelData.index(2, 0, subItemsModelIndex)
 
         delegate: Item {
             id: pitem

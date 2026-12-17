@@ -28,9 +28,15 @@ class PlayheadActor : public core::XStudioActor, public PlayheadBase {
     PlayheadActor(
         caf::actor_config &cfg,
         const std::string &name,
-        const utility::Uuid &uuid = utility::Uuid(),
+        const utility::Uuid &uuid = utility::Uuid::generate(),
         const caf::actor &playlist_selection = caf::actor());
 
+    PlayheadActor(
+        caf::actor_config &cfg,
+        const std::string &name,
+        const AudioPath audio_path,
+        const utility::Uuid &uuid = utility::Uuid::generate(),
+        const caf::actor &playlist_selection = caf::actor());
 
     virtual ~PlayheadActor() override = default;
 

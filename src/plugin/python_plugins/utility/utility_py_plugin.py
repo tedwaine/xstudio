@@ -119,7 +119,7 @@ class UtilityPythonPlugin(PluginBase):
     def __object_uuid_to_container_uuid(containers, items_uuids):
         return [item.uuid for item in containers if item.uuid in items_uuids]
 
-    def remove_session_items(self, *args):
+    def remove_session_items(self, object_uuids):
         """Remove session items based on their UUIDs. Items
         can be playlists, subsets, contact sheets, timelines etc.
 
@@ -127,9 +127,8 @@ class UtilityPythonPlugin(PluginBase):
         on playlists
 
         Args:
-            session_items_uuids (list): List of UUIDs of session items to remove.
+            object_uuids (list(Uuid)): List of UUIDs of session items to remove.
         """
-        object_uuids = [a for a in args]
         container_uuids = self.__object_uuid_to_container_uuid(
             self.connection.api.session.containers,
             object_uuids)
@@ -141,6 +140,8 @@ class UtilityPythonPlugin(PluginBase):
             container_uuids = self.__object_uuid_to_container_uuid(
                 p.containers,
                 object_uuids)
+            print("Container UUIDs to be removed: ", p.containers[0].uuid, "Object UUIDs: ", object_uuids)
+
             for uuid in container_uuids:
                 p.remove_container(uuid)
 
@@ -195,17 +196,13 @@ class UtilityPythonPlugin(PluginBase):
 
         return True            
 
-    def set_viewed_container(self, actor):
+    def set_viewed_container(self, container_uuid):
         """Set the viewed container in the backend."""
-        uuid = self.connection.request_receive(actor, uuid_atom())[0]
-        cont = Container(self.connection, actor, uuid)
-        self.connection.api.session.viewed_container = cont
+        self.connection.api.session.viewed_container = container_uuid
 
-    def set_inspected_container(self, actor):
+    def set_inspected_container(self, container_uuid):
         """Set the inspected container in the backend."""
-        uuid = self.connection.request_receive(actor, uuid_atom())[0]
-        cont = Container(self.connection, actor, uuid)
-        self.connection.api.session.inspected_container = cont
+        self.connection.api.session.inspected_container = container_uuid
 
     def load_media(self, media_urls):
         """Load media files into the session."""
@@ -440,19 +437,53 @@ class UtilityPythonPlugin(PluginBase):
     def add_playlist_child(self, target_uuid, container_type, name):
         target_playlist = None
         before=Uuid()
+        into_playlist = False
+        j = 0
         for playlist in self.connection.api.session.playlists:
             if playlist.uuid == target_uuid:
                 target_playlist = playlist
+                if j < len(self.connection.api.session.playlists) - 1:
+                    before = self.connection.api.session.playlists[j + 1].uuid
                 break
+            j += 1
             for i in range(len(playlist.containers)):
                 if playlist.containers[i].uuid == target_uuid:
                     target_playlist = playlist
                     if i < len(playlist.containers) - 1:
                         before = playlist.containers[i + 1].uuid
+                    into_playlist = True
                     break
         if not target_playlist:
-            raise RuntimeError(f"Playlist with UUID {playlist_uuid} not found.")
-        target_playlist.create_child_container(name=name, container_type=container_type, before=before)
+            raise RuntimeError(f"Playlist with UUID {target_uuid} not found.")
+        if container_type == "ContainerDivider" and not into_playlist:
+            self.connection.api.session.create_divider(name, before=before)
+        else:
+            target_playlist.create_child_container(name=name, container_type=container_type, before=before)
+
+    def jump_to_media_frame(self, media_uuid, frame, frame_from_timecode):
+
+        # check current viewed container first
+        target_container = None
+        m = self.connection.api.session.viewed_container.media
+        for media in m:
+            if media.uuid == media_uuid:
+                target_container = self.connection.api.session.viewed_container
+                break
+        if not target_container:
+            for c in self.connection.api.session.containers:
+                for media in c.media:
+                    if media.uuid == media_uuid:
+                        target_container = c
+                        break
+                if target_container:
+                    break
+        if not target_container:
+            raise RuntimeError(f"Media with UUID {media_uuid} not found in any container.")
+
+        if self.connection.api.session.viewed_container != target_container:
+            self.connection.api.session.viewed_container = target_container
+        target_container.playhead_selection.set_selection([media_uuid])
+        self.connection.api.app.active_viewport.playhead.position = int(frame)
 
 
 def create_plugin_instance(connection):

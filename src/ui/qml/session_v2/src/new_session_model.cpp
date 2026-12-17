@@ -185,6 +185,7 @@ namespace {
             return json_to_qvariant(std::any_cast<const nlohmann::json &>(a));
         if (a.type() == typeid(thumbnail::ThumbnailBufferPtr)) {
             const auto &buf = std::any_cast<const thumbnail::ThumbnailBufferPtr &>(a);
+            std::cerr << "Creating QImage from thumbnail buffer..." << std::endl;
             return QImage(
                     (uchar *)&(buf->data()[0]),
                     buf->width(),
@@ -401,7 +402,7 @@ caf::message_handler UIDataModel::core_message_handler() {
             }
 
             if (child_id != *(root_->get_data_value<utility::Uuid>(session::uuidRole))) {
-                return;
+                // return;
             }
 
             QModelIndex parent_index = QModelIndex();
@@ -414,7 +415,7 @@ caf::message_handler UIDataModel::core_message_handler() {
             // must announce that same row, not num_rows+1 (which is out of bounds and
             // leaves views unable to resolve the new index).
             ObjectDataTree * node = const_cast<ObjectDataTree *>(UIDataModel::node_from_index(parent_index));
-            
+            std::cerr << "Inserting child at index: " << insertion_index << " row count: " << rowCount(parent_index) << std::endl;
             beginInsertRows(parent_index, insertion_index, insertion_index);
             if (node) {
                 auto cd = __child_data->deep_copy(node);
@@ -422,6 +423,16 @@ caf::message_handler UIDataModel::core_message_handler() {
                 node->insert_node(cd, insertion_index);
             }
             endInsertRows();
+
+            std::string nm2;
+            nn = __child_data->get_data_value<std::string>(session::nameRole);
+            if (nn) {
+                nm2 = *nn;
+            }
+
+            std::cerr << "Inserting child at index: " << insertion_index << " row count: " << rowCount(parent_index) <<  " into " << nm
+            << " at node " << nm2 << std::endl;
+
             emit lengthChanged();
             
 
@@ -1156,8 +1167,10 @@ bool BookmarksFilterModel::filterAcceptsRow(
         break;
 
     case 0:
-    default:
+    default: {
+        qDebug() << "Current media: " << current_media_ << " Owner: " << owner;
         result = (current_media_ == owner);
+        }
         break;
     }
 

@@ -15,6 +15,8 @@ using namespace xstudio::playhead;
 using namespace xstudio::media;
 using namespace caf;
 
+REGISTER_SESSION_OBJECT(PlayheadSelectionActor, PlayheadSelection, "")
+
 PlayheadSelectionActor::PlayheadSelectionActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor monitored_playlist)
     : core::XStudioActor(cfg, "PlayheadSelectionActor"),
@@ -31,7 +33,7 @@ PlayheadSelectionActor::PlayheadSelectionActor(
 }
 
 PlayheadSelectionActor::PlayheadSelectionActor(
-    caf::actor_config &cfg, const std::string &name, caf::actor monitored_playlist)
+    caf::actor_config &cfg, const std::string &name, const utility::Uuid &, caf::actor monitored_playlist)
     : core::XStudioActor(cfg, "PlayheadSelectionActor", name),
       PlayheadSelection(name, "PlayheadSelection"),
       playlist_(std::move(monitored_playlist)) {
@@ -71,6 +73,25 @@ caf::message_handler PlayheadSelectionActor::message_handler() {
                     [=](error &err) mutable {
                         log_caf_error(err, spdlog::level::err);
                     });
+        },
+
+        [=](broadcast::join_broadcast_atom, caf::actor subscriber) {
+            // this will usually be a playhead that wants to subscribe to selection changes
+            mail(broadcast::join_broadcast_atom_v, subscriber).request(
+                PlayheadSelection::event_group(), infinite).then(
+                    [=](const bool) {
+
+                        // re-broadcast the current selection to the new subscriber
+                        auto tmp = std::vector<caf::actor>();
+                        for (const auto &i : PlayheadSelection::items_vec())
+                            tmp.push_back(source_actors_[i]);
+                        mail(utility::event_atom_v, playhead::source_atom_v, tmp).send(PlayheadSelection::event_group());
+
+                    },
+                    [=](error &err) {
+                        log_caf_error(err);
+                    }
+                );
         },
 
         [=](media_hook::gather_media_sources_atom) {

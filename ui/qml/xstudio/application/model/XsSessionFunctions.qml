@@ -195,7 +195,7 @@ Item {
 
     function addDivider(new_name, button) {
         if (button == "Add") {
-            theSessionData.createDivider(new_name)
+            addPlaylistChild(new_name, "ContainerDivider")
         }
     }
 

@@ -16,7 +16,7 @@ class PlayheadSelectionActor : public core::XStudioActor, private PlayheadSelect
     PlayheadSelectionActor(
         caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist);
     PlayheadSelectionActor(
-        caf::actor_config &cfg, const std::string &name, caf::actor playlist);
+        caf::actor_config &cfg, const std::string &name, const utility::Uuid &uuid, caf::actor playlist);
     virtual ~PlayheadSelectionActor() = default;
 
     [[nodiscard]] const char *name() const override { return NAME.c_str(); }

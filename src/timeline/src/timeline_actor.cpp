@@ -67,13 +67,7 @@ caf::actor TimelineActor::deserialise(const JsonStore &value, const bool replace
             }
         }
     } else if (value.at("base").at("container").at("type") == "PlayheadSelection") {
-        ContainerActor::init_playheads<
-            playhead::PlayheadActor,
-            playhead::PlayheadSelectionActor>(
-            "Timeline Playhead",
-            "TimelinePlayheadSelectionActor",
-            playhead::GLOBAL_AUDIO,
-            static_cast<JsonStore>(value));
+        make_playhead_selection(static_cast<JsonStore>(value));
     }
 
     return actor;
@@ -1157,7 +1151,7 @@ void timeline_importer(
 
 TimelineActor::TimelineActor(
     caf::actor_config &cfg, const JsonStore &jsn, const caf::actor &playlist)
-    : xstudio::core::MediaContainerActor(cfg, "TimelineActor", JsonStore(jsn.at("base"))),
+    : xstudio::core::MediaContainerActor(cfg, "TimelineActor", jsn),
       Timeline(static_cast<JsonStore>(jsn["base"])),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
     Timeline::item().set_actor_addr(this);
@@ -1166,10 +1160,6 @@ TimelineActor::TimelineActor(
     if (playlist)
         anon_mail(playhead::source_atom_v, playlist, UuidUuidMap()).send(this);
 
-    if (jsn.contains("playhead")) {
-        set_playhead_serialisation(jsn["playhead"]);
-    }
-
     jsn_handler_ = json_store::JsonStoreHandler(
         dynamic_cast<caf::event_based_actor *>(this),
         ContainerActor::event_group(),
@@ -1177,6 +1167,14 @@ TimelineActor::TimelineActor(
         not jsn.count("store") or jsn["store"].is_null()
             ? JsonStore()
             : static_cast<JsonStore>(jsn["store"]));
+
+    // this links the media list from the playlist to this subset actor
+    const auto &media_list = jsn["base"]["media"];
+    utility::UuidVector media_uuids;
+    for (const auto &m : media_list) {
+        media_uuids.push_back(utility::Uuid(m.get<std::string>()));
+    }
+    anon_mail(playhead::source_atom_v, playlist, media_uuids).send(this);
 
     for (const auto &[key, value] : jsn["actors"].items()) {
         try {
@@ -2609,6 +2607,65 @@ caf::message_handler TimelineActor::message_handler() {
             return caf::actor_cast<caf::actor>(playlist_);
         },
 
+        // first time set-up on deserialization - we have a list of media IDs,
+        // we fetch the media from the parent playlist and link it to the timeline
+        [=](playhead::source_atom,
+            caf::actor playlist,
+            const UuidVector &timeline_media) -> result<bool> {
+
+                std::cerr << "OIOI " << timeline_media.size() << std::endl;
+                for (const auto &uuid : timeline_media)
+                    std::cerr << "Timeline media: " << to_string(uuid) << std::endl;
+            
+
+            auto rp = make_response_promise<bool>();
+            mail(playlist::get_media_atom_v)
+                .request(playlist, infinite)
+                .then(
+                    [=](const std::vector<UuidActor> &parent_playlist_media) mutable {
+
+                        std::cerr << "PLOMP " << to_string(playlist) << " " << parent_playlist_media.size() << std::endl;
+                        utility::UuidActorVector new_children;
+                        UuidUuidMap swap;
+                        for (const auto &i : parent_playlist_media) {
+                            std::cerr << "playlist media: " << to_string(i.uuid()) << std::endl;
+                            if (std::find(timeline_media.begin(), timeline_media.end(), i.uuid()) == timeline_media.end())
+                                continue;
+                            media_actors_[i] = i.actor();
+                            swap[i.uuid()] = i.uuid();
+                            monitor_media(i.actor());
+                            new_children.push_back(i);
+                        }
+                        std::cerr << "dgsd " << parent_playlist_media.size() << " " << new_children.size() << std::endl;
+                        MediaContainerActor::insert_media(new_children);
+
+                        // for(const auto &i: actors_)
+                        //     spdlog::warn("{} {}", to_string(i.first),to_string(i.second));
+
+                        // timeline has only one child, the stack (we hope)
+                        // relink all clips..
+                        fan_out_request<policy::select_all>(
+                            map_value_to_vec(item_actors_),
+                            infinite,
+                            playhead::source_atom_v,
+                            swap,
+                            media_actors_)
+                            .await(
+                                [=](std::vector<bool> items) mutable {
+                                    ContainerActor::send_changed();
+                                    rp.deliver(true);
+                                },
+                                [=](error &err) mutable {
+                                    log_caf_error(err, spdlog::level::warn, Timeline::item().name());
+                                    rp.deliver(false);
+                                });
+                    },
+                    [=](error &err) mutable { rp.deliver(std::move(err)); });
+
+            return rp;
+
+        },
+
         // set source (playlist), triggers relinking
         [=](playhead::source_atom,
             caf::actor playlist,
@@ -2754,50 +2811,26 @@ caf::message_handler TimelineActor::message_handler() {
         },
 
         [=](serialise_atom) -> result<JsonStore> {
+
             std::vector actors = map_value_to_vec(item_actors_);
-            actors.push_back(ContainerActor::selection_actor());
             auto rp = make_response_promise<JsonStore>();
 
             // get json.
-            mail(json_store::get_json_atom_v, "")
-                .request(jsn_handler_.json_actor(), infinite)
+            fan_out_request<policy::select_all>(actors, infinite, serialise_atom_v)
                 .then(
-                    [=](const JsonStore &meta) mutable {
-                        fan_out_request<policy::select_all>(actors, infinite, serialise_atom_v)
-                            .then(
-                                [=](std::vector<JsonStore> json) mutable {
-                                    JsonStore jsn;
-                                    
-                                    auto base = Timeline::serialise();
-                                    base.merge(JsonStore(ContainerActor::serialise()));
-                                    jsn["base"]   = base;
-                                    jsn["store"]  = meta;
-                                    jsn["actors"] = {};
-                                    for (const auto &j : json)
-                                        jsn["actors"][static_cast<std::string>(
-                                            j["base"]["container"]["uuid"])] = j;
-                                    if (playhead_) {
-                                        mail(serialise_atom_v)
-                                            .request(playhead_.actor(), infinite)
-                                            .then(
-                                                [=](const JsonStore &playhead_state) mutable {
-                                                    playhead_serialisation_ = playhead_state;
-                                                    jsn["playhead"]         = playhead_state;
-                                                    rp.deliver(jsn);
-                                                },
-                                                [=](caf::error &err) mutable {
-                                                    log_caf_error(err);
-                                                    rp.deliver(jsn);
-                                                });
+                    [=](std::vector<JsonStore> json) mutable {
 
-                                    } else {
-                                        if (!playhead_serialisation_.is_null()) {
-                                            jsn["playhead"] = playhead_serialisation_;
-                                        }
-                                        rp.deliver(jsn);
-                                    }
-                                },
-                                [=](error &err) mutable { rp.deliver(std::move(err)); });
+                        // awkward merging of base information from MediaContainerActor and Timeline
+                        // A new file format can resolve this
+                        JsonStore jsn = MediaContainerActor::serialise();                                    
+                        auto base_extra = Timeline::serialise();
+                        base_extra.merge(jsn["base"]);
+                        jsn["base"]   = base_extra;
+                        jsn["actors"] = {};
+                        for (const auto &j : json)
+                            jsn["actors"][static_cast<std::string>(
+                                j["base"]["container"]["uuid"])] = j;
+                        rp.deliver(jsn);
                     },
                     [=](error &err) mutable { rp.deliver(std::move(err)); });
 
@@ -2835,7 +2868,7 @@ caf::message_handler TimelineActor::message_handler() {
         [=](playlist::select_media_atom atom, const UuidList &media_uuids) {
             // returns bool
             return mail(atom, media_uuids)
-                .delegate(ContainerActor::selection_actor());
+                .delegate(MediaContainerActor::selection_actor());
         },
 
         [=](playlist::select_media_atom) {},
@@ -2917,11 +2950,6 @@ void TimelineActor::init() {
     print_on_exit(this, Container::name());
 
     MediaContainerActor::init_media_list();
-    ContainerActor::init_playheads<playhead::PlayheadActor, playhead::PlayheadSelectionActor>(
-        "Timeline Playhead", "TimelinePlayheadSelectionActor", playhead::GLOBAL_AUDIO);
-
-    change_event_group_ = spawn<broadcast::BroadcastActor>(this);
-    link_to(change_event_group_);
 
     history_uuid_ = Uuid::generate();
     history_      = spawn<history::HistoryMapActor<sys_time_point, JsonStore>>(history_uuid_);
@@ -3937,7 +3965,7 @@ void TimelineActor::duplicate_playhead(caf::actor duplicated_timeline) {
         }
 
         auto selection = request_receive<utility::UuidList>(
-            *sys, ContainerActor::selection_actor(), playhead::get_selection_atom_v);
+            *sys, MediaContainerActor::selection_actor(), playhead::get_selection_atom_v);
 
         request_receive<bool>(
             *sys, duplicated_timeline, playlist::select_media_atom_v, selection);
@@ -3947,21 +3975,19 @@ void TimelineActor::duplicate_playhead(caf::actor duplicated_timeline) {
     }
 }
 
-void TimelineActor::initialise_playhead(
-    const UuidActor &playhead, caf::typed_response_promise<UuidActor> rp) {
+void TimelineActor::playhead_created() {
+
     video_tracks_ = Timeline::item().find_all_uuid_actors(IT_VIDEO_TRACK, true);
     mail(
         playhead::source_atom_v,
         UuidActor(ContainerActor::uuid(), caf::actor_cast<caf::actor>(this)),
         video_tracks_)
-        .request(playhead.actor(), infinite)
+        .request(MediaContainerActor::playhead(), infinite)
         .then(
             [=](bool) mutable {
-                ContainerActor::initialise_playhead(playhead, rp);
             },
             [=](caf::error &err) mutable {
                 log_caf_error(err);
-                ContainerActor::initialise_playhead(playhead, rp);
             });
 }
 

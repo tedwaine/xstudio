@@ -4,6 +4,7 @@ import QtQuick
 
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import QuickFuture 1.0
 
 import xstudio.qml.bookmarks 1.0
 
@@ -78,14 +79,14 @@ Item{
                 Layout.preferredHeight: parent.height
                 imgSrc: "qrc:/icons/chevron_right.svg"
                 imageDiv.rotation: 180
-                enabled: list.count && currentOnScreenMediaData.values.actorUuidRole ? bookmarkFilterModel.previousBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.actorUuidRole).valid : false
+                enabled: list.count && currentOnScreenMediaData.values.uuidRole ? bookmarkFilterModel.previousBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.uuidRole).valid : false
                 onClicked: {
-                    let ind = bookmarkFilterModel.previousBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.actorUuidRole)
+                    let ind = bookmarkFilterModel.previousBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.uuidRole)
                     if(ind.valid) {
                         let sind = bookmarkFilterModel.mapToSource(ind)
-                        let owner = sind.model.get(sind, "ownerRole")
-                        let start = sind.model.get(sind, "startFrameRole")
-                        let frameFrom = sind.model.get(sind, "frameFromTimecodeRole")
+                        let owner = sind.model.getData(sind, "ownerRole")
+                        let start = sind.model.getData(sind, "startFrameRole")
+                        let frameFrom = sind.model.getData(sind, "frameFromTimecodeRole")
                         jumpToNote(owner, start, frameFrom)
                     }
                 }
@@ -99,14 +100,14 @@ Item{
                 Layout.preferredWidth: btnWidth
                 Layout.preferredHeight: parent.height
                 imgSrc: "qrc:/icons/chevron_right.svg"
-                enabled: list.count && currentOnScreenMediaData.values.actorUuidRole ? bookmarkFilterModel.nextBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.actorUuidRole).valid : false
+                enabled: list.count && currentOnScreenMediaData.values.uuidRole ? bookmarkFilterModel.nextBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.uuidRole).valid : false
                 onClicked: {
-                    let ind = bookmarkFilterModel.nextBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.actorUuidRole)
+                    let ind = bookmarkFilterModel.nextBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.uuidRole)
                     if(ind.valid) {
                         let sind = bookmarkFilterModel.mapToSource(ind)
-                        let owner = sind.model.get(sind, "ownerRole")
-                        let start = sind.model.get(sind, "startFrameRole")
-                        let frameFrom = sind.model.get(sind, "frameFromTimecodeRole")
+                        let owner = sind.model.getData(sind, "ownerRole")
+                        let start = sind.model.getData(sind, "startFrameRole")
+                        let frameFrom = sind.model.getData(sind, "frameFromTimecodeRole")
                         jumpToNote(owner, start, frameFrom)
                     }
                 }
@@ -159,61 +160,18 @@ Item{
     }
 
     function jumpToNote(owner, frame, frameFromTimeCode) {
-        
-        var media_idx = theSessionData.searchRecursive(owner, "actorUuidRole", viewportCurrentMediaContainerIndex)
 
-        if(!media_idx.valid) {
-            // media for note isn't in current playhead.
-            // find it...
-            media_idx = theSessionData.searchRecursive(owner, "actorUuidRole")
-            if(media_idx.valid) {
-                var playist = theSessionData.getPlaylistIndex(media_idx)
-                viewportCurrentMediaContainerIndex = playist
-            }
-        }
+        // FIXME - still needs to work in timeline mode
 
-        // user has clicked on the 'Go to frame'.
-        if (theSessionData.get(viewportCurrentMediaContainerIndex, "typeRole") == "Timeline") {
-            // if we are seeking to a note within a timeline, need some different
-            // logic here.
-            if (media_idx.valid) {
-
-                let frames = theSessionData.mediaFrameToTimelineFrames(
-                    viewportCurrentMediaContainerIndex,
-                    media_idx,
-                    frameFromTimeCode,
-                    true // skip disabled clips
-                    )
-
-                if(frames.length) {
-
-                    // set the frame to the first timeline frame that shows
-                    // this note
-                    currentPlayhead.logicalFrame = frames[0]
-
-                    // now, if we can, we want to select the corresponding
-                    // clip too
-                    let c = theSessionData.getTimelineClipIndexes(viewportCurrentMediaContainerIndex, media_idx);
-                    if (c.length) {
-                        theSessionData.makeTimelineSelection(viewportCurrentMediaContainerIndex, [c[0]]);
-                    }
-
-                    return
-                }
-            }
-
-        }
-
-        // FIXME
-        theSessionData.putMediaOnScreen(owner)
-
-        // wait 100ms before setting playhead frame, because it might take
-        // a moment for the 'currentPlayheadData' to connect to a playhead
-        // if the playhead has changed (if we're jumping to a new playlist)
-        callbackTimer.setTimeout(function(frame) { return function() {
-            currentPlayhead.logicalFrame = frame
-            }}(frame), 100);
+        Future.promise(
+            helpers.pythonAsyncCallback("UtilityPythonPlugin", "jump_to_media_frame", {'media_uuid': owner, 'frame': frame, 'frame_from_timecode': frameFromTimeCode})
+            ).then(function(result) {
+        },
+        function(__rr) {
+            console.log("Error jumping to media frame: " + __rr)
+        })
     }
+
 
     Rectangle{
 
@@ -243,7 +201,7 @@ Item{
                     width: list.listItemWidth
                     height: list.listItemHeight
                     listItemSpacing: list.listItemSpacing
-                    isActive: currentPlayhead.mediaFrame >= startFrameRole && currentPlayhead.mediaFrame <= endFrameRole && currentOnScreenMediaData.values.actorUuidRole == ownerRole
+                    isActive: currentPlayhead.mediaFrame >= startFrameRole && currentPlayhead.mediaFrame <= endFrameRole && currentOnScreenMediaData.values.uuidRole == ownerRole
                 }
             }
 
@@ -287,6 +245,11 @@ Item{
         if(idx.valid) {
             bookmarkModel.removeRows(idx.row, 1, idx.parent)
         }
+    }
+
+    property var foo: currentPlayhead.mediaUuid
+    onFooChanged: {
+        console.log("Foo changed: ", foo)
     }
 
     XsBookmarksFilterModelNew {

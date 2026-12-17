@@ -335,8 +335,12 @@ Item{
 
         }
 
+        console.log("New selected item: ", new_selected_item, item_uuids)
+
+        let args = {}
+        args['object_uuids'] = item_uuids
         Future.promise(
-            helpers.pythonAsyncCallback("UtilityPythonPlugin", "remove_session_items", item_uuids)
+            helpers.pythonAsyncCallback("UtilityPythonPlugin", "remove_session_items", args)
         ).then(function(result) {
         },
 	    function(__rr) {

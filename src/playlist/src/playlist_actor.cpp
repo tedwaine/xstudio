@@ -237,15 +237,12 @@ void blocking_loader_other(
 
 PlaylistActor::PlaylistActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, const caf::actor &session)
-    : core::MediaContainerActor(cfg, "Playlist", JsonStore(jsn.at("base"))),
+    : core::MediaContainerActor(cfg, "Playlist", jsn),
       Playlist(JsonStore(jsn.at("base"))),
       session_(caf::actor_cast<caf::actor_addr>(session)) {
     // deserialize actors..
     // and inject into maps..
 
-    if (jsn.contains("playhead")) {
-        set_playhead_serialisation(jsn["playhead"]);
-    }
 
     // media needs to exist before we can deserialise containers.
     spdlog::stopwatch sw;
@@ -259,7 +256,7 @@ PlaylistActor::PlaylistActor(
         
         if (value.at("base").at("container").at("type") == "PlayheadSelection") {
 
-            ContainerActor::make_playhead_selection(static_cast<utility::JsonStore>(value));
+            MediaContainerActor::make_playhead_selection(static_cast<utility::JsonStore>(value));
 
         } else if (value.at("base").at("container").at("type") == "Media") {
             media_json_data[key] = &value;
@@ -299,7 +296,6 @@ PlaylistActor::PlaylistActor(
     }
 
     set_data_value(session::expandedRole, Playlist::expanded());
-
 
     // The legacy 'container_tree' contains information about container order and flags.
     const auto &container_tree = jsn["base"]["container_tree"]["children"];
@@ -863,6 +859,7 @@ caf::message_handler PlaylistActor::message_handler() {
             const std::string &type,
             const std::string &name,
             const utility::Uuid &uuid_before) -> result<utility::UuidUuidActor> {
+                
             // try insert as requested, but add to end if it fails.
             auto rp    = make_response_promise<utility::UuidUuidActor>();
             const auto uuid = utility::Uuid::generate();
@@ -1844,31 +1841,10 @@ caf::message_handler PlaylistActor::message_handler() {
         // handle child change events.
         [=](utility::event_atom, utility::name_atom, const std::string & /*name*/) {},
 
-        [=](utility::serialise_atom) -> result<JsonStore> {
+        [=](utility::serialise_atom) {
 
-            auto rp = make_response_promise<JsonStore>();
-
-            // this awkward step is needed to retain the legacy serialisation where the order and flag colour
-            // of children is written to /base/playlists/children
-            mail(serialise_atom_v, ContainerActor::container_actors()).request(caf::actor_cast<caf::actor>(this), infinite).then(
-                [=](const utility::JsonStore playlist_tree) mutable {
-
-                    mail(serialise_atom_v, utility::Uuid()).request(caf::actor_cast<caf::actor>(this), infinite).then(
-                        [=](utility::JsonStore playlist_serialisation) mutable {
-
-                            playlist_serialisation["base"]["container_tree"]["children"] = playlist_tree;
-
-                            rp.deliver(std::move(playlist_serialisation));
-                        },
-                        [=](error &err) mutable {
-                            rp.deliver(std::move(err));
-                        });
-                },
-                [=](error &err) mutable {
-                    rp.deliver(std::move(err));
-                });
-
-            return rp;
+            // runs the message handler immediately below
+            return mail(serialise_atom_v, utility::Uuid()).delegate(caf::actor_cast<caf::actor>(this));
 
         },
 
@@ -1876,89 +1852,64 @@ caf::message_handler PlaylistActor::message_handler() {
             const utility::Uuid only_this_container) -> result<JsonStore> {
             auto rp = make_response_promise<JsonStore>();
 
-            mail(json_store::get_json_atom_v, "")
-                .request(caf::actor_cast<caf::actor>(this), infinite)
-                .then(
-                    [=](const JsonStore &meta) mutable {
+            // first step we serialise the container tree to maintain legacy order information
+            mail(serialise_atom_v, serialise_atom_v).request(caf::actor_cast<caf::actor>(this), infinite).then(
+                [=](const utility::JsonStore container_tree) mutable {
 
-                        auto clients = MediaContainerActor::media_actors();
+                    auto clients = MediaContainerActor::media_actors();
 
-                        for (const auto &i : ContainerActor::containers()) {
-                            if ((only_this_container.is_null() ||
-                                only_this_container == i.uuid())) {
-                                clients.push_back(i.actor());
-                            }
+                    for (const auto &i : ContainerActor::containers()) {
+                        if ((only_this_container.is_null() ||
+                            only_this_container == i.uuid())) {
+                            clients.push_back(i.actor());
                         }
-                        clients.push_back(ContainerActor::selection_actor());
+                    }
 
-                        if (not clients.empty()) {
+                    if (not clients.empty()) {
 
-                            fan_out_request<policy::select_all>(
-                                clients, infinite, serialise_atom_v)
-                                .then(
-                                    [=](std::vector<JsonStore> json) mutable {
+                        fan_out_request<policy::select_all>(
+                            clients, infinite, serialise_atom_v)
+                            .then(
+                                [=](std::vector<JsonStore> container_serialisations) mutable {
 
-                                        JsonStore jsn;
-                                        jsn["store"]  = meta;
-                                        auto base = utility::JsonStore(ContainerActor::serialise());
-                                        base.merge(Playlist::serialise());
-                                        jsn["base"] = base;
-                                        /*jsn["base"]["container_tree"] =
-                                            serialise_legacy_container_order(
-                                                Playlist::name(),
-                                                Playlist::type(),
-                                                ContainerActor::uuid(),
-                                                legacy_container_records());*/
-                                        jsn["actors"] = {};
-                                        for (const auto &j : json) {
-                                            if (j.is_null())
-                                                continue;
-                                            jsn["actors"][static_cast<std::string>(
-                                                j["base"]["container"]["uuid"])] = j;
-                                        }
-                                        
-                                        if (playhead_) {
-                                            mail(utility::serialise_atom_v)
-                                                .request(playhead_.actor(), infinite)
-                                                .then(
-                                                    [=](const utility::JsonStore
-                                                            &playhead_state) mutable {
-                                                        playhead_serialisation_ =
-                                                            playhead_state;
-                                                        jsn["playhead"] = playhead_state;
-                                                        rp.deliver(jsn);
-                                                    },
-                                                    [=](caf::error &err) mutable {
-                                                        log_caf_error(err);
-                                                        rp.deliver(jsn);
-                                                    });
+                                    JsonStore jsn = MediaContainerActor::serialise();
+                                    JsonStore base = jsn["base"];
+                                    base.merge(Playlist::serialise());
+                                    jsn["base"] = base;                                    
+                                    jsn["base"]["container_tree"] = container_tree;
 
-                                        } else {
-                                            if (!playhead_serialisation_.is_null()) {
-                                                jsn["playhead"] = playhead_serialisation_;
-                                            }
-                                            rp.deliver(jsn);
-                                        }
-                                    },
-                                    [=](error &err) mutable { rp.deliver(std::move(err)); });
+                                    for (const auto &j : container_serialisations) {
+                                        if (j.is_null())
+                                            continue;
+                                        jsn["actors"][static_cast<std::string>(
+                                            j["base"]["container"]["uuid"])] = j;
+                                    }
+                                    rp.deliver(jsn);
+                                    
+                                },
+                                [=](error &err) mutable { 
+                                    spdlog::error("Error serialising playlist: {}", to_string(err));
+                                    rp.deliver(std::move(err)); 
+                                });
 
-                        } else {
-                            JsonStore jsn;
-                            jsn["store"]  = meta;
-                            jsn["base"]   = Playlist::serialise();
-                            /*jsn["base"]["container_tree"] =
-                                serialise_legacy_container_order(
-                                    Playlist::name(),
-                                    Playlist::type(),
-                                    ContainerActor::uuid(),
-                                    legacy_container_records());*/
-                            jsn["actors"] = {};
-                            rp.deliver(jsn);
-                        }
-                    },
-                    [=](error &err) mutable { rp.deliver(std::move(err)); });
+                    } else {
 
+                        JsonStore jsn = MediaContainerActor::serialise();
+                        JsonStore base = jsn["base"];
+                        base.merge(Playlist::serialise());
+                        jsn["base"] = base;
+                        jsn["actors"] = {};
+                        rp.deliver(jsn);
+
+                    }
+                },
+                [=](error &err) mutable { 
+                    spdlog::error("Error serialising playlist(2): {}", to_string(err));
+                    rp.deliver(std::move(err)); 
+                }
+            );
             return rp;
+
         }}).or_else(MediaContainerActor::message_handler());
 }
 
@@ -1968,20 +1919,14 @@ void PlaylistActor::init() {
     print_on_exit(this, static_cast<const utility::Container &>(*this));
 
     MediaContainerActor::init_media_list();
-    ContainerActor::init_playheads<playhead::PlayheadActor, playhead::PlayheadSelectionActor>(
-        Container::name() + " Playhead",
-        Container::name() + " SelectionActor",
-        playhead::GLOBAL_AUDIO);
 
     // ContainerActor::event_group() =
     // system().groups().get_local(to_string(actor_cast<caf::actor>(this)));//system().groups().anonymous();
-    change_event_group_ = spawn<broadcast::BroadcastActor>(this);
-    link_to(change_event_group_);
 
     playlist_broadcast_ = spawn<broadcast::BroadcastActor>(this);
 
     join_broadcast(
-        caf::actor_cast<caf::event_based_actor *>(ContainerActor::selection_actor()),
+        caf::actor_cast<caf::event_based_actor *>(MediaContainerActor::selection_actor()),
         playlist_broadcast_);
 
     global_prefs_actor_ = caf::actor();
@@ -2000,17 +1945,15 @@ void PlaylistActor::init() {
     // set_default_handler(skip);
 }
 
-void PlaylistActor::initialise_playhead(
-    const UuidActor &playhead, caf::typed_response_promise<UuidActor> rp) {
-    ContainerActor::initialise_playhead(playhead, rp);
+void PlaylistActor::playhead_created() {
 
     mail(playhead::get_selection_atom_v)
-        .request(ContainerActor::selection_actor(), infinite)
+        .request(MediaContainerActor::selection_actor(), infinite)
         .then(
             [=](const UuidList &selection) {
                 if (selection.empty()) {
                     anon_mail(playlist::select_media_atom_v, utility::UuidVector())
-                        .send(ContainerActor::selection_actor());
+                        .send(MediaContainerActor::selection_actor());
                 }
             },
             [=](error &err) mutable { log_caf_error(err); });

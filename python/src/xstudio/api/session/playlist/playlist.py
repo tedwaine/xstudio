@@ -385,6 +385,7 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         if not isinstance(before, Uuid):
             before = before.uuid
 
+        print ((self.remote, create_session_object_atom(), container_type, name, before))
         result = self.connection.request_receive(self.remote, create_session_object_atom(), container_type, name, before)
         if container_type == "Subset":
             return Subset(self.connection, result[1])

@@ -31,9 +31,6 @@ namespace playlist {
 
         ~PlaylistActor() override = default;
 
-        void initialise_playhead(
-            const utility::UuidActor &playhead,
-            caf::typed_response_promise<utility::UuidActor> rp) override;
         //[[nodiscard]] const char *name() const override { return NAME.c_str(); }
 
         static caf::message_handler default_event_handler();
@@ -49,6 +46,8 @@ namespace playlist {
             return notification_.message_handler(this, core::ContainerActor::event_group())
                 .or_else(utility::NotificationHandler::default_event_handler());
         }
+
+        void playhead_created() override;
 
         void add_media(
             utility::UuidActor &ua,
@@ -95,7 +94,6 @@ namespace playlist {
         utility::NotificationHandler notification_;
 
         caf::actor_addr session_;
-        caf::actor change_event_group_;
         caf::actor global_prefs_actor_;
 
         std::set<utility::Uuid> dividers_;

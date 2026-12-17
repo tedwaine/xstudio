@@ -28,7 +28,7 @@ public:
 
     caf::message_handler message_handler() override;
 
-    utility::JsonStore serialise();
+    virtual utility::JsonStore serialise();
 
     void on_exit() override;
 

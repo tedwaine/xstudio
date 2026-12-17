@@ -9,6 +9,7 @@ endif()
 
 SET(LINK_DEPS
 	xstudio::utility
+	xstudio::core
 	xstudio::media
 	xstudio::playhead
 	CAF::core

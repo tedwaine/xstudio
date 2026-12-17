@@ -65,11 +65,23 @@ void XStudioActor::add_child(const UuidActor &child, const Uuid & before) {
     children_changed();
 
     // join the child'd property events broadcast group and get back its full state
-    scoped_actor sys(system());
-    auto child_data = request_receive<ObjectDataTreePtr>(*sys, child, property_atom_v, caf::actor_cast<caf::actor>(this));
-    full_tree_state_.insert_node(child_data->deep_copy(), insert_index);
-    mail(event_atom_v, add_children_atom_v, std::vector<int>{}, insert_index, child_data, *get_data_value<utility::Uuid>(session::uuidRole),
-        get_name(full_tree_state_)).send(properties_events_group_);
+    try {
+        scoped_actor sys(system());
+        auto child_data = request_receive<ObjectDataTreePtr>(*sys, child, property_atom_v, caf::actor_cast<caf::actor>(this));
+
+        if (get_name(full_tree_state_) == "Playlist 1 (Playlist)") {
+
+            std::cerr << "ADDING " << get_name(*child_data) << " to " << get_name(full_tree_state_) << " at " << insert_index << std::endl;
+
+        }
+
+        full_tree_state_.insert_node(child_data->deep_copy(), insert_index);
+        mail(event_atom_v, add_children_atom_v, std::vector<int>{}, insert_index, child_data, *get_data_value<utility::Uuid>(session::uuidRole),
+            get_name(full_tree_state_)).send(properties_events_group_);
+    } catch (std::exception & err) {
+        std::cerr << "Error adding child: " << err.what() << " in " << get_name(full_tree_state_) << std::endl;
+
+    }
 
 }
 

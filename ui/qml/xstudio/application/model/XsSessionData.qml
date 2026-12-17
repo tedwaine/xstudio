@@ -119,13 +119,13 @@ Item {
         onCurrentIndexChanged: {
                         // set the viewed container in the backend
             var py_args = {
-                    "actor": playlistsModelData.getData(currentIndex, "actorRole")
+                    "container_uuid": playlistsModelData.getData(currentIndex, "uuidRole")
                 }
             Future.promise(
                 helpers.pythonAsyncCallback("UtilityPythonPlugin", "set_inspected_container", py_args)
             ).then(function(result) {
             },
-	        function() {
+	        function(__rr) {
                 console.log("ERROR", __rr)
 	        })
 

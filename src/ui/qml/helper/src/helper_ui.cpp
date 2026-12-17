@@ -763,6 +763,7 @@ ImagePainter::ImagePainter(QQuickItem *parent) : QQuickPaintedItem(parent) {}
 
 void ImagePainter::paint(QPainter *painter) {
 
+    qDebug() << "Painting image..." << image_;
     if (image_.isNull())
         return;
 

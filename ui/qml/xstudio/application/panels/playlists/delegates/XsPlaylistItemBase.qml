@@ -285,7 +285,7 @@ Item {
 
             // set the viewed container in the backend
             var py_args = {
-                    "actor": playlistsModelData.getData(modelIndex, "actorRole")
+                    "container_uuid": playlistsModelData.getData(modelIndex, "uuidRole")
                 }
             Future.promise(
                 helpers.pythonAsyncCallback("UtilityPythonPlugin", "set_viewed_container", py_args)

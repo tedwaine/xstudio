@@ -117,7 +117,7 @@ utility::UuidVector to_uuid_vector(const utility::UuidActorVector &v) {
 
 } // namespace
 
-REGISTER_SESSION_OBJECT(PlayheadActor, Playlist, "")
+REGISTER_SESSION_OBJECT(PlayheadActor, Playhead, "")
 
 PlayheadActor::PlayheadActor(caf::actor_config &cfg,
         const std::string &name,
@@ -125,8 +125,9 @@ PlayheadActor::PlayheadActor(caf::actor_config &cfg,
         const caf::actor &playlist_selection)
     : core::XStudioActor(cfg, "PlayheadActor", name),
       PlayheadBase(name, uuid),
-      offscreen_only_(true),
-      audio_path_(NO_AUDIO) {
+      playlist_selection_(playlist_selection),
+      offscreen_only_(false),
+      audio_path_(GLOBAL_AUDIO) {
 
     set_data_value(session::typeRole, "Playhead");
     set_data_value(session::uuidRole, PlayheadBase::uuid());
@@ -154,6 +155,25 @@ PlayheadActor::PlayheadActor(
 
     make_source_menu_model();
 }
+
+PlayheadActor::PlayheadActor(
+    caf::actor_config &cfg,
+    const std::string &name,
+    const AudioPath audio_path,
+    const utility::Uuid &uuid,
+    const caf::actor &playlist_selection)
+    : core::XStudioActor(cfg, "PlayheadActor", name),
+      PlayheadBase(name, uuid),
+      offscreen_only_(true),
+      audio_path_(audio_path),
+      playlist_selection_(playlist_selection) {
+
+    set_data_value(session::typeRole, "Playhead");
+    set_data_value(session::uuidRole, PlayheadBase::uuid());
+    init();
+    set_parent_actor_addr(actor_cast<caf::actor_addr>(this));
+}
+
 
 void PlayheadActor::on_exit() {
     parent_actor_exiting();
@@ -218,6 +238,8 @@ void PlayheadActor::init() {
         system().registry().template get<caf::actor>(global_playhead_events_actor);
 
     pre_reader_ = system().registry().template get<caf::actor>(media_reader_registry);
+
+    mail(broadcast::join_broadcast_atom_v, caf::actor_cast<caf::actor>(this)).send(playlist_selection_);
 
     // set_default_handler(
     //     [this](caf::scheduled_actor *, caf::message &msg) -> caf::skippable_result {
@@ -3099,6 +3121,8 @@ void PlayheadActor::hotkey_pressed(
          active_viewports_.find(context) == active_viewports_.end())) {
         return;
     }
+
+    std::cerr << "Hotkey pressed: " << to_string(hotkey_uuid) << " in context: " << context << " window: " << window << std::endl;
 
     if (hotkey_uuid == move_selection_down_hotkey_) {
 

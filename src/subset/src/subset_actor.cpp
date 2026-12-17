@@ -19,31 +19,17 @@ using namespace xstudio::playlist;
 
 SubsetActor::SubsetActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist)
-    : core::MediaContainerActor(cfg, "Subset", static_cast<JsonStore>(jsn["base"])),
+    : core::MediaContainerActor(cfg, "Subset", jsn),
       playlist_(caf::actor_cast<actor_addr>(playlist)) {
 
     // this links the media list from the playlist to this subset actor
     const auto &media_list = jsn["base"]["media"];
-    std::cerr << "media_list " << media_list.dump() << std::endl;
     utility::UuidVector media_uuids;
     for (const auto &m : media_list) {
         media_uuids.push_back(utility::Uuid(m.get<std::string>()));
     }
     anon_mail(playhead::source_atom_v, playlist, media_uuids).send(this);
 
-    if (jsn.contains("playhead")) {
-        set_playhead_serialisation(jsn["playhead"]);
-    }
-
-    if (jsn.contains("selection_actor")) {
-        ContainerActor::init_playheads<
-            playhead::PlayheadActor,
-            playhead::PlayheadSelectionActor>(
-            "Subset Playhead",
-            "SubsetPlayheadSelectionActor",
-            playhead::GLOBAL_AUDIO,
-            static_cast<utility::JsonStore>(jsn["selection_actor"]));
-    }
 
     // need to scan playlist to relink our media..
     init();
@@ -116,20 +102,18 @@ caf::message_handler SubsetActor::message_handler() {
     return caf::message_handler(
         [=](xstudio::broadcast::broadcast_down_atom, const caf::actor_addr &) {},
 
-        [=](get_change_event_group_atom) -> caf::actor { return change_event_group_; },
-
         [=](session::media_rate_atom atom) {
             return mail(atom).delegate(caf::actor_cast<caf::actor>(playlist_));
         },
 
         [=](playhead::get_selection_atom atom) {
             // returns UuidList
-            return mail(atom).delegate(ContainerActor::selection_actor());
+            return mail(atom).delegate(MediaContainerActor::selection_actor());
         },
 
         [=](playlist::select_media_atom atom, const UuidList &media_uuids) {
             // returns bool
-            return mail(atom, media_uuids).delegate(ContainerActor::selection_actor());
+            return mail(atom, media_uuids).delegate(MediaContainerActor::selection_actor());
         },
 
         [=](duplicate_atom) -> result<UuidActor> {
@@ -256,7 +240,7 @@ caf::message_handler SubsetActor::message_handler() {
             }
             ContainerActor::send_changed();
 
-            anon_mail(playhead::source_atom_v, swap).send(ContainerActor::selection_actor());
+            anon_mail(playhead::source_atom_v, swap).send(MediaContainerActor::selection_actor());
 
             // this is a bit of a hack ... we do this to force a ContactSheet
             // to tell its Playhead that the media it should be showing has
@@ -770,48 +754,8 @@ caf::message_handler SubsetActor::message_handler() {
                 .delegate(caf::actor_cast<caf::actor>(playlist_));
         },
 
-        [=](utility::serialise_atom) -> result<JsonStore> {
-            auto rp = make_response_promise<JsonStore>();
-            JsonStore j;
-            j["base"] = SubsetActor::serialise();
-
-            mail(json_store::get_json_atom_v, "")
-                .request(caf::actor_cast<caf::actor>(this), infinite)
-                .then([=](const JsonStore &meta) mutable {
-                    j["store"] = meta;
-                    mail(utility::serialise_atom_v)
-                        .request(ContainerActor::selection_actor(), infinite)
-                        .then(
-                            [=](const utility::JsonStore &selection_state) mutable {
-                                j["selection_actor"] = selection_state;
-                                if (playhead_) {
-                                    mail(utility::serialise_atom_v)
-                                        .request(playhead_.actor(), infinite)
-                                        .then(
-                                            [=](const utility::JsonStore
-                                                    &playhead_state) mutable {
-                                                playhead_serialisation_ = playhead_state;
-                                                j["playhead"]           = playhead_state;
-                                                rp.deliver(j);
-                                            },
-                                            [=](caf::error &err) mutable {
-                                                log_caf_error(err);
-                                                rp.deliver(j);
-                                            });
-
-                                } else {
-                                    if (!playhead_serialisation_.is_null()) {
-                                        j["playhead"] = playhead_serialisation_;
-                                    }
-                                    rp.deliver(j);
-                                }
-                            },
-                            [=](caf::error &err) mutable {
-                                log_caf_error(err);
-                                rp.deliver(j);
-                            });
-                });
-            return rp;
+        [=](utility::serialise_atom) -> JsonStore {
+            return MediaContainerActor::serialise();
         }).or_else(MediaContainerActor::message_handler());
 }
 
@@ -821,11 +765,6 @@ void SubsetActor::init() {
     print_on_exit(this, *this);
 
     MediaContainerActor::init_media_list();
-    ContainerActor::init_playheads<playhead::PlayheadActor, playhead::PlayheadSelectionActor>(
-        "Subset Playhead", "SubsetPlayheadSelectionActor", playhead::GLOBAL_AUDIO);
-
-    change_event_group_ = spawn<broadcast::BroadcastActor>(this);
-    link_to(change_event_group_);
 
 }
 
@@ -948,7 +887,7 @@ void SubsetActor::duplicate_children(caf::actor duplicated_subset) {
         }
 
         auto selection = request_receive<utility::UuidList>(
-            *sys, ContainerActor::selection_actor(), playhead::get_selection_atom_v);
+            *sys, MediaContainerActor::selection_actor(), playhead::get_selection_atom_v);
 
         request_receive<bool>(
             *sys, duplicated_subset, playlist::select_media_atom_v, selection);

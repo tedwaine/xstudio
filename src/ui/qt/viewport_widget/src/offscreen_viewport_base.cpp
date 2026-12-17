@@ -770,6 +770,8 @@ thumbnail::ThumbnailBufferPtr OffscreenViewportBase::renderToThumbnail(
 
     media_reader::ImageBufPtr image = xstudio_viewport_->get_onscreen_image();
 
+    std::cerr << "Rendering to thumbnail, image: " << to_string(image.frame_id().key()) << std::endl;
+
     if (!image) {
         std::string err(
             fmt::format(
@@ -856,7 +858,7 @@ media_reader::ImageBufPtr OffscreenViewportBase::renderMediaFrameToImage(
     if (!local_playhead_) {
         auto a = caf::actor_cast<caf::event_based_actor *>(as_actor());
         local_playhead_ =
-            a->spawn<playhead::PlayheadActor>("Offscreen Viewport Local Playhead");
+            a->spawn<playhead::PlayheadActor>("Offscreen Viewport Local Playhead", playhead::AudioPath::NO_AUDIO);
 
         a->link_to(local_playhead_);
     }
@@ -886,7 +888,7 @@ thumbnail::ThumbnailBufferPtr OffscreenViewportBase::renderMediaFrameToThumbnail
     if (!local_playhead_) {
         auto a = caf::actor_cast<caf::event_based_actor *>(as_actor());
         local_playhead_ =
-            a->spawn<playhead::PlayheadActor>("Offscreen Viewport Local Playhead");
+            a->spawn<playhead::PlayheadActor>("Offscreen Viewport Local Playhead", playhead::AudioPath::NO_AUDIO);
 
         a->link_to(local_playhead_);
     }
@@ -902,6 +904,8 @@ thumbnail::ThumbnailBufferPtr OffscreenViewportBase::renderMediaFrameToThumbnail
     // now move the playhead to requested frame
     utility::request_receive<bool>(*sys, local_playhead_, playhead::jump_atom_v, media_frame);
 
+    std::cerr << "Rendering media frame to thumbnail... " << media_frame << std::endl;
+
     return renderToThumbnail(format, width, auto_scale, show_annotations);
 }
 
@@ -915,7 +919,7 @@ thumbnail::ThumbnailBufferPtr OffscreenViewportBase::renderMediaFrameToThumbnail
     if (!local_playhead_) {
         auto a = caf::actor_cast<caf::event_based_actor *>(as_actor());
         local_playhead_ =
-            a->spawn<playhead::PlayheadActor>("Offscreen Viewport Local Playhead");
+            a->spawn<playhead::PlayheadActor>("Offscreen Viewport Local Playhead", playhead::AudioPath::NO_AUDIO);
         a->link_to(local_playhead_);
     }
 

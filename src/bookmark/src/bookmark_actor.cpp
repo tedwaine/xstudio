@@ -647,6 +647,7 @@ utility::AnyPtr BookmarkActor::get_data_value(const int key) {
     
     if (key == thumbnailRole) {
 
+        std::cerr << "Requesting thumbnail..." << std::endl;
         mail(render_annotations_atom_v, 256).request(caf::actor_cast<caf::actor>(this), infinite).then(
             [=](const thumbnail::ThumbnailBufferPtr &thumbnail) {
 

@@ -33,7 +33,7 @@ ContactSheetActor::ContactSheetActor(
     init();
 }
 
-void ContactSheetActor::init() {
+caf::message_handler ContactSheetActor::message_handler() {
 
     // here we join our own events channel. The 'change_event_group' just emits
     // change events when the underlying container (i.e. the SubSet base class)
@@ -46,63 +46,18 @@ void ContactSheetActor::init() {
                 log_caf_error(err);
             });
 
-
-    override_behaviour_ = caf::message_handler{
+    return caf::message_handler({
 
         [=](duplicate_atom) -> result<UuidActor> {
+            // TODO
             return make_error(xstudio_error::error, "Invalid uuid");
         },
-
-        [=](playlist::get_playhead_atom) -> UuidActor {
-
-            if (playhead_)
-                return playhead_;
-
-            auto uuid  = utility::Uuid::generate();
-            auto actor = spawn<playhead::PlayheadActor>(
-                std::string("Contact Sheet Playhead"),
-                playhead::GLOBAL_AUDIO,
-                selection_actor_,
-                uuid,
-                caf::actor_cast<caf::actor_addr>(this));
-            add_child(utility::UuidActor(uuid, actor));
-            set_data_value(session::activePlayheadActorRole, actor);
-            link_to(actor);
-
-            playhead_ = UuidActor(uuid, actor);
-
-            // now get the playhead to load our media
-            mail(playlist::get_media_atom_v)
-                .request(caf::actor_cast<caf::actor>(this), infinite)
-                .then(
-                    [=](const UuidActorVector &media) mutable {
-                        mail(playhead::source_atom_v, media)
-                            .request(playhead_.actor(), infinite)
-                            .then(
-                                [=](bool) mutable {
-                                    // restore the playhead state, if we have serialisation data
-                                    if (!playhead_serialisation_.is_null()) {
-                                        anon_mail(
-                                            module::deserialise_atom_v, playhead_serialisation_)
-                                            .send(playhead_.actor());
-                                    } else {
-                                        anon_mail(playhead::compare_mode_atom_v, "Grid")
-                                            .send(playhead_.actor());
-                                    }
-                                },
-                                [=](caf::error &err) {
-                                    log_caf_error(err);
-                                });
-                    },
-                    [=](caf::error &err) {
-                        log_caf_error(err);
-                    });
-
-            return playhead_;
-        },
         [=](utility::event_atom, utility::change_atom) {
+            // our own change event will get run when media is added, removed, or re-ordered
+            // so we re-trigger the 'source_atom' call to the playhead to update its media sources
+            // and therefore the compare mode for display
             playhead_created();
-        }};
+        }}).or_else(subset::SubsetActor::message_handler());
 }
 
 void ContactSheetActor::playhead_created() {

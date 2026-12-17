@@ -1,4 +1,6 @@
 #include "xstudio/core/media_container_actor.hpp"
+#include "xstudio/broadcast/broadcast_actor.hpp"
+#include "xstudio/utility/helpers.hpp"
 
 using namespace xstudio;
 using namespace xstudio::core;
@@ -9,35 +11,80 @@ MediaContainerActor::MediaContainerActor(
     const std::string &type,
     const std::string &name,
     const utility::Uuid &uuid)
-    : ContainerActor(cfg, type, name, uuid) {}
+    : ContainerActor(cfg, type, name, uuid) 
+{
+    make_playhead_selection();
+}
 
 MediaContainerActor::MediaContainerActor(
     caf::actor_config &cfg, const std::string &type, const JsonStore &jsn)
-    : ContainerActor(cfg, type, jsn) {}
+    : ContainerActor(cfg, type, JsonStore(jsn.at("base"))) 
+{
+    if (jsn.contains("playhead")) {
+        playhead_serialisation_ = jsn["playhead"];
+    }
+
+    JsonStore selection_serialisation;
+    if (jsn.contains("selection_actor")) {
+        selection_serialisation = jsn["selection_actor"];
+    } else if (jsn.contains("actors") && jsn["actors"].is_object()) {
+        for (const auto &actor : jsn["actors"]) {
+            if (actor.contains("base") &&
+                actor["base"].contains("container") &&
+                actor["base"]["container"].value("type", std::string()) ==
+                    "PlayheadSelection") {
+                selection_serialisation = actor;
+                break;
+            }
+        }
+    }
+    make_playhead_selection(selection_serialisation);
+}
+
+void MediaContainerActor::on_exit() {
+    // selection actor holds a reference to us, so we erase it to break the cycle.
+    selection_actor_ = UuidActor();
+    ContainerActor::on_exit();
+}
 
 caf::message_handler MediaContainerActor::message_handler() {
+
     return caf::message_handler({
         [=](playlist::get_media_atom) -> result<UuidActorVector> {
             return make_error(xstudio_error::error, "Not implemented");
         },
-        [=](playlist::get_playhead_atom) -> UuidActor {
+
+        [=](playlist::selection_actor_atom) -> caf::actor { return selection_actor_.actor(); },
+
+        [=](playlist::get_change_event_group_atom) -> caf::actor { return change_event_group_; },
+
+        [=](playlist::get_playhead_atom) -> result<UuidActor> {
 
             if (playhead_)
                 return playhead_;
 
             auto uuid = utility::Uuid::generate();
-            playhead_ = Utility::UuidActor(
+            playhead_ = utility::UuidActor(
                 uuid,
                 Container::create_session_object(
+                    system(),
                     "Playhead",
                     Container::name() + " Playhead",
                     uuid,
-                    caf::actor_cast<caf::actor>(this)
+                    selection_actor_
                 ));
+            set_data_value(session::activePlayheadActorRole, playhead_.actor());
             auto rp = make_response_promise<UuidActor>();
-            mail(module::deserialise_atom_v, playhead_serialisation_)
-                .request(playhead.actor(), infinite)
-                .then(
+            if (playhead_serialisation_.is_null()) {
+
+                playhead_created();
+                rp.deliver(playhead_);
+
+            } else {
+
+                mail(module::deserialise_atom_v, playhead_serialisation_)
+                    .request(playhead_, infinite)
+                    .then(
                     [=](bool) mutable { 
                         playhead_created();
                         rp.deliver(playhead_); 
@@ -47,7 +94,8 @@ caf::message_handler MediaContainerActor::message_handler() {
                         log_caf_error(err);
                         rp.deliver(playhead_);
                     });
-            
+            }
+
             return rp;
         }
     }).or_else(ContainerActor::message_handler());
@@ -96,6 +144,32 @@ void MediaContainerActor::insert_media(
     set_data_value(session::mediaCountRole, int(media_.size()));
     if (media_list_node_) {
         anon_mail(utility::add_children_atom_v, media, uuid_before).send(media_list_node_);
+    }
+}
+
+void MediaContainerActor::insert_media(
+    const UuidActorVector &media, const Uuid &uuid_before) {
+
+    UuidActorVector new_children;
+    for (const auto &m : media) {
+        if (contains_media(m.uuid())) {
+            continue;
+        }
+        auto it = std::find_if(
+            media_.begin(),
+            media_.end(),
+            [&uuid_before](const UuidActor &item) { return item.uuid() == uuid_before; });
+        if (it != media_.end()) {
+            media_.insert(it, m);
+        } else {
+            media_.push_back(m);
+        }
+        new_children.push_back(m);
+    }
+
+    if (!new_children.empty() && media_list_node_) {
+        anon_mail(utility::add_children_atom_v, new_children, uuid_before).send(media_list_node_);
+        set_data_value(session::mediaCountRole, int(media_.size()));
     }
 }
 
@@ -205,12 +279,76 @@ bool MediaContainerActor::contains_media(const Uuid &uuid) const {
 }
 
 void MediaContainerActor::make_playhead_selection(const utility::JsonStore &value) {
-    // Implementation for creating a playhead selection from the JSON store
-    if (selection_actor_) return;
+    if (selection_actor_) {
+        return;
+    }
 
-    selection_actor_ = spawn<playhead::PlayheadSelectionActor>(
-        value, caf::actor_cast<caf::actor>(this));
-    link_to(selection_actor_);
+    Uuid selection_uuid;
+    if (value.is_null()) {
+        selection_uuid = utility::Uuid::generate();
+        selection_actor_ = utility::UuidActor(
+            selection_uuid,
+            Container::create_session_object(
+                system(),
+                "PlayheadSelection",
+                Container::name() + " PlayheadSelection",
+                selection_uuid,
+                caf::actor_cast<caf::actor>(this)
+            )
+        );
+    } else {
+        selection_uuid = value.at("base").at("container").at("uuid").get<Uuid>();
+        selection_actor_ = utility::UuidActor(
+            selection_uuid,
+            Container::create_session_object(
+            system(),
+            "PlayheadSelection",
+            value,
+            caf::actor_cast<caf::actor>(this)
+            )
+        );
+    }
+
+    link_to(selection_actor_.actor());
     add_child(selection_actor_);
+
+    if (!change_event_group_) {
+        change_event_group_ = spawn<broadcast::BroadcastActor>(this);
+        link_to(change_event_group_);
+    }
 }
 
+JsonStore MediaContainerActor::serialise() {
+
+    JsonStore result = ContainerActor::serialise();
+
+    caf::scoped_actor sys(system());
+    // Playhead is constructed lazily, so it may not exist yet. We store the 
+    // playhead serialisation when this object is de-serialised so it can 
+    // be preserved.
+    if (playhead_) {
+        try {
+            result["playhead"] = utility::request_receive<JsonStore>(*sys, playhead_, utility::serialise_atom_v);
+        } catch (const std::exception &e) {
+            spdlog::error("Exception in serialise: {} - {}", e.what(), Container::name());
+        }
+    } else if (!playhead_serialisation_.is_null()) {
+        result["playhead"] = playhead_serialisation_;
+    }
+
+    result["base"]["media"] = media_vector();
+    result["actors"] = {};
+
+    try {
+        // ANother awkward legacy - inconsistent storage of selection actor depending on type
+        if (type() == "Playlist") {
+            result["actors"][to_string(selection_actor_.uuid())] = utility::request_receive<JsonStore>(*sys, selection_actor_, utility::serialise_atom_v);
+        } else {
+            result["selection_actor"] = utility::request_receive<JsonStore>(*sys, selection_actor_, utility::serialise_atom_v);
+        }
+    } catch (const std::exception &e) {
+        spdlog::error("Exception in serialise: {} - {}", e.what(), Container::name());
+    }
+
+    return result;
+}

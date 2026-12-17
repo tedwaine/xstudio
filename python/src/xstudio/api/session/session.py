@@ -128,9 +128,9 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
         """Set the current, on-screen playlist
 
         Args:
-            container(Playlist,Subset,Timelime,ContactSheet): playlist, subset or timeline(sequence)
+            container(Playlist,Subset,Timelime,ContactSheet, Uuid): playlist, subset or timeline(sequence) or Uuid of the container.
         """
-        self.connection.send(self.remote, viewport_active_media_container_atom(), container.uuid)
+        self.connection.send(self.remote, viewport_active_media_container_atom(), container if isinstance(container, Uuid) else container.uuid)
 
     @property
     def inspected_playlist(self):
@@ -170,9 +170,9 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
         """Set the current, *inspected* playlist
 
         Args:
-            container(Playlist,Subset,Timelime,ContactSheet): playlist, subset or timeline(sequence)
+            container(Playlist,Subset,Timelime,ContactSheet, Uuid): playlist, subset or timeline(sequence) or Uuid of the container.
         """
-        self.connection.send(self.remote, active_media_container_atom(), container.uuid)
+        self.connection.send(self.remote, active_media_container_atom(), container if isinstance(container, Uuid) else container.uuid)
 
     @property
     def path(self):

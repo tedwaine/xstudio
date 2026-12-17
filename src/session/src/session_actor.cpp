@@ -644,8 +644,9 @@ void SessionActor::init() {
         spawn<playhead::PlayheadActor>(
             std::string("Multi Timeline Compare Playhead"),
             playhead::GLOBAL_AUDIO,
-            caf::actor(),
-            playhead::PlayheadActor::TIMELINE_COMPARE_PLAYHEAD_UUID));
+            playhead::PlayheadActor::TIMELINE_COMPARE_PLAYHEAD_UUID,
+            caf::actor()
+            ));
     add_child(timeline_compare_playhead_);
 
     link_to(timeline_compare_playhead_.actor());
@@ -1434,8 +1435,6 @@ caf::message_handler SessionActor::message_handler() {
             if (!target) return false;
 
             ContainerActor::remove_container(cuuid);
-            unlink_from(target.actor());
-            send_exit(target.actor(), caf::exit_reason::user_shutdown);
 
             ContainerActor::send_changed();
             mail(utility::event_atom_v, playlist::remove_container_atom_v, cuuid)
@@ -2616,9 +2615,12 @@ void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
         rp);
     auto_responder.result()["_Application_"] = "xStudio";
 
+    // following refactor for V3, mixing of session and container serialisation
+    // is a bit awkard. A new file format could resolve this.
+    auto_responder.result() = ContainerActor::serialise();
     utility::JsonStore session_serialisation = Session::serialise();
-    session_serialisation.merge(ContainerActor::serialise());
-    auto_responder.result()["base"]          = session_serialisation;
+    session_serialisation.merge(auto_responder.result()["base"]);
+    auto_responder.result()["base"] = session_serialisation;
 
     mail(utility::serialise_atom_v, "SESSION")
         .request(
@@ -2676,14 +2678,16 @@ void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
 
     // this awkward step is needed to retain the legacy serialisation where the order and flag colour
     // of children is written to /base/playlists/children
-    mail(serialise_atom_v, ContainerActor::container_actors()).request(caf::actor_cast<caf::actor>(this), infinite).then(
+    mail(serialise_atom_v, serialise_atom_v).request(caf::actor_cast<caf::actor>(this), infinite).then(
         [=](const utility::JsonStore playlist_tree) mutable {
 
             if (playlist_actors().empty()) {
                 auto_responder.result()["actors"] = {};
-                auto_responder.result()["base"]["playlists"]["children"] = playlist_tree;
+                auto_responder.result()["base"]["playlists"] = playlist_tree;
                 auto_responder.decrement();
+
             } else {
+                
                 fan_out_request<policy::select_all>(
                     playlist_actors(), infinite, serialise_atom_v)
                     .then(
@@ -2696,7 +2700,7 @@ void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
                                 .result()["actors"][static_cast<std::string>(
                                     j["base"]["container"]["uuid"])] = j;
                         }
-                        auto_responder.result()["base"]["playlists"]["children"] = playlist_tree;
+                        auto_responder.result()["base"]["playlists"] = playlist_tree;
                         auto_responder.decrement();
                     },
                     [=](error &err) mutable {

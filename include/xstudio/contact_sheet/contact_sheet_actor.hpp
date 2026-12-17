@@ -14,14 +14,15 @@ class ContactSheetActor : public subset::SubsetActor {
         caf::actor_config &cfg, const utility::JsonStore &jsn, caf::actor playlist);
     ContactSheetActor(caf::actor_config &cfg, const std::string &name, const utility::Uuid &uuid, caf::actor playlist);
 
-    caf::behavior make_behavior() override {
-        return override_behaviour_.or_else(subset::SubsetActor::make_behavior());
-    }
+    caf::message_handler message_handler() override;
+
+  protected:
+
+    void playhead_created() override;
 
   private:
-    void init();
-    inline static const std::string NAME = "ContactSheetActor";
 
-    caf::message_handler override_behaviour_;
+  inline static const std::string NAME = "ContactSheetActor";
+
 };
 } // namespace xstudio::contact_sheet

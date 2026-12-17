@@ -16,6 +16,13 @@ ContainerActor::ContainerActor(
     : core::XStudioActor(cfg, name), Container(name, type, uuid) {
 
     Container::actor_ = this;
+    // FIXME - do we always need a json_store_ for every container?
+    json_store_ = spawn<json_store::JsonStoreActor>(
+        Uuid::generate(),
+        JsonStore(R"({})"_json),
+        std::chrono::milliseconds(50));
+    link_to(json_store_);
+
 }
 ContainerActor::ContainerActor(
     caf::actor_config &cfg,
@@ -45,9 +52,6 @@ ContainerActor::ContainerActor(
 void ContainerActor::on_exit() {
     // Perform any cleanup here
     std::cerr << "EXITING " << Container::serialise().dump(2) << "\n";
-    if (playhead_) {
-        send_exit(playhead_.actor(), caf::exit_reason::user_shutdown);
-    }
     clear_containers();
     XStudioActor::on_exit();
 }
@@ -138,42 +142,42 @@ caf::message_handler ContainerActor::message_handler() {
             return containers();
         },
 
-        [=](playlist::get_playhead_atom) -> caf::result<UuidActor> {
-            return request_playhead();
+        [=](playlist::reflag_container_atom, const std::string &flag, const Uuid &uuid) {
         },
-
-        [=](playlist::selection_actor_atom) -> caf::actor { return selection_actor_; },
 
         [=](utility::serialise_atom) -> utility::JsonStore {
             return utility::JsonStore();
         },
 
-        [=](utility::serialise_atom,
-            std::vector<caf::actor> &session_children) -> result<JsonStore> {
+        [=](utility::serialise_atom, utility::serialise_atom) -> result<JsonStore> {
+
+            // special message handler
 
             // we need this to re-produce the legacy 'PlaylistTree' json serialisation
             // that stores the order of containers in the session and their flags.
             // It's only necessary for forwards/backwards compatibility with older session formats.
             auto rp = make_response_promise<utility::JsonStore>();
 
-            if (session_children.empty()) {
-                rp.deliver(nlohmann::json::array());
-                return rp;
-            }
-
             auto auto_responder = utility::AutoResponder<JsonStore>(
-                session_children.size(), 
+                container_actors().size(), 
                 rp);
-            auto_responder.result() = nlohmann::json::array();
-            auto_responder.result().get_ref<nlohmann::json::array_t &>().resize(session_children.size());
-            for (size_t i = 0; i < session_children.size(); ++i) {
-                mail(utility::detail_atom_v).request(session_children[i], infinite).then(
+
+            auto_responder.result()["children"] = nlohmann::json::array();
+            auto_responder.result()["uuid"] = Container::uuid();
+            auto_responder.result()["value"]["uuid"] = Container::uuid();
+            auto_responder.result()["value"]["name"] = Container::name();
+            auto_responder.result()["value"]["flag"] = Container::flag();
+            auto_responder.result()["value"]["type"] = Container::type();
+
+            auto_responder.result()["children"].get_ref<nlohmann::json::array_t &>().resize(container_actors().size());
+            for (size_t i = 0; i < container_actors().size(); ++i) {
+                mail(utility::detail_atom_v).request(container_actors()[i], infinite).then(
                     [=](const ContainerDetail &detail) mutable {
-                        auto_responder.result()[i]["uuid"] = detail.uuid_;
-                        auto_responder.result()[i]["value"]["name"] = detail.name_;
-                        auto_responder.result()[i]["value"]["type"] = detail.type_;
-                        auto_responder.result()[i]["value"]["flag"] = detail.flag_;
-                        auto_responder.result()[i]["value"]["uuid"] = detail.uuid_;
+                        auto_responder.result()["children"][i]["uuid"] = detail.uuid_;
+                        auto_responder.result()["children"][i]["value"]["name"] = detail.name_;
+                        auto_responder.result()["children"][i]["value"]["type"] = detail.type_;
+                        auto_responder.result()["children"][i]["value"]["flag"] = detail.flag_;
+                        auto_responder.result()["children"][i]["value"]["uuid"] = detail.uuid_;
                         auto_responder.decrement();
                     },
                     [=](error &err) mutable {
@@ -192,7 +196,8 @@ caf::message_handler ContainerActor::message_handler() {
 }
 JsonStore ContainerActor::serialise() {
 
-    JsonStore result = Container::serialise();
+    JsonStore result;
+    result["base"]["container"] = Container::serialise();
 
     caf::scoped_actor sys(system());
     try {
@@ -264,6 +269,9 @@ bool ContainerActor::remove_container(const Uuid &uuid) {
         child_container_actors_.end(),
         [&uuid](const UuidActor &p) { return p.uuid() == uuid; });
     if (it != child_container_actors_.end()) {
+        auto target = *it;
+        unlink_from(target.actor());
+        send_exit(target.actor(), caf::exit_reason::user_shutdown);
         child_container_actors_.erase(it);
         return true;
     }

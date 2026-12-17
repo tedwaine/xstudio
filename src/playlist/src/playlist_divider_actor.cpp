@@ -8,7 +8,7 @@ using namespace xstudio::playlist;
 PlaylistDividerActor::PlaylistDividerActor(
     caf::actor_config &cfg, const utility::JsonStore &jsn,
     const caf::actor &/*parent*/)
-    : xstudio::core::ContainerActor(cfg, "PlaylistDividerActor", jsn) {
+    : xstudio::core::ContainerActor(cfg, "ContainerDivider", jsn) {
 
     
 
@@ -19,7 +19,7 @@ PlaylistDividerActor::PlaylistDividerActor(
     const std::string &name,
     const utility::Uuid &uuid,
     const caf::actor &/*parent*/)
-    : xstudio::core::ContainerActor(cfg, "PlaylistDividerActor", name, uuid) {
+    : xstudio::core::ContainerActor(cfg, "ContainerDivider", name, uuid) {
 
     
 
