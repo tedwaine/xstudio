@@ -742,7 +742,7 @@ Item {
                             if (active && underMouseIndex != undefined) {
                                 dragProxy.grabToImage(function(result) {
                                     let d = root.selectedItemsPaths.map(p => encodeURIComponent(p))
-                                    dragProxy.Drag.mimeData = {"text/plain": d.join("\n")}
+                                    dragProxy.Drag.mimeData = {"text/uri-list": root.selectedItemsUrls}
                                     dragProxy.Drag.imageSource = result.url
                                     dragProxy.Drag.active = true
                                 })

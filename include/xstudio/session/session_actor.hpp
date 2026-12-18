@@ -26,7 +26,7 @@ class SessionActor : public core::ContainerActor, protected Session {
     void on_exit() override;
     [[nodiscard]] const char *name() const override { return NAME.c_str(); }
 
-    bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
+    bool ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) override;
 
   private:
 
@@ -50,6 +50,11 @@ class SessionActor : public core::ContainerActor, protected Session {
         const utility::Uuid &uuid_before = utility::Uuid(),
         const bool rename                = true,
         const bool kill_source           = false);
+
+    void duplicate_playlists(
+        const utility::UuidVector &container_uuids,
+        const utility::Uuid &uuid_before,
+        caf::typed_response_promise<utility::UuidActorVector> &rp);
 
     void create_playlist(
         caf::typed_response_promise<std::pair<utility::Uuid, utility::UuidActor>> &rp,

@@ -100,7 +100,7 @@ Item {
         filteredmediaModelData.selectedSourceIndexes.forEach(
             (element) => {
                 // noe step down to first media source
-                filenames.push(helpers.pathFromURL(element.model.getData(element.model.index(0,0,element), "pathShakeRole")))
+                filenames.push(helpers.pathFromURL(element.model.getRoleData(element.model.index(0,0,element), "pathShakeRole")))
             }
         )        
         clipboard.text = "xstudio -l '" + filenames.join("' '") +"'"
@@ -110,7 +110,7 @@ Item {
         let result = []
         filteredmediaModelData.selectedSourceIndexes.forEach(
             (element) => {
-                result.push(helpers.pathFromURL(element.model.getData(element.model.index(0,0,element), "nameRole")))
+                result.push(helpers.pathFromURL(element.model.getRoleData(element.model.index(0,0,element), "nameRole")))
             }
         )   
         clipboard.text = result.join("\n")
@@ -123,7 +123,7 @@ Item {
         filteredmediaModelData.selectedSourceIndexes.forEach(
             (element) => {
                 // noe step down to first media source
-                filenames.push(helpers.pathFromURL(element.model.getData(element.model.index(0,0,element), "pathShakeRole")))
+                filenames.push(helpers.pathFromURL(element.model.getRoleData(element.model.index(0,0,element), "pathShakeRole")))
             }
         )        
         clipboard.text = filenames.join("\n")
@@ -148,7 +148,7 @@ Item {
         filteredmediaModelData.selectedSourceIndexes.forEach(
             (element) => {
                 // noe step down to first media source
-                var fields = element.model.getData(element, "mediaDisplayInfoRole")
+                var fields = element.model.getRoleData(element, "mediaDisplayInfoRole")
                 data.push(fields[column])
             }
         )        
@@ -231,7 +231,7 @@ Item {
         }
         filteredmediaModelData.selectedSourceIndexes.forEach(
             (element) => {
-                var actor = element.model.getData(element, "actorRole")
+                var actor = element.model.getRoleData(element, "actorRole")
                 quick_view_launcher.launchQuickViewer([actor], "Off", -1, -1)
             }
         )
@@ -310,7 +310,7 @@ Item {
         if(filteredmediaModelData.selectedSourceIndexes.length) {
             let idx = filteredmediaModelData.selectedSourceIndexes[0]
             let image_source = idx.model.index(0, 0, idx)
-            rate = idx.model.getData(image_source, "rateFPSStringRole")
+            rate = idx.model.getRoleData(image_source, "rateFPSStringRole")
         }
 
         dialogHelpers.sequenceInputDialog(
@@ -330,7 +330,7 @@ Item {
         var new_selection = []
         for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {            
             let idx = filteredmediaModelData.rowToSourceIndex(i)
-            new_selection.push(idx.model.getData(idx, "uuidRole"))
+            new_selection.push(idx.model.getRoleData(idx, "uuidRole"))
         }
         console.log(new_selection)
         mediaSelectionThingy.setMediaSelection(new_selection)        
@@ -340,9 +340,9 @@ Item {
         var new_selection = []
         for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {            
             let idx = filteredmediaModelData.rowToSourceIndex(i)
-            let selectionIndex = idx.model.getData(idx, "selectionIndexRole") 
+            let selectionIndex = idx.model.getRoleData(idx, "selectionIndexRole") 
             if (!selectionIndex) {
-                new_selection.push(idx.model.getData(idx, "uuidRole"))
+                new_selection.push(idx.model.getRoleData(idx, "uuidRole"))
             }
 
         }
@@ -355,7 +355,7 @@ Item {
         var selection = []
         for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {
             let idx = filteredmediaModelData.rowToSourceIndex(i)
-            let state = idx.model.getData(idx.model.index(0, 0, idx), "mediaStatusRole")
+            let state = idx.model.getRoleData(idx.model.index(0, 0, idx), "mediaStatusRole")
             if(state != undefined && state != "Online")
                 selection.push(idx)
         }   
@@ -367,7 +367,7 @@ Item {
         var new_selection = []
         offlineMedia.forEach(
             (element) => {
-                new_selection.push(element.model.getData(element, "uuidRole"))
+                new_selection.push(element.model.getRoleData(element, "uuidRole"))
             }
         )
         mediaSelectionThingy.setMediaSelection(new_selection)
@@ -378,9 +378,9 @@ Item {
         var selection = []
         for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {
             let idx = filteredmediaModelData.rowToSourceIndex(i)
-            let bk = idx.model.getData(idx, "bookmarkUuidsRole")
+            let bk = idx.model.getRoleData(idx, "bookmarkUuidsRole")
             if(bk != undefined && bk.length)
-                selection.push(idx.model.getData(idx, "uuidRole"))
+                selection.push(idx.model.getRoleData(idx, "uuidRole"))
         }   
         mediaSelectionThingy.setMediaSelection(selection)
     }
@@ -389,9 +389,9 @@ Item {
         var selection = []
         for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {
             let idx = filteredmediaModelData.rowToSourceIndex(i)
-            let f = idx.model.getData(idx, "flagColourRole")
+            let f = idx.model.getRoleData(idx, "flagColourRole")
             if(f == flag)
-                selection.push(idx.model.getData(idx, "uuidRole"))
+                selection.push(idx.model.getRoleData(idx, "uuidRole"))
         }   
         mediaSelectionThingy.setMediaSelection(selection)
     }
@@ -408,7 +408,7 @@ Item {
         var colours = flagColours.map(obj => Object.values(obj)[0])
         indexes.forEach(
             (element) => {
-                let current = element.model.getData(element, "flagColourRole")
+                let current = element.model.getRoleData(element, "flagColourRole")
                 let cind = colours.indexOf(current)
                 if(cind == -1 || cind == colours.length-1)
                     element.model.setRoleData(element, colours[0], "flagColourRole")
@@ -480,7 +480,7 @@ Item {
         indexes.forEach(
             (element) => {
                 // noe step down to first media source
-                uuids.push(element.model.getData(element, "uuidRole"))
+                uuids.push(element.model.getRoleData(element, "uuidRole"))
             }
         )
         Future.promise(
@@ -509,7 +509,7 @@ Item {
             }
         )
         if (first_row > 0) {
-            let uuid = filteredmediaModelData.getData(first_row-1, "uuidRole")
+            let uuid = filteredmediaModelData.getRoleData(first_row-1, "uuidRole")
             let new_selection = mediaSelection
             new_selection.push(uuid)
             mediaSelectionThingy.setMediaSelection(new_selection)
@@ -528,7 +528,7 @@ Item {
             }
         )
         if (last_row < (filteredmediaModelData.rowCount() - 1)) {
-            let uuid = filteredmediaModelData.getData(last_row+1, "uuidRole")
+            let uuid = filteredmediaModelData.getRoleData(last_row+1, "uuidRole")
             let new_selection = mediaSelection
             new_selection.push(uuid)
             mediaSelectionThingy.setMediaSelection(new_selection)
@@ -540,7 +540,7 @@ Item {
         filteredmediaModelData.selectedSourceIndexes.forEach(
             (element) => {
                 // noe step down to first media source
-                let r = element.model.getData(element.model.index(0,0,element), role)
+                let r = element.model.getRoleData(element.model.index(0,0,element), role)
                 if (r != undefined)
                     result.push(r)
             }

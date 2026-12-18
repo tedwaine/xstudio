@@ -26,7 +26,7 @@ class BookmarkActor : public core::XStudioActor, public Bookmark {
 
   protected:
 
-    bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
+    bool ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) override;
     utility::AnyPtr get_data_value(const int key) override;
 
   private:

@@ -327,6 +327,7 @@ class UtilityPythonPlugin(PluginBase):
         """Handle a drag and drop operation."""
         if action == "import otio":
             self.import_otio(drop_data["text/uri-list"])
+        print ("handle_drag_drop", action, drop_data, target_session_object)
 
     def import_otio(self, path):
         """Import an OTIO file into the session."""
@@ -485,6 +486,23 @@ class UtilityPythonPlugin(PluginBase):
         target_container.playhead_selection.set_selection([media_uuid])
         self.connection.api.app.active_viewport.playhead.position = int(frame)
 
+    def duplicate_containers(self, container_uuids):
+        """Duplicate the specified containers by their UUIDs."""
+        
+        # In case user has selected a playlist and some of its containers, we need to handle both separately.
+        playlists_to_duplicate = []
+        for pl in self.connection.api.session.playlists:
+            if pl.uuid in container_uuids:
+                playlists_to_duplicate.append(pl)
+
+        for pl in playlists_to_duplicate:
+            self.connection.api.session.duplicate_playlist(pl)
+
+        for pl in self.connection.api.session.playlists:
+            for c in pl.containers:
+                if c.uuid in container_uuids:
+                    pl.duplicate_container(c.uuid)
+        
 
 def create_plugin_instance(connection):
     """Create and return a plugin instance."""

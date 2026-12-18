@@ -154,13 +154,13 @@ XsDragDropHandler {
             }
         } else if (source == "External URIS") {
 
-            let targetUuid = playlistsModelData.getData(modelIndex, "uuidRole")
+            let targetUuid = playlistsModelData.getRoleData(modelIndex, "uuidRole")
             sessionFunctions.handleDragDrop("into playlists", {"text/uri-list": data}, targetUuid)
 
 
         } else if (source == "External JSON") {
 
-            let targetUuid = playlistsModelData.getData(modelIndex, "uuidRole")
+            let targetUuid = playlistsModelData.getRoleData(modelIndex, "uuidRole")
             sessionFunctions.handleDragDrop("into playlists", {"text/json": data}, targetUuid)
             return
 
@@ -169,11 +169,11 @@ XsDragDropHandler {
             var ids = []
             for (var i in data) {
                 let selectedIndex = data[i]
-                ids.push(playlistsModelData.getData(selectedIndex, "uuidRole"))
+                ids.push(playlistsModelData.getRoleData(selectedIndex, "uuidRole"))
             }
             var py_args = {
                     "items_to_move": ids,
-                    "move_before_this_item": dragToEnd ? null : playlistsModelData.getData(modelIndex, "uuidRole"),
+                    "move_before_this_item": dragToEnd ? null : playlistsModelData.getRoleData(modelIndex, "uuidRole"),
                 }
 
             Future.promise(

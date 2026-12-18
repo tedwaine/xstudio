@@ -185,7 +185,6 @@ namespace {
             return json_to_qvariant(std::any_cast<const nlohmann::json &>(a));
         if (a.type() == typeid(thumbnail::ThumbnailBufferPtr)) {
             const auto &buf = std::any_cast<const thumbnail::ThumbnailBufferPtr &>(a);
-            std::cerr << "Creating QImage from thumbnail buffer..." << std::endl;
             return QImage(
                     (uchar *)&(buf->data()[0]),
                     buf->width(),
@@ -621,7 +620,7 @@ QVariant UIDataModel::data(const QModelIndex &index, int role) const {
 
 }
 
-QVariant UIDataModel::getData(const QModelIndex &index, const QString &role) const {
+QVariant UIDataModel::getRoleData(const QModelIndex &index, const QString &role) const {
 
     const ObjectDataTree *node = node_from_index(index);
     if (!node || index.column() != 0)
@@ -1362,7 +1361,7 @@ bool MediaListFilterModel::filterAcceptsRow(
     return true;
 }
 
-QVariant MediaListFilterModel::getData(const int row, const QString &role) const {
+QVariant MediaListFilterModel::getRoleData(const int row, const QString &role) const {
 
     QModelIndex index = rowToSourceIndex(row);
     if (!index.isValid())
@@ -1370,7 +1369,7 @@ QVariant MediaListFilterModel::getData(const int row, const QString &role) const
 
     auto mdl = dynamic_cast<UIDataModel *>(sourceModel());
     if (mdl) {
-        return mdl->getData(index, role);
+        return mdl->getRoleData(index, role);
     }
 
     return QVariant();

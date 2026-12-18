@@ -64,16 +64,16 @@ caf::message_handler ContainerActor::message_handler() {
     if ( Container::type() == "Session" || Container::type() == "Playlist")
         make_child_containers_actor();
 
-    set_data_value(session::nameRole, Container::name());
-    set_data_value(session::flagColourRole, Container::flag());
+    set_ui_role_data(session::nameRole, Container::name());
+    set_ui_role_data(session::flagColourRole, Container::flag());
     if (Container::type() != "")
-        set_data_value(session::typeRole, Container::type());
-    set_data_value(session::uuidRole, Container::uuid());
+        set_ui_role_data(session::typeRole, Container::type());
+    set_ui_role_data(session::uuidRole, Container::uuid());
 
     std::cerr << Container::serialise().dump(2) << "\n";
 
-    set_data_value(session::errorRole, 0);
-    set_data_value(session::actorRole, caf::actor_cast<caf::actor_addr>(this));
+    set_ui_role_data(session::errorRole, 0);
+    set_ui_role_data(session::actorRole, caf::actor_cast<caf::actor_addr>(this));
 
     return caf::message_handler({
         [=](name_atom, const std::string &_name) { // make_set_name_handler
@@ -81,7 +81,7 @@ caf::message_handler ContainerActor::message_handler() {
                 set_name(_name);
                 mail(event_atom_v, name_atom_v, _name).send(event_group_);
                 send_changed();
-                set_data_value(session::nameRole, Container::name());                
+                set_ui_role_data(session::nameRole, Container::name());                
             }
         },
         [=](name_atom) -> std::string { return Container::name(); }, // make_get_name_handler
@@ -89,7 +89,7 @@ caf::message_handler ContainerActor::message_handler() {
             if (_flag == Container::flag())
                 return false;
             set_flag(_flag);
-            set_data_value(session::flagColourRole, Container::flag());
+            set_ui_role_data(session::flagColourRole, Container::flag());
             send_changed();
             return true;
         },
@@ -318,3 +318,36 @@ void ContainerActor::make_child_containers_actor() {
     }
 }
     
+bool ContainerActor::ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) {
+
+    if (key == session::flagColourRole) {
+
+        // TODO: ditch reflag_container_atom_v and handle flag setting differently
+        if (value && value->type() == typeid(std::string)) {
+            auto _flag = std::any_cast<const std::string &>(*value);
+            // Handle the flag value as needed
+            if (_flag == Container::flag())
+                return false;
+            set_flag(_flag);
+            set_ui_role_data(session::flagColourRole, Container::flag());
+            send_changed();
+            return true;
+        }
+
+    } else if (key == session::nameRole) {
+
+        if (value && value->type() == typeid(std::string)) {
+            auto _name = std::any_cast<const std::string &>(*value);
+            if (_name != Container::name()) {
+                set_name(_name);
+                mail(event_atom_v, name_atom_v, _name).send(event_group_);
+                send_changed();
+                set_ui_role_data(session::nameRole, Container::name());                
+                return true;
+            }
+        }
+    }
+    return XStudioActor::ui_request_to_set_role_data(key, value);
+
+}
+

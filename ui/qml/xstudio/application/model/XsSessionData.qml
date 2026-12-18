@@ -119,7 +119,7 @@ Item {
         onCurrentIndexChanged: {
                         // set the viewed container in the backend
             var py_args = {
-                    "container_uuid": playlistsModelData.getData(currentIndex, "uuidRole")
+                    "container_uuid": playlistsModelData.getRoleData(currentIndex, "uuidRole")
                 }
             Future.promise(
                 helpers.pythonAsyncCallback("UtilityPythonPlugin", "set_inspected_container", py_args)

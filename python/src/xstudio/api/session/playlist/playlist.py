@@ -4,7 +4,7 @@ from xstudio.core import Uuid, create_session_object_atom, add_media_atom
 from xstudio.core import move_container_atom, remove_container_atom, type_atom, parse_posix_path
 from xstudio.core import create_divider_atom, media_rate_atom, URI, FrameRate
 from xstudio.core import remove_media_atom, VectorUuid, move_media_atom, get_playhead_atom, selection_actor_atom
-from xstudio.core import convert_session_object_atom
+from xstudio.core import convert_session_object_atom, duplicate_container_atom
 from xstudio.core import reflag_container_atom, expanded_atom, session_atom, copy_media_atom
 from xstudio.core import FrameList, FrameRate, MediaType, UuidActorVec, UuidActor
 
@@ -250,6 +250,22 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
             container = container.uuid
 
         return self.connection.request_receive(self.remote, reflag_container_atom(), flag, container)[0]
+
+    def duplicate_container(self, container, before=Uuid()):
+        """Duplicate container in tree.
+
+        Args:
+            container(Container/Uuid): Item to duplicate.
+
+        Returns:
+            success(bool): Returns result.
+        """
+        if not isinstance(container, Uuid):
+            container = container.uuid
+        if not isinstance(before, Uuid):
+            before = before.uuid
+
+        return self.connection.request_receive(self.remote, duplicate_container_atom(), container, before)[0]
 
     def move_container(self, src, before=Uuid(), into=False):
         """Move container in tree.

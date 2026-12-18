@@ -43,7 +43,7 @@ class SubsetActor : public xstudio::core::MediaContainerActor {
     void monitor_media(const caf::actor &actor);
     void duplicate_children(caf::actor duplicated_subset);
 
-    bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
+    bool ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) override;
 
     std::map<caf::actor_addr, caf::disposable> monitor_;
     caf::actor_addr playlist_;

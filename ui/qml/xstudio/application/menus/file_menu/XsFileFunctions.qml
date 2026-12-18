@@ -77,7 +77,7 @@ Item {
 
         Future.promise(
             helpers.pythonAsyncCallback("UtilityPythonPlugin", "export_otio", {
-                "timeline_uuid": playlistsSelectionModel.model.getData(playlistsSelectionModel.selectedIndexes[0], "uuidRole"),
+                "timeline_uuid": playlistsSelectionModel.model.getRoleData(playlistsSelectionModel.selectedIndexes[0], "uuidRole"),
                 "path": path})
         ).then(function(return_val) {
 
@@ -106,7 +106,7 @@ Item {
         }
         var playlist_ids = []
         for (var i = 0; i < playlistsSelectionModel.selectedIndexes.length; i++) {
-            playlist_ids.push(playlistsSelectionModel.model.getData(playlistsSelectionModel.selectedIndexes[i], "uuidRole"))
+            playlist_ids.push(playlistsSelectionModel.model.getRoleData(playlistsSelectionModel.selectedIndexes[i], "uuidRole"))
         }
         print (playlist_ids, typeof playlist_ids[0])
 
@@ -347,7 +347,7 @@ Item {
         if (clipboard.data) {
 
             // FIXME
-            let targetUuid = playlistsSelectionModel.currentIndex.valid ? playlistsModelData.getData(playlistsSelectionModel.currentIndex, "uuidRole") : null
+            let targetUuid = playlistsSelectionModel.currentIndex.valid ? playlistsModelData.getRoleData(playlistsSelectionModel.currentIndex, "uuidRole") : null
             sessionFunctions.handleDragDrop("add media", {"text/clipboard": clipboard.data}, targetUuid)
 
         }
@@ -409,7 +409,7 @@ Item {
 
                     let container_uuids = []
                     playlistsSelectionModel.selectedIndexes.forEach(function(index) {
-                        container_uuids.push(index.model.getData(index, "uuidRole"))
+                        container_uuids.push(index.model.getRoleData(index, "uuidRole"))
                     })
                     Future.promise( 
                         helpers.pythonAsyncCallback("UtilityPythonPlugin", "get_bookmarks_on_container_media", {"container_uuids": container_uuids})

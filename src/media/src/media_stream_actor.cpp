@@ -232,11 +232,11 @@ void MediaStreamActor::set_rotation() {
         r = -rot.z * 180.0f / M_PI;
     } catch (...) {
     }
-    set_data_value(session::rotationRole, r);
+    set_ui_role_data(session::rotationRole, r);
 
 }
 
-bool MediaStreamActor::request_to_set_data_value(const int key, const AnyPtr &value) {
+bool MediaStreamActor::ui_request_to_set_role_data(const int key, const AnyPtr &value) {
     if (key == session::rotationRole) {
         if (value) {
             try {
@@ -257,5 +257,5 @@ bool MediaStreamActor::request_to_set_data_value(const int key, const AnyPtr &va
         }
         return false;
     }
-    return XStudioActor::request_to_set_data_value(key, value);
+    return XStudioActor::ui_request_to_set_role_data(key, value);
 }

@@ -519,7 +519,7 @@ void PlayheadSelectionActor::insert_actor(
 
 void PlayheadSelectionActor::update_selection_indeces() {
 
-    set_data_value(session::selectedMediaRole, PlayheadSelection::items_vec());
+    set_ui_role_data(session::selectedMediaRole, PlayheadSelection::items_vec());
 
      // fetch all the media in the playlist
     mail(playlist::get_media_atom_v)
@@ -549,7 +549,7 @@ void PlayheadSelectionActor::update_selection_indeces() {
 
 }
 
-bool PlayheadSelectionActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+bool PlayheadSelectionActor::ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) {
 
     if (key == session::selectedMediaRole && value && value->type() == typeid(utility::UuidVector)) {
         const auto &uuids = std::any_cast<const utility::UuidVector &>(*value);
@@ -557,5 +557,5 @@ bool PlayheadSelectionActor::request_to_set_data_value(const int key, const util
         // returning false here because selectedMediaRole value is updated internally by select_media()
         return false;
     }
-    return XStudioActor::request_to_set_data_value(key, value);
+    return XStudioActor::ui_request_to_set_role_data(key, value);
 }

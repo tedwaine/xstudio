@@ -692,4 +692,12 @@ void setup_filepath_remap_regex(const utility::JsonStore &);
 // MD5_* API on older versions.
 std::array<unsigned char, 16> md5_hash(const void *data, std::size_t size);
 
+// Replaces every uuid in the json - whether it appears as an object key, an
+// object value or an array element - with a newly generated one. All
+// occurrences of a given uuid are replaced with the same new uuid so
+// references between the json elements are preserved. Null uuids are left
+// untouched. Only strings in the canonical 8-4-4-4-12 form are considered.
+// The optional map is filled with old uuid -> new uuid.
+void regenerate_uuids(utility::JsonStore &result, const utility::JsonStore &jsn, UuidUuidMap *uuid_map = nullptr);
+
 } // namespace xstudio::utility

@@ -60,7 +60,7 @@ protected:
     true if the change is allowed, false otherwise. Exceptions may be thrown to indicate errors. 
     For example, if you have a slider value that is clamped, you can reject a change that 
     falls outside a range with your own logic here.*/
-    virtual bool request_to_set_data_value(const int key, const AnyPtr &value) {
+    virtual bool ui_request_to_set_role_data(const int key, const AnyPtr &value) {
         return full_tree_state_.set_data_value_check(key, value);
     }
 
@@ -73,18 +73,18 @@ protected:
     /** Called whenever the list of children changes. Override this in derived classes to react to changes in the children list. */
     virtual void children_changed() {}
 
-    void set_data_value(const int key, const AnyPtr &value) {
+    void set_ui_role_data(const int key, const AnyPtr &value) {
         if (full_tree_state_.set_data_value_check(key, value)) {
             mail(utility::event_atom_v, utility::property_atom_v, std::vector<int>(), key, full_tree_state_.get_data_value(key)).send(properties_events_group_);
         }
     }
 
-    void set_data_value(const int key, const char *value) {
-        set_data_value(key, std::string(value));
+    void set_ui_role_data(const int key, const char *value) {
+        set_ui_role_data(key, std::string(value));
     }
 
     template <typename T>
-    void set_data_value(const int key, const T & value) {
+    void set_ui_role_data(const int key, const T & value) {
         if (full_tree_state_.set_data_value_check(key, value)) {
             mail(utility::event_atom_v, utility::property_atom_v, std::vector<int>(), key, full_tree_state_.get_data_value(key)).send(properties_events_group_);
         }

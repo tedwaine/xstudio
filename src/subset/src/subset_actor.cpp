@@ -902,7 +902,7 @@ void SubsetActor::duplicate_children(caf::actor duplicated_subset) {
     }
 }
 
-bool SubsetActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+bool SubsetActor::ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) {
 
     if (key == session::flagColourRole) {
         // TODO: ditch reflag_container_atom_v and handle flag setting differently
@@ -913,7 +913,7 @@ bool SubsetActor::request_to_set_data_value(const int key, const utility::AnyPtr
             return false;
         }
     }
-    return XStudioActor::request_to_set_data_value(key, value);
+    return XStudioActor::ui_request_to_set_role_data(key, value);
 
 }
 

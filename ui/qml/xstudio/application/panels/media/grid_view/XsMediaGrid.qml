@@ -64,7 +64,7 @@ XsGridView {
             // looping over media visible in the list
             for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {
 
-                let uuid = filteredmediaModelData.getData(i, "uuidRole")
+                let uuid = filteredmediaModelData.getRoleData(i, "uuidRole")
                 if (mediaSelection.indexOf(uuid) != -1) {
                     autoScrollToRow(i);
                     break;

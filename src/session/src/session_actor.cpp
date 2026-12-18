@@ -596,8 +596,8 @@ SessionActor::SessionActor(
             .send(this);
     }
 
-    set_data_value(session::mtimeRole, Session::session_file_mtime());
-    set_data_value(session::pathRole, Session::filepath());            
+    set_ui_role_data(session::mtimeRole, Session::session_file_mtime());
+    set_ui_role_data(session::pathRole, Session::filepath());            
 }
 
 SessionActor::SessionActor(caf::actor_config &cfg, const std::string &name)
@@ -946,8 +946,8 @@ caf::message_handler SessionActor::message_handler() {
                                                     Session::filepath(),
                                                     Session::session_file_mtime()))
                                                 .send(ContainerActor::event_group());
-                                            set_data_value(session::mtimeRole, Session::session_file_mtime());
-                                            set_data_value(session::pathRole, Session::filepath());
+                                            set_ui_role_data(session::mtimeRole, Session::session_file_mtime());
+                                            set_ui_role_data(session::pathRole, Session::filepath());
                                         }
                                     },
                                     [=](error &err) mutable { rp.deliver(std::move(err)); });
@@ -1133,8 +1133,8 @@ caf::message_handler SessionActor::message_handler() {
                 path_atom_v,
                 std::make_pair(Session::filepath(), Session::session_file_mtime()))
                 .send(ContainerActor::event_group());
-            set_data_value(session::mtimeRole, Session::session_file_mtime());
-            set_data_value(session::pathRole, Session::filepath());            
+            set_ui_role_data(session::mtimeRole, Session::session_file_mtime());
+            set_ui_role_data(session::pathRole, Session::filepath());            
             return true;
         },
 
@@ -1176,6 +1176,16 @@ caf::message_handler SessionActor::message_handler() {
             const std::string &,
             const Uuid &) -> result<Uuid> {
             return make_error(xstudio_error::error, "ContainerGroup is no longer supported");
+        },
+
+        [=](playlist::duplicate_container_atom,
+            const UuidVector &container_uuids,
+            const Uuid &uuid_before) -> result<UuidActorVector> {
+            // This only handles duplicating children of this session - not containers that are
+            // within a playlist
+            auto rp  = make_response_promise<UuidActorVector>();
+            duplicate_playlists(container_uuids, uuid_before, rp);
+            return rp;
         },
 
         [=](playlist::duplicate_container_atom,
@@ -1455,13 +1465,13 @@ caf::message_handler SessionActor::message_handler() {
                     inspected_monitor_.dispose();
 
                 inspectedContainer_ = playlist;
-                set_data_value(inspectedContainerRole, inspectedContainer_.actor());
+                set_ui_role_data(inspectedContainerRole, inspectedContainer_.actor());
                 if (inspectedContainer_) {
                     inspected_monitor_ = monitor(
                         inspectedContainer_.actor(),
                         [this, addr = inspectedContainer_.actor().address()](const error &) {
                             inspectedContainer_ = UuidActor();
-                            set_data_value(inspectedContainerRole, caf::actor());
+                            set_ui_role_data(inspectedContainerRole, caf::actor());
                             Session::set_current_playlist_uuid(utility::Uuid());
                             mail(
                                 utility::event_atom_v,
@@ -1496,13 +1506,13 @@ caf::message_handler SessionActor::message_handler() {
                     viewed_monitor_.dispose();
 
                 viewedContainer_ = playlist;
-                set_data_value(viewedContainerRole, viewedContainer_.actor());
+                set_ui_role_data(viewedContainerRole, viewedContainer_.actor());
                 if (viewedContainer_) {
                     viewed_monitor_ = monitor(
                         viewedContainer_.actor(),
                         [this, addr = viewedContainer_.actor().address()](const error &) {
                             viewedContainer_ = UuidActor();
-                            set_data_value(viewedContainerRole, caf::actor());
+                            set_ui_role_data(viewedContainerRole, caf::actor());
                             Session::set_viewed_playlist_uuid(utility::Uuid());
                             mail(
                                 utility::event_atom_v,
@@ -2574,7 +2584,7 @@ void SessionActor::setOnScreenPlayhead(const bool check_if_current_session) {
 
 }
 
-bool SessionActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+bool SessionActor::ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) {
 
     if (key == session::viewedContainerRole) {
 
@@ -2603,7 +2613,7 @@ bool SessionActor::request_to_set_data_value(const int key, const utility::AnyPt
         // returning false here because viewedContainerRole value is updated internally by select_container()
         return false;
     }
-    return core::ContainerActor::request_to_set_data_value(key, value);
+    return core::ContainerActor::ui_request_to_set_role_data(key, value);
 }
 
 void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
@@ -2713,4 +2723,38 @@ void SessionActor::serialise(caf::typed_response_promise<JsonStore> rp) {
             log_caf_error(err, spdlog::level::warn, "actors");
             rp.deliver(err);
         });
+}
+
+void SessionActor::duplicate_playlists(
+    const UuidVector &container_uuids,
+    const Uuid &uuid_before,
+    caf::typed_response_promise<UuidActorVector> &rp) {
+
+    // fail on missing containers before attempting duplication
+    for (const auto &uuid : container_uuids) {
+        // Duplicate each playlist container here.
+        auto container = ContainerActor::get_container(uuid);
+        if (!container) {
+            rp.deliver(caf::make_error(xstudio_error::error, "Container not found for UUID: {}", uuid));
+            return;
+        }
+    }
+
+    auto auto_responder = utility::AutoResponder<UuidActorVector>(container_uuids.size(), rp);
+
+    for (const auto &uuid : container_uuids) {
+        // Duplicate each playlist container here.
+        auto container = ContainerActor::get_container(uuid);
+        mail(utility::duplicate_atom_v).request(container, infinite).then(
+            [=](utility::UuidActor playlist) mutable {                
+                
+                ContainerActor::insert_container(playlist, uuid_before);
+                auto_responder.decrement();
+
+            },
+            [=](caf::error &err) mutable {
+                auto_responder.decrement(err);
+            });
+    }
+
 }

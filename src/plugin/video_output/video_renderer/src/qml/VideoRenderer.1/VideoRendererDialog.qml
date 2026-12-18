@@ -21,20 +21,20 @@ XsWindow {
     property var currentItem: 0
     property var itemToRender: numSelected ? playlistsSelectionModel.selectedIndexes[currentItem] : undefined
     property var smodel: itemToRender ? itemToRender.model : undefined
-    property var selectedContainerType: smodel ? smodel.getData(itemToRender, "typeRole") : ""
-    property var selectedContainerName: smodel ? smodel.getData(itemToRender, "nameRole") : ""
-    property var selectedContainerUuid: smodel ? smodel.getData(itemToRender, "uuidRole") : ""
+    property var selectedContainerType: smodel ? smodel.getRoleData(itemToRender, "typeRole") : ""
+    property var selectedContainerName: smodel ? smodel.getRoleData(itemToRender, "nameRole") : ""
+    property var selectedContainerUuid: smodel ? smodel.getRoleData(itemToRender, "uuidRole") : ""
 
     property var frame_based_formats: ['jpg', 'jpeg', 'tiff', 'png', 'bmp', 'tif']
 
     onItemToRenderChanged: {
         if (itemToRender && itemToRender.valid) {
-            var renderTargetId = smodel.getData(itemToRender, "uuidRole")
+            var renderTargetId = smodel.getRoleData(itemToRender, "uuidRole")
             if (renderTargetId) {
                 xstudio_callback(["update_ocio_choices", renderTargetId])
             }
 
-            if (smodel.getData(itemToRender, "typeRole") == "Timeline") {
+            if (smodel.getRoleData(itemToRender, "typeRole") == "Timeline") {
                 render_range = smodel.getTimelineFullRangeAndLoopRangeAndFPS(itemToRender);
                 if (render_range.length == 4) {
                     inPoint.text = ""+0
@@ -59,11 +59,11 @@ XsWindow {
         // get the first media item in the container
         let media_index = smodel.searchRecursive("Media", "typeRole", itemToRender);                
         if (media_index.valid) {
-            let imageSourceId = smodel.getData(media_index, "imageActorUuidRole")
+            let imageSourceId = smodel.getRoleData(media_index, "imageActorUuidRole")
             let image_source_idx = smodel.searchRecursive(imageSourceId, "uuidRole", media_index);                
             if (image_source_idx.valid) {
-                let sf = smodel.getData(image_source_idx, "timecodeAsFramesRole")
-                let fps = smodel.getData(image_source_idx, "rateFPSRole")
+                let sf = smodel.getRoleData(image_source_idx, "timecodeAsFramesRole")
+                let fps = smodel.getRoleData(image_source_idx, "rateFPSRole")
                 if (sf != undefined && fps != undefined) {
                     start_frame = sf
                     fps_best_guess = fps
@@ -82,7 +82,7 @@ XsWindow {
         // then we want to show the 'Re-speed' checkbox
 
         let user_fps = parseFloat(frame_rate.currentText)
-        if (smodel.getData(itemToRender, "typeRole") == "Timeline") {
+        if (smodel.getRoleData(itemToRender, "typeRole") == "Timeline") {
             if (Math.abs(user_fps - fps_best_guess) > 0.01) {
                 return false
             } else {
@@ -126,7 +126,7 @@ XsWindow {
         // media in the playlist)
 
         if (itemToRender == undefined || !itemToRender.valid) return;
-        if (smodel.getData(itemToRender, "typeRole") == "Timeline") {
+        if (smodel.getRoleData(itemToRender, "typeRole") == "Timeline") {
 
             // use call to getTimelineFullRangeAndLoopRangeAndFPS made above to
             // retrieve the timeline frame rate.
@@ -142,10 +142,10 @@ XsWindow {
             for (var i = 0; i < n_media; ++i) {
                 var media_item_idx = smodel.index(i, 0, media_list_idx)
                 // now get the index for the object
-                var actoruuid = smodel.getData(media_item_idx, "imageActorUuidRole")
+                var actoruuid = smodel.getRoleData(media_item_idx, "imageActorUuidRole")
                 let image_source = smodel.searchRecursive(actoruuid, "uuidRole", media_item_idx)
                 if (image_source.valid) {
-                    var _fps = smodel.getData(image_source, "rateFPSRole")
+                    var _fps = smodel.getRoleData(image_source, "rateFPSRole")
                     if (_fps) {
                         // set the best guess, triggering the combo-box selection
                         fps_best_guess = _fps;
@@ -504,7 +504,7 @@ XsWindow {
                     text: "Use Full"
                     enabled: apply_render_range
                     onClicked: {
-                        if (smodel.getData(itemToRender, "typeRole") == "Timeline") {
+                        if (smodel.getRoleData(itemToRender, "typeRole") == "Timeline") {
                             render_range = smodel.getTimelineFullRangeAndLoopRangeAndFPS(itemToRender);
                         }
                         if (render_range.length == 4) {
@@ -521,7 +521,7 @@ XsWindow {
                     text: "Use Loop"
                     enabled: apply_render_range
                     onClicked: {
-                        if (smodel.getData(itemToRender, "typeRole") == "Timeline") {
+                        if (smodel.getRoleData(itemToRender, "typeRole") == "Timeline") {
                             render_range = smodel.getTimelineFullRangeAndLoopRangeAndFPS(itemToRender);
                         }
                         if (render_range.length == 4) {
@@ -876,11 +876,11 @@ XsWindow {
             enabled: outputFile.text != ""
             onClicked: {
 
-                var parentPlaylistUuiid = smodel.getData(itemToRender, "uuidRole")
+                var parentPlaylistUuiid = smodel.getRoleData(itemToRender, "uuidRole")
                 var renderName = selectedContainerName
                 if (["Subset", "Timeline", "ContactSheet"].includes(selectedContainerType)) {
-                    parentPlaylistUuiid = smodel.getData(itemToRender.parent.parent, "uuidRole")
-                    var parentPlaylistName = smodel.getData(itemToRender.parent.parent, "nameRole")
+                    parentPlaylistUuiid = smodel.getRoleData(itemToRender.parent.parent, "uuidRole")
+                    var parentPlaylistName = smodel.getRoleData(itemToRender.parent.parent, "nameRole")
                     renderName = parentPlaylistName + " / " + renderName
                 }
 

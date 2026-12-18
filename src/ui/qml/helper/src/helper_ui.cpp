@@ -209,7 +209,16 @@ nlohmann::json xstudio::ui::qml::qvariant_to_json(const QVariant &var) {
             const QVariant v = m.toVariant();
             auto r           = xstudio::ui::qml::qvariant_to_json(v);
             return r;
+        } else if (var.canConvert<QList<QUrl>>()) {
+
+            const auto list = var.value<QList<QUrl>>();
+            auto rt = R"([])"_json;
+            for (const auto &item : list) {
+                rt.push_back(StdFromQString(item.toString()));
+            }
+            return rt;
         }
+
         QString err;
         QDebug errStream(&err);
         errStream << "Unable to convert QVariant to json: " << var;
@@ -763,7 +772,6 @@ ImagePainter::ImagePainter(QQuickItem *parent) : QQuickPaintedItem(parent) {}
 
 void ImagePainter::paint(QPainter *painter) {
 
-    qDebug() << "Painting image..." << image_;
     if (image_.isNull())
         return;
 

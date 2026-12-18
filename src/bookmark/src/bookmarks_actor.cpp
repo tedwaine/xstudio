@@ -369,6 +369,58 @@ caf::message_handler BookmarksActor::message_handler() {
             return r;
         },
 
+        [=](utility::duplicate_atom,
+            const utility::UuidUuidMap &remapped_media_uuids,
+            const utility::UuidActorVector &new_media) -> result<bool> {
+                
+            // we use this when media has been duplicated. For example when
+            // a playlist is duplicated all media is cloned, the only difference
+            // is the uuids of the objects in the tree.
+            // remapped_media_uuids maps old media UUIDs to new media UUIDs after duplication.
+            // We search through all bookmarks and duplicate any whose media UUIDs are in the remapped_media_uuids map.
+            auto rp = make_response_promise<bool>();
+            auto auto_responder = utility::AutoResponder<bool>(0, rp);
+            auto_responder.result() = true;
+            for (const auto &bookmark_actor : bookmarks_) {
+
+                auto_responder.increment();
+                mail(bookmark_detail_atom_v).request(bookmark_actor.second, infinite).then(
+                    [=](const BookmarkDetail &detail) mutable {
+                        utility::Uuid old_uuid = detail.owner_ ? (detail.owner_)->uuid() : utility::Uuid();
+                        if (remapped_media_uuids.count(old_uuid)) {
+                            auto_responder.increment();
+                            mail(utility::duplicate_atom_v).request(bookmark_actor.second, infinite).then(
+                                [=](const utility::UuidActor &new_bookmark) mutable {
+                                    // assign to src.
+                                    BookmarkDetail bd;
+                                    auto media = std::find_if(
+                                        new_media.begin(),
+                                        new_media.end(),
+                                        [&](const utility::UuidActor &ua) {
+                                            auto p = remapped_media_uuids.find(old_uuid);
+                                            return p != remapped_media_uuids.end() && ua.uuid() == p->second;
+                                        });
+                                    if (media != new_media.end()) {
+                                        bd.owner_ = *media;
+                                        anon_mail(bookmark_detail_atom_v, bd).send(new_bookmark.actor());
+                                    }
+                                    attach_bookmark(new_bookmark);
+                                    mail(utility::event_atom_v, add_bookmark_atom_v, new_bookmark).send(Bookmarks::event_group());
+                                    auto_responder.decrement();
+                                },
+                                [=](const caf::error &err) mutable {
+                                    // handle error if needed
+                                    auto_responder.decrement(err);
+                                });
+                        }
+                        auto_responder.decrement();
+                    },
+                    [=](const caf::error &err) mutable {
+                        auto_responder.decrement(err);
+                    });
+            }
+            return rp;
+        },
 
         // duplicate and assign
         [=](utility::duplicate_atom,

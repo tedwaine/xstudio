@@ -51,7 +51,7 @@ Item {
             
             var idx2 = filteredmediaModelData.rowTorowToSourceIndex(new_row)
             if (idx2.valid)
-                 mediaSelectionThingy.setMediaSelection([idx2.model.getData(idx2, "uuidRole")])
+                 mediaSelectionThingy.setMediaSelection([idx2.model.getRoleData(idx2, "uuidRole")])
         }
 
     }

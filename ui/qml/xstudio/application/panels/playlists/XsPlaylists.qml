@@ -277,8 +277,8 @@ Item{
         var item_uuids = [];
         var indexes_to_be_deleted = [];
         for (var i = 0; i < selected.length; ++i) {
-            item_uuids.push(playlistsModelData.getData(selected[i], "uuidRole"))
-            let type = playlistsModelData.getData(selected[i], "typeRole")
+            item_uuids.push(playlistsModelData.getRoleData(selected[i], "uuidRole"))
+            let type = playlistsModelData.getRoleData(selected[i], "typeRole")
             if (type == "Subset" || type == "Timeline" || type == "ContactSheet") {
                 var playlist_idx = selected[i].parent
                 if (!selected.includes(playlist_idx)) {

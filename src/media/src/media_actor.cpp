@@ -75,8 +75,8 @@ MediaActor::MediaActor(caf::actor_config &cfg, const JsonStore &jsn, const bool 
 
     init();
 
-    set_data_value(session::imageActorUuidRole, Media::current(MT_IMAGE));
-    set_data_value(session::audioActorUuidRole, Media::current(MT_AUDIO));
+    set_ui_role_data(session::imageActorUuidRole, Media::current(MT_IMAGE));
+    set_ui_role_data(session::audioActorUuidRole, Media::current(MT_AUDIO));
 
     if (async)
         anon_mail(module::deserialise_atom_v, jsn).send(this);
@@ -180,7 +180,7 @@ caf::message_handler MediaActor::message_handler() {
             if (std::find(bookmark_uuids_.begin(), bookmark_uuids_.end(), bookamrk_uuid) ==
                 bookmark_uuids_.end()) {
                 bookmark_uuids_.emplace_back(bookamrk_uuid);
-                set_data_value(session::bookmarkUuidsRole, bookmark_uuids_);
+                set_ui_role_data(session::bookmarkUuidsRole, bookmark_uuids_);
                 mail(
                     utility::event_atom_v,
                     bookmark::bookmark_change_atom_v,
@@ -200,7 +200,7 @@ caf::message_handler MediaActor::message_handler() {
             auto p = std::find(bookmark_uuids_.begin(), bookmark_uuids_.end(), bookmark_uuid);
             if (p != bookmark_uuids_.end()) {
                 bookmark_uuids_.erase(p);
-                set_data_value(session::bookmarkUuidsRole, bookmark_uuids_);
+                set_ui_role_data(session::bookmarkUuidsRole, bookmark_uuids_);
                 mail(
                     utility::event_atom_v,
                     bookmark::bookmark_change_atom_v,
@@ -598,7 +598,7 @@ caf::message_handler MediaActor::message_handler() {
             try {
                 if (result) {
 
-                    set_data_value(media_type == MT_IMAGE ? session::imageActorUuidRole : session::audioActorUuidRole, Media::current(media_type));
+                    set_ui_role_data(media_type == MT_IMAGE ? session::imageActorUuidRole : session::audioActorUuidRole, Media::current(media_type));
                     Media::send_changed();
                     anon_mail(media_display_info_atom_v).send(this);
                     mail(
@@ -662,7 +662,7 @@ caf::message_handler MediaActor::message_handler() {
             // media source is broadcasting a new thumbnail
             try {
                 if (media_sources_.at(Media::current(media::MT_IMAGE)) == current_sender()) {
-                    set_data_value(session::thumbnailImageRole, buf);
+                    set_ui_role_data(session::thumbnailImageRole, buf);
                     mail(utility::event_atom_v, media_reader::get_thumbnail_atom_v, buf)
                         .send(Media::event_group());
                 }
@@ -684,7 +684,7 @@ caf::message_handler MediaActor::message_handler() {
                 .then(
                     [=](thumbnail::ThumbnailBufferPtr &buf) mutable {
                         rp.deliver(buf);
-                        set_data_value(session::thumbnailImageRole, buf);
+                        set_ui_role_data(session::thumbnailImageRole, buf);
                         mail(utility::event_atom_v, media_reader::get_thumbnail_atom_v, buf)
                             .send(Media::event_group());
                     },
@@ -703,8 +703,8 @@ caf::message_handler MediaActor::message_handler() {
             auto rp = make_response_promise<bool>();
             auto result =  Media::set_current(uuid, MT_IMAGE);
 
-            set_data_value(session::imageActorUuidRole, Media::current(MT_IMAGE));
-            set_data_value(session::audioActorUuidRole, Media::current(MT_AUDIO));
+            set_ui_role_data(session::imageActorUuidRole, Media::current(MT_IMAGE));
+            set_ui_role_data(session::audioActorUuidRole, Media::current(MT_AUDIO));
 
             mail(get_media_type_atom_v, MT_AUDIO).request(media_sources_.at(uuid), infinite).then(
                 [=](const bool has_audio) mutable {
@@ -740,8 +740,8 @@ caf::message_handler MediaActor::message_handler() {
             auto result = Media::set_current(image_source_uuid, MT_IMAGE);
             result |= Media::set_current(audio_source_uuid, MT_AUDIO);
 
-            set_data_value(session::imageActorUuidRole, Media::current(MT_IMAGE));
-            set_data_value(session::audioActorUuidRole, Media::current(MT_AUDIO));
+            set_ui_role_data(session::imageActorUuidRole, Media::current(MT_IMAGE));
+            set_ui_role_data(session::audioActorUuidRole, Media::current(MT_AUDIO));
 
             // might need this when adding initial media source ?
             // do we need to specify which media type is changing ?
@@ -947,7 +947,7 @@ caf::message_handler MediaActor::message_handler() {
             auto changed      = false;
             if (flag and Media::flag() != *flag) {
                 changed = true;
-                set_data_value(session::flagColourRole, *flag);
+                set_ui_role_data(session::flagColourRole, *flag);
                 Media::set_flag(*flag);
             }
 
@@ -1776,7 +1776,7 @@ void MediaActor::auto_set_current_source(
     auto set_current = [=](const media::MediaType mt, const utility::Uuid &uuid) mutable {
         if (Media::set_current(uuid, mt)) {
 
-            set_data_value(media_type == MT_IMAGE ? session::imageActorUuidRole : session::audioActorUuidRole, Media::current(media_type));
+            set_ui_role_data(media_type == MT_IMAGE ? session::imageActorUuidRole : session::audioActorUuidRole, Media::current(media_type));
 
             anon_mail(media_display_info_atom_v).send(this);
             try {
@@ -2148,7 +2148,7 @@ void MediaActor::build_media_list_info(caf::typed_response_promise<utility::Json
             if (media_list_columns_info_ != *result) {
                 media_list_columns_info_ = *result;
 
-                set_data_value(session::mediaDisplayInfoRole, media_list_columns_info_);
+                set_ui_role_data(session::mediaDisplayInfoRole, media_list_columns_info_);
 
                 // Media display info has changed. Emit a change event so the UI can update.
                 // This is needed so that the columns in the media list update when metadata
@@ -2306,7 +2306,7 @@ utility::AnyPtr MediaActor::get_data_value(const int key)
 }
 
 
-bool MediaActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+bool MediaActor::ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) {
     if (key == session::imageActorUuidRole) {
         if (value) {
             try {
@@ -2314,7 +2314,7 @@ bool MediaActor::request_to_set_data_value(const int key, const utility::AnyPtr 
                 auto result = Media::set_current(r, MT_IMAGE);
                 if (result) {
 
-                    set_data_value(session::imageActorUuidRole, Media::current(MT_IMAGE));
+                    set_ui_role_data(session::imageActorUuidRole, Media::current(MT_IMAGE));
                     Media::send_changed();
                     anon_mail(media_display_info_atom_v).send(this);
                     mail(
@@ -2348,7 +2348,7 @@ bool MediaActor::request_to_set_data_value(const int key, const utility::AnyPtr 
         }
     }
 
-    bool r = XStudioActor::request_to_set_data_value(key, value);
+    bool r = XStudioActor::ui_request_to_set_role_data(key, value);
     return r;
 }
     

@@ -38,7 +38,7 @@ Item {
 
         // This is a bit awkward because this item lives in the 
         // filtered media list, but we need to use the full media
-        // list model to use 'getData'
+        // list model to use 'getRoleData'
 
         var row = index // row of this item
         var d = 10000
@@ -51,7 +51,7 @@ Item {
         // looping over media visible in the list
         for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {
 
-            let uuid = filteredmediaModelData.getData(i, "uuidRole")
+            let uuid = filteredmediaModelData.getRoleData(i, "uuidRole")
             if (selection.indexOf(uuid) === -1)
                 continue;
                  
@@ -70,7 +70,7 @@ Item {
 
             for (var i = first; i <= last; ++i) {
 
-                let uuid = filteredmediaModelData.getData(i, "uuidRole")
+                let uuid = filteredmediaModelData.getRoleData(i, "uuidRole")
                 if (selection.indexOf(uuid) === -1)
                     selection.push(uuid)
 

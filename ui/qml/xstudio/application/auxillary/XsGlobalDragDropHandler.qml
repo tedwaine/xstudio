@@ -97,11 +97,7 @@ DropArea {
     onDropped: (drop)=> {
 
         if(drop.hasUrls) {
-            let uris = ""
-            drop.urls.forEach(function (item, index) {
-                uris = uris + String(item) +"\n"
-            })
-            dragFinished(Qt.point(drop.x, drop.y), "External URIS", uris)
+            dragFinished(Qt.point(drop.x, drop.y), "External URIS", drop.urls)
             drop.accept()
         } else {
 

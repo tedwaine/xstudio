@@ -295,7 +295,7 @@ PlaylistActor::PlaylistActor(
         std::cerr << "No media found in JSON." << std::endl;
     }
 
-    set_data_value(session::expandedRole, Playlist::expanded());
+    set_ui_role_data(session::expandedRole, Playlist::expanded());
 
     // The legacy 'container_tree' contains information about container order and flags.
     const auto &container_tree = jsn["base"]["container_tree"]["children"];
@@ -956,6 +956,13 @@ caf::message_handler PlaylistActor::message_handler() {
                 with_tracks).delegate(caf::actor_cast<caf::actor>(this));
         },
 
+        [=](duplicate_atom) -> result<UuidActor> {
+            // duplicates for insertion into the same parent session
+            auto rp = make_response_promise<UuidActor>();
+            duplicate(rp);
+            return rp;
+        },
+
         [=](duplicate_atom,
             caf::actor src_bookmarks,
             caf::actor dst_bookmarks) -> result<UuidActor> {
@@ -988,15 +995,11 @@ caf::message_handler PlaylistActor::message_handler() {
 
         [=](duplicate_container_atom,
             const utility::Uuid &uuid,
-            const utility::Uuid &uuid_before,
-            const bool into) -> result<UuidVector> {
+            const utility::Uuid &uuid_before) -> result<UuidActorVector> {
             // may just be cosmetic, or possible involve actors.
-            auto rp = make_response_promise<UuidVector>();
-            if (ContainerActor::has_container(uuid)) {
-                duplicate_container(rp, uuid, uuid_before, into);
-                return rp;
-            }
-            return make_error(xstudio_error::error, "Invalid uuid");
+            auto rp = make_response_promise<UuidActorVector>();
+            duplicate_container(rp, uuid, uuid_before);
+            return rp;
         },
 
         [=](utility::event_atom,
@@ -1445,7 +1448,7 @@ caf::message_handler PlaylistActor::message_handler() {
             if (uuid == ContainerActor::uuid() || found != container_.end()) {
                 if (uuid == ContainerActor::uuid()) {
                     ContainerActor::set_flag(flag);
-                    set_data_value(session::flagColourRole, flag);
+                    set_ui_role_data(session::flagColourRole, flag);
                 } else {
                     anon_mail(reflag_container_atom_v, flag).send(found->second);
                 }
@@ -1834,7 +1837,7 @@ caf::message_handler PlaylistActor::message_handler() {
         [=](expanded_atom) -> bool { return Playlist::expanded(); },
 
         [=](expanded_atom, const bool expanded) { 
-            set_data_value(session::expandedRole, expanded);
+            set_ui_role_data(session::expandedRole, expanded);
             Playlist::set_expanded(expanded); 
         },
 
@@ -2051,62 +2054,39 @@ void PlaylistActor::add_media(
 // I think the actors themselves need to support a clone atom..
 
 void PlaylistActor::duplicate_container(
-    caf::typed_response_promise<UuidVector> rp,
+    caf::typed_response_promise<UuidActorVector> rp,
     const utility::Uuid &uuid,
-    const utility::Uuid &uuid_before,
-    const bool into) {
+    const utility::Uuid &uuid_before) {
     
-    /*if (into) {
-        rp.deliver(make_error(xstudio_error::error, "Nested containers are unsupported"));
-        return;
-    }
-    auto found = container_.find(uuid);
-    if (found == container_.end()) {
+    auto container = ContainerActor::get_container(uuid);
+    if (!container) {
         rp.deliver(make_error(xstudio_error::error, "Container not found"));
         return;
     }
 
-    caf::scoped_actor sys(system());
-    try {
-        auto detail =
-            request_receive<ContainerDetail>(*sys, found->second, detail_atom_v);
-        UuidActor duplicate;
-        if (detail.type_ == "ContainerDivider") {
-            auto new_uuid = Uuid::generate();
-            auto actor    = Container::create_session_object(
-                system(),
-                detail.type_,
-                detail.name_ + " - copy",
-                new_uuid,
-                caf::actor_cast<caf::actor>(this));
-            anon_mail(reflag_container_atom_v, detail.flag_).send(actor);
-            duplicate = UuidActor(new_uuid, actor);
-            dividers_.insert(new_uuid);
-        } else {
-            duplicate =
-                request_receive<UuidActor>(*sys, found->second, duplicate_atom_v);
-            auto name =
-                request_receive<std::string>(*sys, duplicate.actor(), name_atom_v);
-            anon_mail(name_atom_v, name + " - copy").send(duplicate.actor());
-        }
+    mail(serialise_atom_v).request(container, infinite).then(
+        [=](utility::JsonStore json) mutable {
 
-        container_[duplicate.uuid()] = duplicate.actor();
-        link_to(duplicate.actor());
-        ContainerActor::insert_container(duplicate, uuid_before);
-        anon_mail(utility::add_children_atom_v, duplicate, uuid_before)
-            .send(child_containers_);
-        mail(
-            utility::event_atom_v,
-            create_session_object_atom_v,
-            detail.type_,
-            duplicate)
-            .send(ContainerActor::event_group());
-        ContainerActor::send_changed();
-        rp.deliver(UuidVector{duplicate.uuid()});
-    } catch (const std::exception &err) {
-        rp.deliver(make_error(xstudio_error::error, err.what()));
-    }
-    */ 
+            if (json.is_null()) {
+                rp.deliver(make_error(xstudio_error::error, "Failed to serialise container"));
+                return;
+            }
+            json["base"]["container"]["name"] = json["base"]["container"]["name"].get<std::string>() + " (Copy)";
+            auto uuid = utility::Uuid::generate();
+            json["base"]["container"]["uuid"] = uuid;
+            auto container = utility::UuidActor(uuid, Container::create_session_object(
+                system(),
+                json["base"]["container"]["type"].get<std::string>(),
+                json,
+                caf::actor_cast<caf::actor>(this)));
+            ContainerActor::insert_container(container, uuid_before);
+            rp.deliver(UuidActorVector{container});
+        },
+        [=](error &err) mutable {
+            rp.deliver(err);
+        }
+    );
+
 }
 
 // void PlaylistActor::load_from_path(const caf::uri &path, const bool recursive) {
@@ -2488,6 +2468,61 @@ void PlaylistActor::duplicate(
     }
 }
 
+void PlaylistActor::duplicate(
+    caf::typed_response_promise<UuidActor> rp) {
+
+    // to duplicate ourselves we simply serialise, regenerate UUIDs, and create a new playlist with the updated JSON.
+    auto session_actor = caf::actor_cast<caf::actor>(session_);
+    mail(utility::serialise_atom_v).request(caf::actor_cast<caf::actor>(this), infinite).then(
+        [=](utility::JsonStore jsn) mutable {                
+            
+            utility::UuidUuidMap uuid_map;
+            xstudio::utility::regenerate_uuids(jsn, jsn, &uuid_map);
+            jsn["base"]["container"]["name"] = jsn["base"]["container"]["name"].get<std::string>() + " (Copy)";
+            auto uuid = jsn["base"]["container"]["uuid"].get<utility::Uuid>();
+            auto playlist = utility::UuidActor(uuid, Container::create_session_object(
+                system(),
+                "Playlist",
+                jsn,
+                caf::actor_cast<caf::actor>(session_)));
+
+            // now we need to do awkward duplication of any notes attached to media in the
+            // cloned playlist, we need to duplicate any notes attached to the media items.
+            mail(playlist::get_media_atom_v).request(playlist.actor(), infinite).then(
+                [=](const utility::UuidActorVector &media) mutable {
+
+                    mail(bookmark::get_bookmark_atom_v).request(session_actor, infinite).then(
+                        [=](caf::actor bookmarks_manager) mutable {
+                            mail(utility::duplicate_atom_v, uuid_map, media).request(bookmarks_manager, infinite).then(
+                                [=](const bool) mutable {
+                                    rp.deliver(playlist);
+                                },
+                                [=](const caf::error &err) mutable {
+                                    // handle error if needed
+                                    log_caf_error(err);
+                                    rp.deliver(playlist);
+                                });
+
+                        },
+                        [=](const caf::error &err) mutable {
+                            // handle error if needed
+                            log_caf_error(err);
+                            rp.deliver(playlist);
+                        });
+
+                },
+                [=](const caf::error &err) mutable {
+                    log_caf_error(err);
+                    rp.deliver(playlist);
+                });                
+
+        },
+        [=](caf::error &err) mutable {
+            log_caf_error(err);
+            rp.deliver(err);
+        });
+}
+
 void PlaylistActor::duplicate_containers(
     caf::typed_response_promise<UuidActor> rp,
     const utility::UuidActor &new_playlist,
@@ -2642,22 +2677,6 @@ void PlaylistActor::recursive_add_media_with_subsets(
 
     mail(utility::event_atom_v, loading_media_atom_v, true).send(ContainerActor::event_group());
 }
-
-bool PlaylistActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
-
-    if (key == session::flagColourRole) {
-        // TODO: ditch reflag_container_atom_v and handle flag setting differently
-        if (value && value->type() == typeid(std::string)) {
-            auto flag = std::any_cast<const std::string &>(*value);
-            // Handle the flag value as needed
-            anon_mail(reflag_container_atom_v, flag, ContainerActor::uuid()).send(caf::actor_cast<caf::actor>(this));
-            return false;
-        }
-    }
-    return XStudioActor::request_to_set_data_value(key, value);
-
-}
-
 
 namespace {
 static const char * session_list_qml = R"qml(

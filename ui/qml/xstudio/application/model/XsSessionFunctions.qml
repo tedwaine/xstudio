@@ -45,6 +45,7 @@ Item {
 
     function handleDragDrop(action, drop_data, target_session_object) {
 
+        console.log("handleDragDrop", action, JSON.stringify(drop_data), target_session_object)
         Future.promise(
             helpers.pythonAsyncCallback("UtilityPythonPlugin", "handle_drag_drop", {'action': action, 'drop_data': drop_data, 'target_session_object': target_session_object})
         ).then(function(result) {
@@ -162,7 +163,7 @@ Item {
     }
 
     function addPlaylistChild(name, type) {
-        let targetUuid = playlistsSelectionModel.currentIndex.valid ? playlistsModelData.getData(playlistsSelectionModel.currentIndex, "uuidRole") : null
+        let targetUuid = playlistsSelectionModel.currentIndex.valid ? playlistsModelData.getRoleData(playlistsSelectionModel.currentIndex, "uuidRole") : null
         Future.promise(
             helpers.pythonAsyncCallback("UtilityPythonPlugin", "add_playlist_child", {'target_uuid': targetUuid, 'container_type': type, 'name': name})
             ).then(function(result) {
@@ -209,12 +210,12 @@ Item {
                 )
         } else {
             let index = playlistsSelectionModel.selectedIndexes[0]
-            let name = playlistsModelData.get(index, "nameRole")
-            let type = playlistsModelData.get(index, "typeRole")
+            let name = playlistsModelData.getRoleData(index, "nameRole")
+            let type = playlistsModelData.getRoleData(index, "typeRole")
             dialogHelpers.textInputDialog(
                 function(new_name, button) {
 			        if (button == "Cancel") return
-			        playlistsModelData.set(index, new_name, "nameRole")
+			        playlistsModelData.setRoleData(index, new_name, "nameRole")
 				},
                 "Rename " + type,
                 "Enter a new name for the " + type,
@@ -226,7 +227,7 @@ Item {
     function removeUnusedMedia() {
         // FIXME
         for (var idx = 0; idx < playlistsSelectionModel.selectedIndexes.length; ++idx) {
-            if (playlistsModelData.get(playlistsSelectionModel.selectedIndexes[idx], "typeRole") == "Playlist") {
+            if (playlistsModelData.getRoleData(playlistsSelectionModel.selectedIndexes[idx], "typeRole") == "Playlist") {
                 playlistsModelData.purgePlaylist(playlistsSelectionModel.selectedIndexes[idx])
             }
         }
@@ -234,10 +235,22 @@ Item {
 
     function duplicate() {
         // FIXME
+        let container_uuids = []
         for (var i = 0; i < playlistsSelectionModel.selectedIndexes.length; ++i) {
             let index = playlistsSelectionModel.selectedIndexes[i]
-            playlistsModelData.duplicateRows(index.row, 1, index.parent)
+            container_uuids.push(playlistsModelData.getRoleData(index, "uuidRole"))
         }
+        Future.promise(
+            helpers.pythonAsyncCallback("UtilityPythonPlugin", "duplicate_containers", {'container_uuids': container_uuids})
+        ).then(function(result) {
+        },
+        function(__rr) {
+            dialogHelpers.errorDialogFunc(
+                "Duplicate Error",
+                "An error occurred while duplicating the containers: " + __rr
+            )
+        })
+
     }
 
     function combine() {
@@ -251,7 +264,7 @@ Item {
         // FIXME
         let result = []
         for(let i =0;i<playlistsSelectionModel.selectedIndexes.length;i++) {
-            result.push(playlistsModelData.get(playlistsSelectionModel.selectedIndexes[i], "nameRole"))
+            result.push(playlistsModelData.getRoleData(playlistsSelectionModel.selectedIndexes[i], "nameRole"))
         }
         clipboard.text = result.join("\n")
     }
@@ -342,13 +355,13 @@ Item {
             // extend up
             for (let i = max_row; i >= min_row-1; --i) {
                 var idx = filteredmediaModelData.rowToSourceIndex(i)
-                selection.push(idx.model.getData(idx, "uuidRole"))
+                selection.push(idx.model.getRoleData(idx, "uuidRole"))
             }
         } else {
             // shrink up
             for (let i = min_row; i <=  max_row-1; ++i) {
                 var idx = filteredmediaModelData.rowToSourceIndex(i)
-                selection.push(idx.model.getData(idx, "uuidRole"))
+                selection.push(idx.model.getRoleData(idx, "uuidRole"))
             }
         }            
 
@@ -379,13 +392,13 @@ Item {
             // extend down
             for (let i = min_row; i <= max_row+1; ++i) {
                 var idx = filteredmediaModelData.rowToSourceIndex(i)
-                selection.push(idx.model.getData(idx, "uuidRole"))
+                selection.push(idx.model.getRoleData(idx, "uuidRole"))
             }
         } else {
             // shrink down
             for (let i = max_row; i >= min_row+1; --i) {
                 var idx = filteredmediaModelData.rowToSourceIndex(i)
-                selection.push(idx.model.getData(idx, "uuidRole"))
+                selection.push(idx.model.getRoleData(idx, "uuidRole"))
             }
         }            
 

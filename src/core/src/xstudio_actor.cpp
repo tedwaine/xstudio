@@ -22,10 +22,10 @@ XStudioActor::XStudioActor(caf::actor_config &cfg, const std::string &type, cons
     // Note - derived classes that are containers, for example, will
     // set the name and uuid in their own constructors therefore 
     // overwriting these values
-    set_data_value(session::typeRole, type);
-    set_data_value(session::nameRole, name);
-    set_data_value(session::uuidRole, uuid);
-    set_data_value(session::actorRole, caf::actor_cast<caf::actor_addr>(this));
+    set_ui_role_data(session::typeRole, type);
+    set_ui_role_data(session::nameRole, name);
+    set_ui_role_data(session::uuidRole, uuid);
+    set_ui_role_data(session::actorRole, caf::actor_cast<caf::actor_addr>(this));
 
 }
 
@@ -68,16 +68,10 @@ void XStudioActor::add_child(const UuidActor &child, const Uuid & before) {
     try {
         scoped_actor sys(system());
         auto child_data = request_receive<ObjectDataTreePtr>(*sys, child, property_atom_v, caf::actor_cast<caf::actor>(this));
-
-        if (get_name(full_tree_state_) == "Playlist 1 (Playlist)") {
-
-            std::cerr << "ADDING " << get_name(*child_data) << " to " << get_name(full_tree_state_) << " at " << insert_index << std::endl;
-
-        }
-
         full_tree_state_.insert_node(child_data->deep_copy(), insert_index);
         mail(event_atom_v, add_children_atom_v, std::vector<int>{}, insert_index, child_data, *get_data_value<utility::Uuid>(session::uuidRole),
             get_name(full_tree_state_)).send(properties_events_group_);
+            
     } catch (std::exception & err) {
         std::cerr << "Error adding child: " << err.what() << " in " << get_name(full_tree_state_) << std::endl;
 
@@ -325,7 +319,7 @@ caf::message_handler XStudioActor::private_message_handler() {
 
             // For example, this is how we get Media thumbnails for the Media list. If the thumbnail hasn't already been
             // generated, the media actor will do an async request for the thumbnail from the thumbnail service. When it
-            // eventually gets the thumbnail it uses 'set_data_value' to update the property and notify subscribers so
+            // eventually gets the thumbnail it uses 'set_ui_role_data' to update the property and notify subscribers so
             // although the requester here may not get an immediate response, it will eventually receive the property update via the events group.
             auto r = __get_property(key);
             if (r) {
@@ -362,7 +356,7 @@ caf::message_handler XStudioActor::private_message_handler() {
             bool result = false;
             try {
 
-                if (request_to_set_data_value(key, value)) {
+                if (ui_request_to_set_role_data(key, value)) {
                     // broadcast the property change up the tree
                     mail(event_atom_v, property_atom_v, std::vector<int>(), key, value).send(properties_events_group_);
                     result = true;

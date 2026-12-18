@@ -46,6 +46,7 @@ protected:
     void clear_containers() { child_container_actors_.clear(); }
     bool has_container(const utility::Uuid &uuid) const;
 
+    bool ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) override;
 
 private:
 

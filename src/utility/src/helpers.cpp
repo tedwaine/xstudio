@@ -1020,3 +1020,88 @@ std::array<unsigned char, 16> xstudio::utility::md5_hash(const void *data, std::
 #endif
     return hash;
 }
+
+namespace {
+
+std::optional<Uuid> uuid_from_json_string(const std::string &str) {
+    // canonical form only, so that other 32 digit hex strings (hashes, say) are left alone
+    if (str.size() != 36 || str[8] != '-' || str[13] != '-' || str[18] != '-' ||
+        str[23] != '-') {
+        return std::nullopt;
+    }
+    auto result = parse_uuid_string(str);
+    if (result && result->is_null()) {
+        return std::nullopt;
+    }
+    return result;
+}
+
+void collect_uuids(const nlohmann::json &jsn, std::set<Uuid> &uuids) {
+    if (jsn.is_object()) {
+        for (const auto &item : jsn.items()) {
+            if (auto uuid = uuid_from_json_string(item.key())) {
+                uuids.insert(*uuid);
+            }
+            collect_uuids(item.value(), uuids);
+        }
+    } else if (jsn.is_array()) {
+        for (const auto &element : jsn) {
+            collect_uuids(element, uuids);
+        }
+    } else if (jsn.is_string()) {
+        if (auto uuid = uuid_from_json_string(jsn.get_ref<const std::string &>())) {
+            uuids.insert(*uuid);
+        }
+    }
+}
+
+nlohmann::json replace_uuids(const nlohmann::json &jsn, const UuidUuidMap &uuid_map) {
+    const auto replacement = [&uuid_map](const std::string &str) -> std::optional<std::string> {
+        if (auto uuid = uuid_from_json_string(str)) {
+            auto p = uuid_map.find(*uuid);
+            if (p != uuid_map.end()) {
+                return to_string(p->second);
+            }
+        }
+        return std::nullopt;
+    };
+
+    if (jsn.is_object()) {
+        auto result = nlohmann::json::object();
+        for (const auto &item : jsn.items()) {
+            result[replacement(item.key()).value_or(item.key())] =
+                replace_uuids(item.value(), uuid_map);
+        }
+        return result;
+    } else if (jsn.is_array()) {
+        auto result = nlohmann::json::array();
+        for (const auto &element : jsn) {
+            result.push_back(replace_uuids(element, uuid_map));
+        }
+        return result;
+    } else if (jsn.is_string()) {
+        if (auto str = replacement(jsn.get_ref<const std::string &>())) {
+            return *str;
+        }
+    }
+    return jsn;
+}
+
+} // namespace
+
+void
+xstudio::utility::regenerate_uuids(utility::JsonStore &result, const utility::JsonStore &jsn, UuidUuidMap *uuid_map) {
+
+    std::set<Uuid> uuids;
+    collect_uuids(jsn, uuids);
+
+    UuidUuidMap new_uuids;
+    for (const auto &uuid : uuids) {
+        new_uuids[uuid] = Uuid::generate();
+    }
+
+    result = replace_uuids(jsn, new_uuids);
+    if (uuid_map) {
+        *uuid_map = std::move(new_uuids);
+    }
+}

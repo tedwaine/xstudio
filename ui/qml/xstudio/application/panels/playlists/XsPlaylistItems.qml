@@ -82,64 +82,6 @@ XsListView { id: playlists
         return false//mediaSelectionModel.selectedIndexes.includes(mediaListModelData.rowToSourceIndex(idx))
     }
 
-    function computeTargetDropIndex(dropCoordY) {
-
-        var oldDragTarget = dragTargetIndex
-
-        if (dropCoordY < 0 || dropCoordY > height) {
-            dragTargetIndex = undefined
-            if (oldDragTarget) {
-                playlists.itemAtIndex(oldDragTarget.row).isDragTarget = false
-            }
-            return
-        }
-
-        /*var idx = playlists.indexAt(60, dropCoordY + contentY)
-        if (idx != -1) {
-            var y = playlists.mapToItem(playlists.itemAtIndex(idx), 10, dropCoordY).y
-            if (y > itemRowHeight/2 && idx < (mediaList.count-1)) {
-                idx = idx+1
-            }
-
-            // the index that we are going to drop items into cannot
-            // be one of the selected items. Find the nearest unselected
-            // index
-            if (isInSelection(idx)) {
-                var lidx = idx
-                while (isInSelection(lidx)) {
-                    lidx = lidx-1
-                    if (!lidx) break
-                }
-                var hidx = idx
-                while (isInSelection(hidx)) {
-                    if (hidx = (playlists.count-1)) break
-                    hidx = hidx+1
-                }
-
-                if ((idx-lidx) < (hidx-idx)) {
-                    idx = lidx
-                } else {
-                    idx = hidx
-                }
-
-            }
-            if (mediaList.itemAtIndex(idx)) {
-                mediaList.itemAtIndex(idx).isDragTarget = true
-                dragTargetIndex = mediaList.itemAtIndex(idx).modelIndex()
-            }
-
-        } else {
-            dragTargetIndex = undefined
-        }
-
-        if (oldDragTarget && oldDragTarget != dragTargetIndex) {
-            if (mediaList.itemAtIndex(oldDragTarget.row)) {
-                mediaList.itemAtIndex(oldDragTarget.row).isDragTarget = false
-            }
-        }*/
-
-    }
-
     XsDragDropHandler {
 
         id: drag_drop_handler

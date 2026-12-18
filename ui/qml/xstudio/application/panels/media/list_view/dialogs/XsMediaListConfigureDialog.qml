@@ -203,12 +203,12 @@ metadata with media that isn't from your pipeline.`
 
         // get the uuid of the object that we want to get metadata for (Media,
         // MediaSource (image), MediaSource (audio), MediaStream (image), MediaStream (audio))
-        var actoruuid = source_object_index.model.getData(source_object_index, "uuidRole")
+        var actoruuid = source_object_index.model.getRoleData(source_object_index, "uuidRole")
         if (metadata_source_object == "MediaSource (Image)") {
-            actoruuid = source_object_index.model.getData(source_object_index, "imageActorUuidRole")
+            actoruuid = source_object_index.model.getRoleData(source_object_index, "imageActorUuidRole")
             source_object_index = source_object_index.model.searchRecursive(actoruuid, "uuidRole", source_object_index, 1)
         } else if (metadata_source_object == "MediaSource (Audio)") {
-            actoruuid = source_object_index.model.getData(source_object_index, "audioActorUuidRole")
+            actoruuid = source_object_index.model.getRoleData(source_object_index, "audioActorUuidRole")
             source_object_index = source_object_index.model.searchRecursive(actoruuid, "uuidRole", source_object_index, 1)
         }
         // now get the index for the object

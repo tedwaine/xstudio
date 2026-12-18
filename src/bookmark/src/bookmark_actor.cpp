@@ -280,7 +280,7 @@ caf::message_handler BookmarkActor::message_handler() {
             if (Bookmark::annotation_ == anno)
                 return false;
             Bookmark::annotation_ = anno;
-            set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+            set_ui_role_data(bookmark::hasAnnotationRole, Bookmark::has_annotation());
             mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
                 .send(Bookmark::event_group());
             get_data_value(bookmark::thumbnailRole);
@@ -443,42 +443,42 @@ void BookmarkActor::init() {
 }
 
 void BookmarkActor::update_properties() {
-    set_data_value(bookmark::uuidRole, Bookmark::uuid());
-    set_data_value(bookmark::ownerRole, Bookmark::owner());
-    set_data_value(bookmark::enabledRole, Bookmark::enabled());
-    set_data_value(bookmark::focusRole, Bookmark::has_focus());
-    set_data_value(bookmark::visibleRole, Bookmark::visible());
-    set_data_value(bookmark::userTypeRole, Bookmark::user_type());
-    set_data_value(
+    set_ui_role_data(bookmark::uuidRole, Bookmark::uuid());
+    set_ui_role_data(bookmark::ownerRole, Bookmark::owner());
+    set_ui_role_data(bookmark::enabledRole, Bookmark::enabled());
+    set_ui_role_data(bookmark::focusRole, Bookmark::has_focus());
+    set_ui_role_data(bookmark::visibleRole, Bookmark::visible());
+    set_ui_role_data(bookmark::userTypeRole, Bookmark::user_type());
+    set_ui_role_data(
         bookmark::userDataRole, std::make_shared<const std::any>(Bookmark::user_data()));
-    set_data_value(bookmark::hasNoteRole, Bookmark::has_note());
-    set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+    set_ui_role_data(bookmark::hasNoteRole, Bookmark::has_note());
+    set_ui_role_data(bookmark::hasAnnotationRole, Bookmark::has_annotation());
 
     const auto note = Bookmark::note();
     const auto created = note ? note->created() : Bookmark::created();
-    set_data_value(bookmark::createdRole, utility::to_string(created));
-    set_data_value(
+    set_ui_role_data(bookmark::createdRole, utility::to_string(created));
+    set_ui_role_data(
         bookmark::createdEpochRole,
         static_cast<int64_t>(utility::to_epoc_milliseconds(created)));
     if (note) {
-        set_data_value(bookmark::authorRole, note->author());
-        set_data_value(bookmark::categoryRole, note->category());
-        set_data_value(bookmark::colourRole, note->colour());
-        set_data_value(bookmark::noteRole, note->note());
-        set_data_value(bookmark::subjectRole, note->subject());
+        set_ui_role_data(bookmark::authorRole, note->author());
+        set_ui_role_data(bookmark::categoryRole, note->category());
+        set_ui_role_data(bookmark::colourRole, note->colour());
+        set_ui_role_data(bookmark::noteRole, note->note());
+        set_ui_role_data(bookmark::subjectRole, note->subject());
     }
 
     mail(bookmark_detail_atom_v).request(caf::actor_cast<caf::actor>(this), infinite).then(
         [=](const bookmark::BookmarkDetail &detail) {
-            set_data_value(bookmark::startTimecodeRole, detail.start_timecode());
-            set_data_value(bookmark::endTimecodeRole, detail.end_timecode());
-            set_data_value(bookmark::durationTimecodeRole, detail.duration_timecode());
+            set_ui_role_data(bookmark::startTimecodeRole, detail.start_timecode());
+            set_ui_role_data(bookmark::endTimecodeRole, detail.end_timecode());
+            set_ui_role_data(bookmark::durationTimecodeRole, detail.duration_timecode());
 
             if (detail.media_reference_) {
                 const auto &media_reference = (*detail.media_reference_);
-                set_data_value(bookmark::startFrameRole, Bookmark::start() / media_reference.duration().rate().to_flicks());
-                set_data_value(bookmark::durationFrameRole, Bookmark::duration() / media_reference.duration().rate().to_flicks());
-                set_data_value(bookmark::endFrameRole, (Bookmark::duration()+Bookmark::start()) / media_reference.duration().rate().to_flicks());
+                set_ui_role_data(bookmark::startFrameRole, Bookmark::start() / media_reference.duration().rate().to_flicks());
+                set_ui_role_data(bookmark::durationFrameRole, Bookmark::duration() / media_reference.duration().rate().to_flicks());
+                set_ui_role_data(bookmark::endFrameRole, (Bookmark::duration()+Bookmark::start()) / media_reference.duration().rate().to_flicks());
             }
         });
 }
@@ -503,7 +503,7 @@ void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_d
                                 const_cast<AnnotationBase *>(anno.get())->bookmark_uuid_ =
                                     Bookmark::uuid();
                                 Bookmark::annotation_ = anno;
-                                set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+                                set_ui_role_data(bookmark::hasAnnotationRole, Bookmark::has_annotation());
                                 mail(
                                     utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
                                     .send(Bookmark::event_group());
@@ -516,7 +516,7 @@ void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_d
                                 // the desired plugin.
                                 Bookmark::annotation_.reset(
                                     new AnnotationBase(anno_data, Bookmark::uuid()));
-                                set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+                                set_ui_role_data(bookmark::hasAnnotationRole, Bookmark::has_annotation());
                                 mail(
                                     utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
                                     .send(Bookmark::event_group());
@@ -526,7 +526,7 @@ void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_d
                     log_caf_error(err);
                     // see comment above.
                     Bookmark::annotation_.reset(new AnnotationBase(anno_data, Bookmark::uuid()));
-                    set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+                    set_ui_role_data(bookmark::hasAnnotationRole, Bookmark::has_annotation());
                     mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
                         .send(Bookmark::event_group());
                 });
@@ -537,7 +537,7 @@ void BookmarkActor::build_annotation_via_plugin(const utility::JsonStore &anno_d
                 "{} AnnotationBase serialised data does not include annotations plugin uuid",
                 __PRETTY_FUNCTION__);
         Bookmark::annotation_.reset(new AnnotationBase(anno_data, Bookmark::uuid()));
-        set_data_value(bookmark::hasAnnotationRole, Bookmark::has_annotation());
+        set_ui_role_data(bookmark::hasAnnotationRole, Bookmark::has_annotation());
         mail(utility::event_atom_v, bookmark_change_atom_v, Bookmark::uuid())
             .send(Bookmark::event_group());
     }
@@ -581,7 +581,7 @@ void BookmarkActor::set_owner(caf::actor owner, const bool dead) {
     }
 }
 
-bool BookmarkActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+bool BookmarkActor::ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) {
 
     // TODO: looking at this makes me feel like the bookmark data should just be stored in the XStudioActor data values
     // full stop. We can drop bookmark detail and simplify the class massively.
@@ -640,7 +640,7 @@ bool BookmarkActor::request_to_set_data_value(const int key, const utility::AnyP
         return false;
 
     } 
-    return XStudioActor::request_to_set_data_value(key, value);
+    return XStudioActor::ui_request_to_set_role_data(key, value);
 }
 
 utility::AnyPtr BookmarkActor::get_data_value(const int key) {
@@ -651,7 +651,7 @@ utility::AnyPtr BookmarkActor::get_data_value(const int key) {
         mail(render_annotations_atom_v, 256).request(caf::actor_cast<caf::actor>(this), infinite).then(
             [=](const thumbnail::ThumbnailBufferPtr &thumbnail) {
 
-                set_data_value(thumbnailRole, thumbnail);
+                set_ui_role_data(thumbnailRole, thumbnail);
 
             },
             [=](const error &err) {

@@ -2725,7 +2725,7 @@ caf::message_handler TimelineActor::message_handler() {
                             new_children.push_back(UuidActor(ii, amap[ii]));
                         }
                         anon_mail(utility::add_children_atom_v, new_children).send(MediaContainerActor::media_list_actor().actor());
-                        set_data_value(session::mediaCountRole, int(MediaContainerActor::media().size()));
+                        set_ui_role_data(session::mediaCountRole, int(MediaContainerActor::media().size()));
 
                         // for(const auto &i: actors_)
                         //     spdlog::warn("{} {}", to_string(i.first),to_string(i.second));

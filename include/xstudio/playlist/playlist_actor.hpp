@@ -66,10 +66,10 @@ namespace playlist {
             const utility::Uuid &uuid_before);
 
         void duplicate_container(
-            caf::typed_response_promise<utility::UuidVector> rp,
+            caf::typed_response_promise<utility::UuidActorVector> rp,
             const utility::Uuid &uuid,
-            const utility::Uuid &uuid_before = utility::Uuid(),
-            const bool into                  = false);
+            const utility::Uuid &uuid_before = utility::Uuid());
+
         // void load_from_path(const caf::uri &path, const bool recursive=true);
         void open_media_readers();
         void open_media_reader(caf::actor media_actor);
@@ -82,12 +82,12 @@ namespace playlist {
             caf::actor src_bookmarks,
             caf::actor dst_bookmarks);
 
+        void duplicate(caf::typed_response_promise<utility::UuidActor> rp);
+
         void duplicate_containers(
             caf::typed_response_promise<utility::UuidActor> rp,
             const utility::UuidActor &new_playlist,
             const utility::UuidUuidMap &media_map);
-
-        bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
 
       private:
 

@@ -84,9 +84,9 @@ Item{
                     let ind = bookmarkFilterModel.previousBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.uuidRole)
                     if(ind.valid) {
                         let sind = bookmarkFilterModel.mapToSource(ind)
-                        let owner = sind.model.getData(sind, "ownerRole")
-                        let start = sind.model.getData(sind, "startFrameRole")
-                        let frameFrom = sind.model.getData(sind, "frameFromTimecodeRole")
+                        let owner = sind.model.getRoleData(sind, "ownerRole")
+                        let start = sind.model.getRoleData(sind, "startFrameRole")
+                        let frameFrom = sind.model.getRoleData(sind, "frameFromTimecodeRole")
                         jumpToNote(owner, start, frameFrom)
                     }
                 }
@@ -105,9 +105,9 @@ Item{
                     let ind = bookmarkFilterModel.nextBookmark(currentPlayhead.mediaFrame, currentOnScreenMediaData.values.uuidRole)
                     if(ind.valid) {
                         let sind = bookmarkFilterModel.mapToSource(ind)
-                        let owner = sind.model.getData(sind, "ownerRole")
-                        let start = sind.model.getData(sind, "startFrameRole")
-                        let frameFrom = sind.model.getData(sind, "frameFromTimecodeRole")
+                        let owner = sind.model.getRoleData(sind, "ownerRole")
+                        let start = sind.model.getRoleData(sind, "startFrameRole")
+                        let frameFrom = sind.model.getRoleData(sind, "frameFromTimecodeRole")
                         jumpToNote(owner, start, frameFrom)
                     }
                 }

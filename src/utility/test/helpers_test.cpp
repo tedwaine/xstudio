@@ -286,3 +286,42 @@ TEST(UriToPosixPathSchemeTest, RoundTripPosixOnlyCharacters) {
 // A literal '%' is deliberately not covered here: it does not survive the
 // round trip, which is a pre-existing bug in the encode/decode pair rather
 // than anything to do with the authority handling above.
+
+TEST(RegenerateUuidsTest, ReplacesKeysValuesAndArrayElementsConsistently) {
+    const std::string a = "1cfcb6e9-5ba4-4276-9984-3c1be587aff1";
+    const std::string b = "8a967410-812c-4cd6-b559-456dc2dc4dab";
+    const std::string null_uuid = "00000000-0000-0000-0000-000000000000";
+    const std::string hash      = "1cfcb6e95ba4427699843c1be587aff1";
+
+    const auto jsn = nlohmann::json::parse(fmt::format(
+        R"({{"actors": {{"{a}": {{"uuid": "{a}", "parent": "{null}", "media": ["{b}", "{a}"],
+             "hash": "{hash}", "name": "{a} copy"}}}}, "{b}": 1}})",
+        fmt::arg("a", a),
+        fmt::arg("b", b),
+        fmt::arg("null", null_uuid),
+        fmt::arg("hash", hash)));
+
+    UuidUuidMap uuid_map;
+    const auto result = regenerate_uuids(jsn, &uuid_map);
+
+    ASSERT_EQ(uuid_map.size(), 2u);
+    const auto new_a = to_string(uuid_map.at(Uuid(a)));
+    const auto new_b = to_string(uuid_map.at(Uuid(b)));
+    EXPECT_NE(new_a, a);
+    EXPECT_NE(new_b, b);
+
+    ASSERT_TRUE(result["actors"].contains(new_a));
+    const auto &actor = result["actors"][new_a];
+    EXPECT_EQ(actor["uuid"], new_a);
+    EXPECT_EQ(actor["media"], nlohmann::json::array({new_b, new_a}));
+    EXPECT_EQ(result[new_b], 1);
+
+    // null uuids, non-uuid strings and uuids embedded in longer strings are untouched
+    EXPECT_EQ(actor["parent"], null_uuid);
+    EXPECT_EQ(actor["hash"], hash);
+    EXPECT_EQ(actor["name"], a + " copy");
+
+    // the input is not modified, and each call produces fresh uuids
+    EXPECT_TRUE(jsn["actors"].contains(a));
+    EXPECT_NE(regenerate_uuids(jsn), result);
+}

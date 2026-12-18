@@ -117,7 +117,7 @@ Item {
     onModelIndexChanged: {
         if (modelIndex && modelIndex.valid && modelIndex.row) {
             let prev_item_idx = modelIndex.model.index(modelIndex.row-1,0,modelIndex.parent)
-            lineVisible = prev_item_idx.model.getData(prev_item_idx, "typeRole") != "ContainerDivider"
+            lineVisible = prev_item_idx.model.getRoleData(prev_item_idx, "typeRole") != "ContainerDivider"
         } else {
             lineVisible = true
         }
@@ -285,7 +285,7 @@ Item {
 
             // set the viewed container in the backend
             var py_args = {
-                    "container_uuid": playlistsModelData.getData(modelIndex, "uuidRole")
+                    "container_uuid": playlistsModelData.getRoleData(modelIndex, "uuidRole")
                 }
             Future.promise(
                 helpers.pythonAsyncCallback("UtilityPythonPlugin", "set_viewed_container", py_args)

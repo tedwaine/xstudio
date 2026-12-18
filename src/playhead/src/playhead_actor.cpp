@@ -129,8 +129,8 @@ PlayheadActor::PlayheadActor(caf::actor_config &cfg,
       offscreen_only_(false),
       audio_path_(GLOBAL_AUDIO) {
 
-    set_data_value(session::typeRole, "Playhead");
-    set_data_value(session::uuidRole, PlayheadBase::uuid());
+    set_ui_role_data(session::typeRole, "Playhead");
+    set_ui_role_data(session::uuidRole, PlayheadBase::uuid());
     init();
     set_parent_actor_addr(actor_cast<caf::actor_addr>(this));
 }
@@ -144,7 +144,7 @@ PlayheadActor::PlayheadActor(
       playlist_selection_(playlist_selection),
       audio_path_(jsn.contains("audio_path") ? static_cast<AudioPath>(jsn["audio_path"].get<int>()) : NO_AUDIO) {
 
-    set_data_value(session::typeRole, "Playhead");
+    set_ui_role_data(session::typeRole, "Playhead");
     init();
     set_parent_actor_addr(actor_cast<caf::actor_addr>(this));
     if (playlist_selection) {
@@ -168,8 +168,8 @@ PlayheadActor::PlayheadActor(
       audio_path_(audio_path),
       playlist_selection_(playlist_selection) {
 
-    set_data_value(session::typeRole, "Playhead");
-    set_data_value(session::uuidRole, PlayheadBase::uuid());
+    set_ui_role_data(session::typeRole, "Playhead");
+    set_ui_role_data(session::uuidRole, PlayheadBase::uuid());
     init();
     set_parent_actor_addr(actor_cast<caf::actor_addr>(this));
 }
@@ -3121,8 +3121,6 @@ void PlayheadActor::hotkey_pressed(
          active_viewports_.find(context) == active_viewports_.end())) {
         return;
     }
-
-    std::cerr << "Hotkey pressed: " << to_string(hotkey_uuid) << " in context: " << context << " window: " << window << std::endl;
 
     if (hotkey_uuid == move_selection_down_hotkey_) {
 

@@ -23,7 +23,7 @@ class PlayheadSelectionActor : public core::XStudioActor, private PlayheadSelect
 
   protected:
 
-    bool request_to_set_data_value(const int key, const utility::AnyPtr &value) override;
+    bool ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) override;
 
   private:
     inline static const std::string NAME = "PlayheadSelectionActor";

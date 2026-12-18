@@ -42,7 +42,7 @@ AttributeWatcherActor::AttributeWatcherActor(
     caf::actor module): core::XStudioActor(cfg, "AttributeWatcherActor", module_name+"_"+to_string(attribute_uuid)), attribute_uuid_(attribute_uuid), module(module) {
     for (const auto &p: attribute_data) {
         // Process each role data entry here
-        set_data_value(p.first, p.second);
+        set_ui_role_data(p.first, p.second);
     }
     link_to(module);
 }
@@ -58,7 +58,7 @@ caf::message_handler AttributeWatcherActor::message_handler() {
     return {
         [=](change_attribute_event_atom, const int role, const utility::AnyPtr &data_value) {
             try {
-                set_data_value(role, data_value);
+                set_ui_role_data(role, data_value);
             } catch (std::exception &e) {
                 spdlog::error("Exception in AttributeWatcherActor: {}", e.what());
             }
@@ -66,7 +66,7 @@ caf::message_handler AttributeWatcherActor::message_handler() {
     };
 }
 
-bool AttributeWatcherActor::request_to_set_data_value(const int key, const utility::AnyPtr &value) {
+bool AttributeWatcherActor::ui_request_to_set_role_data(const int key, const utility::AnyPtr &value) {
     // This method is called when the UI layer is tring to change an attribute
     // value. We check if the change is allowed.
 

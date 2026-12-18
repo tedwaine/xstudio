@@ -61,9 +61,9 @@ XsPopupMenu {
         onFlagSet: (flag, flag_text) => {
             for (var i = 0; i < playlistsSelectionModel.selectedIndexes.length; ++i) {
                 let index = playlistsSelectionModel.selectedIndexes[i]
-                playlistsModelData.set(index, flag, "flagColourRole")
+                playlistsModelData.setRoleData(index, flag, "flagColourRole")
                 if (flag_text)
-                    playlistsModelData.set(index, flag_text, "flagTextRole")
+                    playlistsModelData.setRoleData(index, flag_text, "flagTextRole")
             }
         }
     }

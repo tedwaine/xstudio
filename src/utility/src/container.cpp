@@ -101,7 +101,6 @@ void set_property(caf::event_based_actor *act, int role, const T &value) {
 caf::message_handler Container::container_message_handler(caf::event_based_actor *act, const bool is_xstudio_actor) {
     
     actor_       = act;
-    //object_actor_ = dynamic_cast<core::XStudioActor *>(act);
     event_group_ = actor_->spawn<broadcast::BroadcastActor>(actor_);
     actor_->link_to(event_group_);
 
@@ -114,16 +113,6 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
         set_property(actor_, session::errorRole, 0);
         set_property(actor_, session::actorRole, caf::actor_cast<caf::actor_addr>(act));
     }
-    /*if (object_actor_) {
-        object_actor_->set_data_value(session::nameRole, name_);
-        object_actor_->set_data_value(session::flagColourRole, flag_);
-        if (type_ != "")
-            object_actor_->set_data_value(session::typeRole, type_);
-        object_actor_->set_data_value(session::uuidRole, uuid_);
-        object_actor_->set_data_value(session::errorRole, 0);
-        object_actor_->set_data_value(session::actorRole, caf::actor_cast<caf::actor_addr>(act));
-        
-    }   */
 
     return caf::message_handler({
         [=](name_atom, const std::string &name) { // make_set_name_handler
@@ -140,8 +129,6 @@ caf::message_handler Container::container_message_handler(caf::event_based_actor
             if (flag == flag_)
                 return false;
             flag_ = flag;
-            /*if (object_actor_)
-                object_actor_->set_data_value(session::flagColourRole, flag_);*/
             if (is_xstudio_actor)
                 set_property(actor_, session::flagColourRole, flag_);
             send_changed();

@@ -106,7 +106,7 @@ class UIDataModel : public caf::mixin::actor_object<QAbstractItemModel> {
 
     Q_INVOKABLE void setRoleData(const QModelIndex &index, const QVariant &value, const QString &role);
   
-    Q_INVOKABLE QVariant getData(const QModelIndex &index, const QString &role) const;
+    Q_INVOKABLE QVariant getRoleData(const QModelIndex &index, const QString &role) const;
 
     Q_INVOKABLE QModelIndex searchRecursive(const QVariant &value, const QString &role, const QModelIndex &parent = QModelIndex(), const int depth = 10) const;
 
@@ -417,7 +417,7 @@ class MediaListFilterModel : public QSortFilterProxyModel {
 
     Q_INVOKABLE void setData(const int row, const QVariant &value, const QString &role) const;
 
-    Q_INVOKABLE QVariant getData(const int row, const QString &role) const;
+    Q_INVOKABLE QVariant getRoleData(const int row, const QString &role) const;
 
     Q_INVOKABLE [[nodiscard]] QModelIndex rowToSourceIndex(const int row) const;
 

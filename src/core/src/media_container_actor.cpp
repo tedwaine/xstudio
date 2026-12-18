@@ -73,7 +73,7 @@ caf::message_handler MediaContainerActor::message_handler() {
                     uuid,
                     selection_actor_
                 ));
-            set_data_value(session::activePlayheadActorRole, playhead_.actor());
+            set_ui_role_data(session::activePlayheadActorRole, playhead_.actor());
             auto rp = make_response_promise<UuidActor>();
             if (playhead_serialisation_.is_null()) {
 
@@ -141,7 +141,7 @@ void MediaContainerActor::insert_media(
     } else {
         media_.push_back(media);
     }
-    set_data_value(session::mediaCountRole, int(media_.size()));
+    set_ui_role_data(session::mediaCountRole, int(media_.size()));
     if (media_list_node_) {
         anon_mail(utility::add_children_atom_v, media, uuid_before).send(media_list_node_);
     }
@@ -169,7 +169,7 @@ void MediaContainerActor::insert_media(
 
     if (!new_children.empty() && media_list_node_) {
         anon_mail(utility::add_children_atom_v, new_children, uuid_before).send(media_list_node_);
-        set_data_value(session::mediaCountRole, int(media_.size()));
+        set_ui_role_data(session::mediaCountRole, int(media_.size()));
     }
 }
 
@@ -181,7 +181,7 @@ bool MediaContainerActor::remove_media(const Uuid &uuid) {
     if (it != media_.end()) {
         const auto removed = *it;
         media_.erase(it);
-        set_data_value(session::mediaCountRole, int(media_.size()));
+        set_ui_role_data(session::mediaCountRole, int(media_.size()));
         if (media_list_node_) {
             anon_mail(utility::remove_children_atom_v, removed).send(media_list_node_);
         }
@@ -204,7 +204,7 @@ void MediaContainerActor::init_media_list() {
     if (!media_.empty()) {
         anon_mail(utility::add_children_atom_v, media_).send(media_list_node_);
     }
-    set_data_value(session::mediaCountRole, int(media_.size()));
+    set_ui_role_data(session::mediaCountRole, int(media_.size()));
 }
 
 bool MediaContainerActor::move_media(const Uuid &uuid, const Uuid &uuid_before) {

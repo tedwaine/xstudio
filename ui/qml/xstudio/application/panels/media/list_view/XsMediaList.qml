@@ -99,7 +99,7 @@ XsListView {
             // looping over media visible in the list
             for (var i = 0; i < filteredmediaModelData.rowCount(); ++i) {
 
-                let uuid = filteredmediaModelData.getData(i, "uuidRole")
+                let uuid = filteredmediaModelData.getRoleData(i, "uuidRole")
                 if (mediaSelection.indexOf(uuid) != -1) {
                     autoScrollToRow(i);
                     break;
@@ -208,14 +208,14 @@ XsListView {
             if (source == "External URIS") {
 
                 // FIXME
-                sessionFunctions.handleDragDrop("into media", {"text/uri-list": data}, idx.model.getData(idx, "uuidRole"))
+                sessionFunctions.handleDragDrop("into media", {"text/uri-list": data}, idx.model.getRoleData(idx, "uuidRole"))
                 dragTargetIndex = undefined
                 return
 
             } else if (source == "External JSON") {
 
                 // FIXME
-                sessionFunctions.handleDragDrop("into media", {"text/json": data}, idx.model.getData(idx, "uuidRole"))
+                sessionFunctions.handleDragDrop("into media", {"text/json": data}, idx.model.getRoleData(idx, "uuidRole"))
                 dragTargetIndex = undefined
                 return
             }
@@ -227,7 +227,7 @@ XsListView {
                 // a list of model indeces
 
                 // FIXME
-                sessionFunctions.reorderMediaList(inspectedContainerProperties.uuidRole, dragToEnd ? null : idx.model.getData(idx, "uuidRole"), data)
+                sessionFunctions.reorderMediaList(inspectedContainerProperties.uuidRole, dragToEnd ? null : idx.model.getRoleData(idx, "uuidRole"), data)
 
             }
         }
