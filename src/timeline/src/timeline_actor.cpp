@@ -2383,35 +2383,6 @@ caf::message_handler TimelineActor::message_handler() {
             return result;
         },
 
-        [=](playlist::move_media_atom atom, const Uuid &uuid, const Uuid &uuid_before) {
-            return mail(atom, UuidVector({uuid}), uuid_before)
-                .delegate(actor_cast<caf::actor>(this));
-        },
-
-        [=](playlist::move_media_atom atom,
-            const UuidList &media_uuids,
-            const Uuid &uuid_before) {
-            return mail(atom, UuidVector(media_uuids.begin(), media_uuids.end()), uuid_before)
-                .delegate(actor_cast<caf::actor>(this));
-        },
-
-        [=](playlist::move_media_atom,
-            const UuidVector &media_uuids,
-            const Uuid &uuid_before) -> bool {
-            bool result = false;
-            for (auto uuid : media_uuids) {
-                result |= MediaContainerActor::move_media(uuid, uuid_before);
-            }
-            if (result) {
-                ContainerActor::send_changed();
-                mail(event_atom_v, playlist::move_media_atom_v, media_uuids, uuid_before)
-                    .send(ContainerActor::event_group());
-                mail(event_atom_v, change_atom_v).send(ContainerActor::event_group());
-                mail(event_atom_v, change_atom_v).send(change_event_group_);
-            }
-            return result;
-        },
-
         [=](playlist::remove_media_atom atom, const UuidList &uuids) {
             return mail(atom, UuidVector(uuids.begin(), uuids.end()))
                 .delegate(actor_cast<caf::actor>(this));
@@ -2624,11 +2595,9 @@ caf::message_handler TimelineActor::message_handler() {
                 .then(
                     [=](const std::vector<UuidActor> &parent_playlist_media) mutable {
 
-                        std::cerr << "PLOMP " << to_string(playlist) << " " << parent_playlist_media.size() << std::endl;
                         utility::UuidActorVector new_children;
                         UuidUuidMap swap;
                         for (const auto &i : parent_playlist_media) {
-                            std::cerr << "playlist media: " << to_string(i.uuid()) << std::endl;
                             if (std::find(timeline_media.begin(), timeline_media.end(), i.uuid()) == timeline_media.end())
                                 continue;
                             media_actors_[i] = i.actor();
@@ -2636,7 +2605,6 @@ caf::message_handler TimelineActor::message_handler() {
                             monitor_media(i.actor());
                             new_children.push_back(i);
                         }
-                        std::cerr << "dgsd " << parent_playlist_media.size() << " " << new_children.size() << std::endl;
                         MediaContainerActor::insert_media(new_children);
 
                         // for(const auto &i: actors_)

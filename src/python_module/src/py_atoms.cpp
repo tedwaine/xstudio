@@ -132,7 +132,6 @@ void py_config::add_atoms() {
     ADD_ATOM(xstudio::playlist, selection_actor_atom);
     ADD_ATOM(xstudio::playlist, select_all_media_atom);
     ADD_ATOM(xstudio::playlist, select_media_atom);
-    ADD_ATOM(xstudio::playlist, set_playlist_in_viewer_atom);
     ADD_ATOM(xstudio::playlist, sort_by_media_display_info_atom);
     ADD_ATOM(xstudio::session, session_atom);
     ADD_ATOM(xstudio::session, session_request_atom);
@@ -144,7 +143,6 @@ void py_config::add_atoms() {
     ADD_ATOM(xstudio::session, get_playlists_atom);
     ADD_ATOM(xstudio::session, media_rate_atom);
     ADD_ATOM(xstudio::session, load_uris_atom);
-    ADD_ATOM(xstudio::session, merge_playlist_atom);
     ADD_ATOM(xstudio::session, merge_session_atom);
     ADD_ATOM(xstudio::session, path_atom);
     ADD_ATOM(xstudio::session, remove_serialise_target_atom);

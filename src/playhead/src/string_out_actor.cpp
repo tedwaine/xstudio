@@ -220,7 +220,7 @@ void StringOutActor::finalise_frame_map(
         for (auto &c : source_actors_) {
 
             const auto &uuid = c.uuid();
-            if (!source_video_frames_[uuid]) {
+            if (!source_video_frames_[uuid] || !source_audio_frames_[uuid]) {
                 continue;
             }
 

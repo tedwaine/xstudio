@@ -728,7 +728,10 @@ QModelIndexList SessionModel::insertRows(
 }
 
 void SessionModel::mergeRows(const QModelIndexList &indexes, const QString &name) {
-    try {
+
+    spdlog::warn("{} {}", __PRETTY_FUNCTION__, "Feature removed");
+
+    /*try {
         UuidVector playlists;
 
         for (const auto &i : indexes) {
@@ -741,7 +744,7 @@ void SessionModel::mergeRows(const QModelIndexList &indexes, const QString &name
                 .send(session_actor_);
     } catch (const std::exception &err) {
         spdlog::warn("{} {}", __PRETTY_FUNCTION__, err.what());
-    }
+    }*/
 }
 
 void SessionModel::updateErroredCount(const QModelIndex &media_index) {

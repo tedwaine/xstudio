@@ -37,10 +37,10 @@ public:
 
     XStudioActor(caf::actor_config &cfg, const std::string &type, const std::string &name="", const utility::Uuid &uuid = utility::Uuid());
 
-    virtual ~XStudioActor() = default;
+    virtual ~XStudioActor();
 
     caf::behavior make_behavior() override {
-        return private_message_handler().or_else(message_handler().or_else(extra_message_handlers()));
+        return message_handler().or_else(extra_message_handlers().or_else(private_message_handler()));
     }
 
 protected:

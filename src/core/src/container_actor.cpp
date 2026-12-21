@@ -23,6 +23,7 @@ ContainerActor::ContainerActor(
         std::chrono::milliseconds(50));
     link_to(json_store_);
 
+
 }
 ContainerActor::ContainerActor(
     caf::actor_config &cfg,
@@ -51,7 +52,7 @@ ContainerActor::ContainerActor(
 
 void ContainerActor::on_exit() {
     // Perform any cleanup here
-    std::cerr << "EXITING " << Container::serialise().dump(2) << "\n";
+    json_store_ = caf::actor();
     clear_containers();
     XStudioActor::on_exit();
 }
@@ -69,8 +70,6 @@ caf::message_handler ContainerActor::message_handler() {
     if (Container::type() != "")
         set_ui_role_data(session::typeRole, Container::type());
     set_ui_role_data(session::uuidRole, Container::uuid());
-
-    std::cerr << Container::serialise().dump(2) << "\n";
 
     set_ui_role_data(session::errorRole, 0);
     set_ui_role_data(session::actorRole, caf::actor_cast<caf::actor_addr>(this));
@@ -186,10 +185,6 @@ caf::message_handler ContainerActor::message_handler() {
                     });
             }
             return rp;
-        },
-
-        [=](caf::message &msg) {
-            std::cerr << "Received unknown message: " << Container::name() << to_string(msg) << std::endl;
         }
 
     });

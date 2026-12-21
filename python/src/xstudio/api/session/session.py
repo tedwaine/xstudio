@@ -2,7 +2,7 @@
 from xstudio.core import get_playlists_atom, get_playlist_atom, add_playlist_atom, move_container_atom
 from xstudio.core import get_container_atom, remove_container_atom, path_atom, get_media_atom
 from xstudio.core import create_divider_atom, media_rate_atom
-from xstudio.core import reflag_container_atom, merge_playlist_atom, copy_container_to_atom
+from xstudio.core import reflag_container_atom, copy_container_to_atom
 from xstudio.core import get_bookmark_atom, save_atom, active_media_container_atom, name_atom
 from xstudio.core import viewport_active_media_container_atom, duplicate_container_atom
 from xstudio.core import URI, Uuid, VectorUuid, item_selection_atom, type_atom
@@ -281,7 +281,7 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
         result = self.connection.request_receive(self.remote, add_playlist_atom(), name, before, into)[0]
         return (result[0], Playlist(self.connection, result[1].actor, result[1].uuid))
 
-    def merge_playlist(self, playlists, name="Combined Playlist", before=Uuid(), into=False):
+    def merge_playlist(self, playlists, name=None, before=Uuid(), into=False):
         """Create new playlist.
 
         Kwargs:
@@ -291,19 +291,33 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
             into(bool): Insert into this container (not used).
 
         Returns:
-            playlist(Uuid,Playlist): Returns container Uuid and Playlist
+            playlist(Playlist): Returns the new combined Playlist
         """
-        uuids = []
+
+        to_merge = []
         for i in playlists:
-            if not isinstance(i, Uuid):
-                i = i.uuid
-            uuids.append(i)
+            if isinstance(i, Uuid):
+                for p in self.playlists:
+                    if p.uuid == i:
+                        to_merge.append(p)
+                        break
+            elif isinstance(i, Playlist):
+                to_merge.append(i)
+            else:
+                raise TypeError("All items must be either Uuid or Playlist")
 
-        if not isinstance(before, Uuid):
-            before = before.uuid
+        new_playlist = self.duplicate_playlists([to_merge[0]], before=before)[0]
 
-        result = self.connection.request_receive(self.remote, merge_playlist_atom(), name, before, VectorUuid(uuids))[0]
-        return (result[0], Playlist(self.connection, result[1].actor, result[1].uuid))
+        if not name:
+            name = " / ".join([n.name for n in to_merge]) + " (Combined)"
+        new_playlist.name = name
+
+        for p in playlists[1:]:
+            # now we duplicate media from other playlists into new playlist
+            for m in p.media:
+                new_playlist.add_media(m.duplicate())
+
+        return new_playlist
 
         # return (result[0], Playlist(self.connection, result[1][1], result[1][0]))
 
@@ -409,7 +423,7 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
 
         return self.connection.request_receive(self.remote, reflag_container_atom(), flag, container)[0]
 
-    def duplicate_playlist(self, playlists, before=Uuid()):
+    def duplicate_playlists(self, playlists, before=Uuid()):
         """Duplicate the specified playlist.
 
         Args:
@@ -417,11 +431,18 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
             before(Uuid): Insert before this item.
 
         Returns:
-            success(bool): Returns result.
+            list(Playlist): duplicated playlists
         """
         if not isinstance(playlists, list):
             playlists = [playlists]
-        return self.connection.request_receive(self.remote, duplicate_container_atom(), [p if isinstance(p, Uuid) else p.uuid for p in playlists], before)[0]
+        r = self.connection.request_receive(self.remote, duplicate_container_atom(), [p if isinstance(p, Uuid) else p.uuid for p in playlists], before)[0]
+
+        # r is a UuidActorVector - convert to Playlsit instances
+        result = []
+        for r_item in r:
+            result.append(Playlist(self.connection, r_item.actor, r_item.uuid))
+        return result
+
 
     def copy_containers_to(self, playlist, containers, before=Uuid(), into=False):
         """Create copy containers to playlist.
@@ -496,15 +517,8 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
             int(hash]): Hash of saved session
         """
         from xstudio.core import UuidActorVec, UuidActor
-        if not isinstance(path,URI):
+        if not isinstance(path, URI):
             path = URI(path)
-        _playlists = UuidActorVec()
-        for p in self.playlists:
-            for puuid in playlist_uuids:
-                print (p.uuid, puuid, type(p.uuid), type(puuid))
-                if p.uuid == puuid:
-                    _playlists.push_back(UuidActor(p.uuid, self.remote))
-        print (_playlists)
         return self.connection.request_receive(self.remote, save_atom(), path, playlist_uuids)[0]
 
     def quickview_media(self, media_paths, compare_mode="Grid"):
@@ -705,3 +719,9 @@ class Session(Container, NotificationHandler, JsonStoreHandler):
                     event_message_content[1],
                     event_message_content[2]
                     )
+
+    def load_uris(self, uris, single_playlist=False):
+        """Load media URIs into the session."""
+        from xstudio.core import load_uris_atom
+        print ("Loading URIs:", uris, [type(u) for u in uris])
+        return self.connection.request_receive(self.remote, load_uris_atom(), uris, single_playlist)[0]

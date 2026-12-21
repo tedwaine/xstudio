@@ -12,7 +12,47 @@ namespace {
         return (n ? *n : "") + (t ? " (" + *t + ")" : "");
 }
 
+/*class UpMonitor : public caf::event_based_actor {
+
+    public:
+    UpMonitor(caf::actor_config &cfg) : caf::event_based_actor(cfg) {
+        mail(event_atom_v).delay(std::chrono::seconds(5)).send(caf::actor_cast<caf::actor>(this));
+    }
+
+    caf::behavior make_behavior() override {
+        return {
+            // Define message handlers here
+            [=](event_atom) {
+                for (auto &a: monitored_actors_) {
+                    std::cerr << a.second << " ";
+                }
+                std::cerr << "\n\n";
+                mail(event_atom_v).delay(std::chrono::seconds(5)).send(caf::actor_cast<caf::actor>(this));
+            },
+            [=](caf::actor incoming, std::string name) {
+                auto pp = std::make_pair(incoming, name); 
+                monitored_actors_.push_back(pp);
+                monitor(incoming, [this, incoming](const error &) {
+                    auto it = std::find_if(monitored_actors_.begin(), monitored_actors_.end(),
+                        [incoming](const std::pair<caf::actor, std::string> &p) { return p.first == incoming; });
+                    if (it != monitored_actors_.end())
+                        monitored_actors_.erase(it);
+                    std::cerr << "NUM DOWN " << monitored_actors_.size() << "\n";
+                });
+                std::cerr << "NUM " << monitored_actors_.size() << "\n";
+            }
+        };
+    }
+
+    std::vector<std::pair<caf::actor, std::string>> monitored_actors_;
+
+};*/
+
+
 }
+
+static std::mutex mmm;
+static int ctt = 0;
 
 XStudioActor::XStudioActor(caf::actor_config &cfg, const std::string &type, const std::string &name, const Uuid &uuid) : caf::event_based_actor(cfg) {
 
@@ -27,9 +67,29 @@ XStudioActor::XStudioActor(caf::actor_config &cfg, const std::string &type, cons
     set_ui_role_data(session::uuidRole, uuid);
     set_ui_role_data(session::actorRole, caf::actor_cast<caf::actor_addr>(this));
 
+
+    /*static caf::actor __mon;
+    if (!__mon) {
+        __mon = spawn<UpMonitor>();
+    }
+    anon_mail(caf::actor_cast<caf::actor>(this), name).send(__mon);≈
+
+    std::lock_guard<std::mutex> m(mmm);
+    ctt++;
+    std::cerr << "XStudioActor count: " << ctt << "\n";*/
+
+
+}
+
+XStudioActor::~XStudioActor() {
+    /*std::lock_guard<std::mutex> m(mmm);
+    ctt--;
+    std::cerr << "XStudioActor count: " << ctt << "\n";*/
 }
 
 void XStudioActor::on_exit() {
+
+    //std::cerr << "XStudioActor exiting " << get_name(full_tree_state_) << "\n";
 
     children_.clear();
     properties_events_group_ = caf::actor();
@@ -171,6 +231,10 @@ caf::message_handler XStudioActor::private_message_handler() {
     return caf::message_handler {
 
         [=](broadcast::broadcast_down_atom, const caf::actor_addr & /*downed_actor*/) {
+        },
+
+        [=](utility::name_atom) -> std::string {
+            return get_name(full_tree_state_);
         },
 
         [=](move_children_atom, const utility::Uuid &uuid, const utility::Uuid &uuid_before) -> bool {
@@ -400,6 +464,9 @@ caf::message_handler XStudioActor::private_message_handler() {
             request_receive<bool>(*sys, properties_events_group_, broadcast::join_broadcast_atom_v, subscriber);
             return full_tree_state_.deep_copy();
 
+        },
+        [=](caf::message &msg) {
+            std::cerr << "Received unknown message: " << get_name(full_tree_state_) << " " << to_string(msg) << std::endl;
         }
     };
 }

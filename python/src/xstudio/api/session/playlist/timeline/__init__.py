@@ -364,6 +364,23 @@ class Timeline(Item, NotificationHandler, JsonStoreHandler):
 
         return result
 
+    def add_media_from_uris(self, uris, before_uuid=Uuid()):
+        """Add media from a list of URIs.
+
+        Args:
+            uris(list[URI]): List of URIs to add media from.
+            before_uuid(Uuid): (optional) insert media before this UUID.
+
+        Returns:
+            media(list[Media]): Added media items.
+        """
+        _uris = [URI(u) if not isinstance(u, URI) else u for u in uris]
+        result = self.connection.request_receive(self.remote, add_media_atom(), _uris)[0]
+        r = [Media(self.connection, i.actor, i.uuid) for i in result]
+        if len(r) == 1:
+            return r[0]
+        return r
+
     def load_otio(self, otio_body, path="", clear=False):
         """Load otio json data into the timeline. Replaces entire timeline
         with the incoming otio

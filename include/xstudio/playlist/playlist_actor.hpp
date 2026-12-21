@@ -71,16 +71,9 @@ namespace playlist {
             const utility::Uuid &uuid_before = utility::Uuid());
 
         // void load_from_path(const caf::uri &path, const bool recursive=true);
-        void open_media_readers();
-        void open_media_reader(caf::actor media_actor);
         void send_content_changed_event(const bool queue = true);
         void sort_by_media_display_info(const int sort_column_index, const bool ascending);
         utility::JsonStore container_model_json() const;
-
-        void duplicate(
-            caf::typed_response_promise<utility::UuidActor> rp,
-            caf::actor src_bookmarks,
-            caf::actor dst_bookmarks);
 
         void duplicate(caf::typed_response_promise<utility::UuidActor> rp);
 
@@ -98,7 +91,6 @@ namespace playlist {
 
         std::set<utility::Uuid> dividers_;
 
-        bool is_in_viewer_ = {false};
         bool content_changed_{false};
         caf::actor playlist_broadcast_;
         bool auto_gather_sources_{false};

@@ -32,7 +32,7 @@ class SessionActor : public core::ContainerActor, protected Session {
 
     inline static const std::string NAME = "SessionActor";
 
-    void init();
+    void init(const utility::JsonStore &jsn=utility::JsonStore());
 
     caf::message_handler message_handler() override;
 
@@ -153,6 +153,8 @@ class SessionActor : public core::ContainerActor, protected Session {
     void check_multi_timeline_mode();
     void setOnScreenPlayhead(const bool check_if_current_session);
     void serialise(caf::typed_response_promise<utility::JsonStore> rp);
+    void deserialise_session(const utility::JsonStore &jsn);
+
 
     utility::NotificationHandler notification_;
 

@@ -556,43 +556,6 @@ caf::message_handler SubsetActor::message_handler() {
 
         [=](playlist::get_media_uuid_atom) -> UuidVector { return MediaContainerActor::media_vector(); },
 
-        [=](playlist::move_media_atom atom, const Uuid &uuid, const Uuid &uuid_before) {
-            return mail(atom, utility::UuidVector({uuid}), uuid_before)
-                .delegate(actor_cast<caf::actor>(this));
-        },
-
-        [=](playlist::move_media_atom atom,
-            const UuidList &media_uuids,
-            const Uuid &uuid_before) {
-            return mail(
-                       atom,
-                       utility::UuidVector(media_uuids.begin(), media_uuids.end()),
-                       uuid_before)
-                .delegate(actor_cast<caf::actor>(this));
-        },
-
-        [=](playlist::move_media_atom,
-            const UuidVector &media_uuids,
-            const Uuid &uuid_before) -> bool {
-            bool result = false;
-            for (auto uuid : media_uuids) {
-                result |= MediaContainerActor::move_media(uuid, uuid_before);
-            }
-            if (result) {
-
-                ContainerActor::send_changed();
-                mail(
-                    utility::event_atom_v,
-                    playlist::move_media_atom_v,
-                    media_uuids,
-                    uuid_before)
-                    .send(ContainerActor::event_group());
-                mail(utility::event_atom_v, change_atom_v).send(ContainerActor::event_group());
-                mail(utility::event_atom_v, utility::change_atom_v).send(change_event_group_);
-            }
-            return result;
-        },
-
         [=](playlist::remove_media_atom atom, const utility::UuidList &uuids) {
             return mail(atom, utility::UuidVector(uuids.begin(), uuids.end()))
                 .delegate(actor_cast<caf::actor>(this));

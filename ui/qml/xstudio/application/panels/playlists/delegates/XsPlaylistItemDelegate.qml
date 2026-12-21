@@ -21,10 +21,6 @@ XsPlaylistItemBase {
     property var subItemsModelIndex: modelIndex
     property var subItemsCount: subItemsModel.count
 
-    onSubItemsCountChanged: {
-        console.log("Sub items count changed: " + subItemsCount)
-    }
-
     /* Here we have a model to iterate over the contents of the playlist (if
         any) such as subsets, timelines, dividers etc */
     DelegateModel {

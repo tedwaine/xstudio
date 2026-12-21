@@ -149,6 +149,23 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
             return r
         return Media(self.connection, result.actor, result.uuid)
 
+    def add_media_from_uris(self, uris, before_uuid=Uuid()):
+        """Add media from a list of URIs.
+
+        Args:
+            uris(list[URI]): List of URIs to add media from.
+            before_uuid(Uuid): (optional) insert media before this UUID.
+
+        Returns:
+            media(list[Media]): Added media items.
+        """
+        _uris = [URI(u) if not isinstance(u, URI) else u for u in uris]
+        result = self.connection.request_receive(self.remote, add_media_atom(), _uris)[0]
+        r = [Media(self.connection, i.actor, i.uuid) for i in result]
+        if len(r) == 1:
+            return r[0]
+        return r
+
     @property
     def media(self):
         """Get media.
@@ -265,7 +282,35 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         if not isinstance(before, Uuid):
             before = before.uuid
 
-        return self.connection.request_receive(self.remote, duplicate_container_atom(), container, before)[0]
+        # result is a UuidActorVector of length 1.
+        r = self.connection.request_receive(self.remote, duplicate_container_atom(), container, before)[0][0]
+
+    def combine_containers(self, containers):
+        """Combine the specified containers by their UUIDs.
+
+        Args:
+            containers(list(Subset/Container)): List of container objects of the same type(Subset or Container). 
+            The first container in the list will be cloned and used as the base for the combination.
+
+        Returns:
+            container(Subset/Container): Returns result.
+        """
+
+        # clone the first container
+        self.duplicate_container(containers[0])
+        new_container = self.containers[-1]
+        new_container.name = ' / '.join([n.name for n in containers]) + ' (Combined)'
+    
+        for c in containers[1:]:
+            if type(c) != type(new_container):
+                raise TypeError("All containers must be of the same type")
+            media = c.media
+            current_media = [cm.uuid for cm in new_container.media]
+            for m in media:
+                if m.uuid not in current_media:
+                    new_container.add_media(m)
+        return new_container
+
 
     def move_container(self, src, before=Uuid(), into=False):
         """Move container in tree.
@@ -401,7 +446,6 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         if not isinstance(before, Uuid):
             before = before.uuid
 
-        print ((self.remote, create_session_object_atom(), container_type, name, before))
         result = self.connection.request_receive(self.remote, create_session_object_atom(), container_type, name, before)
         if container_type == "Subset":
             return Subset(self.connection, result[1])

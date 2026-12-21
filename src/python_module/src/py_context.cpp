@@ -242,6 +242,8 @@ std::optional<message> py_context::py_build_message(const py::args &xs, int skip
                 append_python_list<xstudio::utility::UuidActor>(mb, list);
             else if (py::isinstance<caf::actor>(first))
                 append_python_list<caf::actor>(mb, list);
+            else if (py::isinstance<caf::uri>(first))
+                append_python_list<caf::uri>(mb, list);
             else
                 set_py_exception(
                     "Cannot convert Python list elements of type ",

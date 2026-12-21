@@ -234,7 +234,7 @@ Item {
     }
 
     function duplicate() {
-        // FIXME
+
         let container_uuids = []
         for (var i = 0; i < playlistsSelectionModel.selectedIndexes.length; ++i) {
             let index = playlistsSelectionModel.selectedIndexes[i]
@@ -254,14 +254,25 @@ Item {
     }
 
     function combine() {
-        // FIXME
-        if(playlistsSelectionModel.selectedIndexes.length) {
-            playlistsModelData.mergeRows(playlistsSelectionModel.selectedIndexes)
+
+        let container_uuids = []
+        for (var i = 0; i < playlistsSelectionModel.selectedIndexes.length; ++i) {
+            let index = playlistsSelectionModel.selectedIndexes[i]
+            container_uuids.push(playlistsModelData.getRoleData(index, "uuidRole"))
         }
+        Future.promise(
+            helpers.pythonAsyncCallback("UtilityPythonPlugin", "combine_containers", {'container_uuids': container_uuids})
+        ).then(function(result) {
+        },
+        function(__rr) {
+            dialogHelpers.errorDialogFunc(
+                "Combine Error",
+                "An error occurred while combining the containers: " + __rr
+            )
+        })
     }
 
     function copySelectedNames() {
-        // FIXME
         let result = []
         for(let i =0;i<playlistsSelectionModel.selectedIndexes.length;i++) {
             result.push(playlistsModelData.getRoleData(playlistsSelectionModel.selectedIndexes[i], "nameRole"))

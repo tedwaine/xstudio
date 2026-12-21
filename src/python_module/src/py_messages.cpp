@@ -109,6 +109,11 @@ void py_config::add_messages() {
         "std::pair<caf::uri, std::filesystem::file_time_type>",
         nullptr);
 
+    add_message_type<std::vector<caf::uri>>(
+        "std::vector<caf::uri>",
+        "std::vector<caf::uri>",
+        nullptr);
+
     add_message_type<std::pair<std::string, std::vector<std::byte>>>(
         "std::pair<std::string, std::vector<std::byte>>",
         "std::pair<std::string, std::vector<std::byte>>",

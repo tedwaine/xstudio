@@ -1307,10 +1307,8 @@ QFuture<bool> SessionModel::importFuture(const QUrl &path, const QVariant &json)
             spdlog::stopwatch sw;
             scoped_actor sys{system()};
 
-            auto session = sys->spawn<session::SessionActor>(js, UriFromQUrl(path));
-
-            request_receive<utility::UuidVector>(
-                *sys, session_actor_, session::merge_session_atom_v, session);
+            request_receive<bool>(
+                *sys, session_actor_, session::merge_session_atom_v, js);
 
             spdlog::info(
                 "Session {} merged in {:.3} seconds.", StdFromQString(path.path()), sw);

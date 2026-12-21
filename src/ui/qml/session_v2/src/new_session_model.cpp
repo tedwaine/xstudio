@@ -252,7 +252,6 @@ namespace {
             QDateTime qt_time = QDateTime::fromMSecsSinceEpoch(std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch()).count());
             return qt_time;
         }
-        std::cerr << "Bailing out, unknown type: " << a.type().name() << std::endl;
 
         return QVariant();
     }
@@ -394,16 +393,6 @@ caf::message_handler UIDataModel::core_message_handler() {
         },
         [=](event_atom, add_children_atom, std::vector<int> index_in_tree, const int insertion_index, const ObjectDataTreePtr &__child_data, const utility::Uuid &child_id, const std::string & name) {
 
-            std::string nm;
-            auto nn = __child_data->get_data_value<std::string>(session::nameRole);
-            if (nn) {
-                nm = *nn;
-            }
-
-            if (child_id != *(root_->get_data_value<utility::Uuid>(session::uuidRole))) {
-                // return;
-            }
-
             QModelIndex parent_index = QModelIndex();
             for (const auto &ii : index_in_tree) {
                 parent_index = index(ii, 0, parent_index);
@@ -414,7 +403,6 @@ caf::message_handler UIDataModel::core_message_handler() {
             // must announce that same row, not num_rows+1 (which is out of bounds and
             // leaves views unable to resolve the new index).
             ObjectDataTree * node = const_cast<ObjectDataTree *>(UIDataModel::node_from_index(parent_index));
-            std::cerr << "Inserting child at index: " << insertion_index << " row count: " << rowCount(parent_index) << std::endl;
             beginInsertRows(parent_index, insertion_index, insertion_index);
             if (node) {
                 auto cd = __child_data->deep_copy(node);
@@ -422,15 +410,6 @@ caf::message_handler UIDataModel::core_message_handler() {
                 node->insert_node(cd, insertion_index);
             }
             endInsertRows();
-
-            std::string nm2;
-            nn = __child_data->get_data_value<std::string>(session::nameRole);
-            if (nn) {
-                nm2 = *nn;
-            }
-
-            std::cerr << "Inserting child at index: " << insertion_index << " row count: " << rowCount(parent_index) <<  " into " << nm
-            << " at node " << nm2 << std::endl;
 
             emit lengthChanged();
             
@@ -863,10 +842,9 @@ QFuture<bool> SessionModelRoot::importFuture(const QUrl &path, const QVariant &j
             spdlog::stopwatch sw;
             scoped_actor sys{system()};
 
-            auto session = sys->spawn<session::SessionActor>(js, UriFromQUrl(path));
-
-            request_receive<utility::UuidVector>(
-                *sys, session_actor_, session::merge_session_atom_v, session);
+            qDebug() << "OIOI " << path;
+            request_receive<bool>(
+                *sys, session_actor_, session::merge_session_atom_v, js);
 
             spdlog::info(
                 "Session {} merged in {:.3} seconds.", StdFromQString(path.path()), sw);

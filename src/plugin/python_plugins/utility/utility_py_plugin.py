@@ -327,6 +327,13 @@ class UtilityPythonPlugin(PluginBase):
         """Handle a drag and drop operation."""
         if action == "import otio":
             self.import_otio(drop_data["text/uri-list"])
+        if action == "into playlists":
+            target = None
+            if target_session_object:
+                target = self.connection.api.session.get_container(target_session_object)
+            if not target:
+                self.connection.api.session.load_uris([URI(u) for u in drop_data["text/uri-list"]])
+            #target.add_media_from_uris([URI(u) for u in drop_data["text/uri-list"]])
         print ("handle_drag_drop", action, drop_data, target_session_object)
 
     def import_otio(self, path):
@@ -496,13 +503,40 @@ class UtilityPythonPlugin(PluginBase):
                 playlists_to_duplicate.append(pl)
 
         for pl in playlists_to_duplicate:
-            self.connection.api.session.duplicate_playlist(pl)
+            self.connection.api.session.duplicate_playlists(pl)
 
         for pl in self.connection.api.session.playlists:
             for c in pl.containers:
                 if c.uuid in container_uuids:
                     pl.duplicate_container(c.uuid)
-        
+
+    def combine_containers(self, container_uuids):
+        """Combine the specified containers by their UUIDs."""
+
+        # In case user has selected a playlist and some of its containers, we need to handle both separately.
+        playlists_to_combine = []
+        for pl in self.connection.api.session.playlists:
+            if pl.uuid in container_uuids:
+                playlists_to_combine.append(pl)
+
+        for pl in self.connection.api.session.playlists:
+            child_containers_to_combine = []
+            for c in pl.containers:
+                if c.uuid in container_uuids:
+                    child_containers_to_combine.append(c)
+            if playlists_to_combine and child_containers_to_combine:
+                raise RuntimeError("Cannot combine a playlist and subsets/contact sheets/timelines simultaneously.")
+            if child_containers_to_combine:
+                if len(child_containers_to_combine) == 1:
+                    raise RuntimeError("Cannot combine a single container.")
+                if any(isinstance(c, Timeline) for c in child_containers_to_combine):
+                    raise RuntimeError("Cannot combine timelines.")
+                if len({type(c) for c in child_containers_to_combine}) != 1:
+                    raise RuntimeError("Cannot combine containers of different types.")
+                pl.combine_containers(child_containers_to_combine)
+
+        if playlists_to_combine:
+            self.connection.api.session.merge_playlist(playlists_to_combine)
 
 def create_plugin_instance(connection):
     """Create and return a plugin instance."""

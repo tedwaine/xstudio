@@ -41,9 +41,13 @@ MediaContainerActor::MediaContainerActor(
     make_playhead_selection(selection_serialisation);
 }
 
+MediaContainerActor::~MediaContainerActor() {
+}
+
 void MediaContainerActor::on_exit() {
     // selection actor holds a reference to us, so we erase it to break the cycle.
     selection_actor_ = UuidActor();
+    playhead_ = UuidActor();
     ContainerActor::on_exit();
 }
 
@@ -63,41 +67,56 @@ caf::message_handler MediaContainerActor::message_handler() {
             if (playhead_)
                 return playhead_;
 
-            auto uuid = utility::Uuid::generate();
-            playhead_ = utility::UuidActor(
-                uuid,
-                Container::create_session_object(
-                    system(),
-                    "Playhead",
-                    Container::name() + " Playhead",
-                    uuid,
-                    selection_actor_
-                ));
-            set_ui_role_data(session::activePlayheadActorRole, playhead_.actor());
             auto rp = make_response_promise<UuidActor>();
-            if (playhead_serialisation_.is_null()) {
-
-                playhead_created();
-                rp.deliver(playhead_);
-
-            } else {
-
-                mail(module::deserialise_atom_v, playhead_serialisation_)
-                    .request(playhead_, infinite)
-                    .then(
-                    [=](bool) mutable { 
-                        playhead_created();
-                        rp.deliver(playhead_); 
-                    },
-                    [=](caf::error &err) mutable {
-                        playhead_created();
-                        log_caf_error(err);
-                        rp.deliver(playhead_);
-                    });
-            }
-
+            make_playhead(rp);
             return rp;
+
+        },
+
+        [=](playlist::add_media_atom,
+            const UuidActor &media_actor,
+            const utility::Uuid &uuid_before) {
+            // delegate to the message handler below
+            return mail(playlist::add_media_atom_v, UuidActorVector({media_actor}), uuid_before).delegate(caf::actor_cast<caf::actor>(this));
+        },
+
+        [=](playlist::add_media_atom,
+            const std::vector<UuidActor> &media_actors,
+            const utility::Uuid &uuid_before) -> result<bool> {
+            auto rp = make_response_promise<bool>();
+            insert_media(media_actors, uuid_before);
+            return rp;
+        },
+
+        [=](playlist::move_media_atom atom, const Uuid &uuid, const Uuid &uuid_before) {
+            return mail(atom, utility::UuidVector({uuid}), uuid_before)
+                .delegate(actor_cast<caf::actor>(this));
+        },
+
+        [=](playlist::move_media_atom atom,
+            const UuidList &media_uuids,
+            const Uuid &uuid_before) {
+            return mail(
+                       atom,
+                       utility::UuidVector(media_uuids.begin(), media_uuids.end()),
+                       uuid_before)
+                .delegate(actor_cast<caf::actor>(this));
+        },
+
+        [=](playlist::move_media_atom,
+            const UuidVector &media_uuids,
+            const Uuid &uuid_before) -> bool {
+            bool result = false;
+            for (auto uuid : media_uuids) {
+                result |= MediaContainerActor::move_media(uuid, uuid_before);
+            }
+            if (result) {
+
+                send_content_changed_event();
+            }
+            return result;
         }
+
     }).or_else(ContainerActor::message_handler());
 }
 
@@ -351,4 +370,104 @@ JsonStore MediaContainerActor::serialise() {
     }
 
     return result;
+}
+
+void MediaContainerActor::make_playhead(caf::typed_response_promise<UuidActor> rp) {
+
+    if (playhead_) {
+        rp.deliver(playhead_);
+        return;
+    }
+
+    auto uuid = utility::Uuid::generate();
+    playhead_ = utility::UuidActor(
+        uuid,
+        Container::create_session_object(
+            system(),
+            "Playhead",
+            Container::name() + " Playhead",
+            uuid,
+            selection_actor_
+        ));
+    set_ui_role_data(session::activePlayheadActorRole, playhead_.actor());
+    link_to(playhead_.actor());
+
+    if (playhead_serialisation_.is_null()) {
+
+        playhead_created();
+        rp.deliver(playhead_);
+
+    } else {
+
+        mail(module::deserialise_atom_v, playhead_serialisation_)
+            .request(playhead_, infinite)
+            .then(
+            [=](bool) mutable { 
+                playhead_created();
+                rp.deliver(playhead_); 
+            },
+            [=](caf::error &err) mutable {
+                playhead_created();
+                log_caf_error(err);
+                rp.deliver(playhead_);
+            });
+    }
+}
+
+void MediaContainerActor::insert_media(
+    const std::vector<UuidActor> &ma,
+    const utility::Uuid &uuid_before,
+    caf::typed_response_promise<bool> rp) 
+{
+
+    // before we can add media actors, we have to make sure the detail has been acquired
+    // so that the duration of the media is known. This is because the playhead will
+    // update and build a timeline as soon as the playlist notifies of change, so the
+    // duration and frame rate must be known up-front
+    std::vector<UuidActor> media_actors;
+    for (const auto &media : ma) {
+        if (!contains_media(media.uuid())) {
+            media_actors.push_back(media);
+        }
+    }
+    if (media_actors.empty()) {
+        rp.deliver(false);
+        return;
+    }
+
+    auto auto_responder = AutoResponder<bool>(media_actors.size(), rp);
+
+    // add to lis first, then lazy update..
+    for (auto i : media_actors) {
+        MediaContainerActor::insert_media(i, uuid_before);
+        link_to(i.actor());
+        join_event_group(this, i.actor());
+    }
+
+    // async caf system means we reverse iterate through our list and use 'await' so
+    // that we are guaranteed to add them (in the innermost request response) in the
+    // correct order
+    for (auto i : media_actors) {
+        mail(media::acquire_media_detail_atom_v)
+            .request(i.actor(), infinite)
+            .then(
+
+                [=](const bool) mutable {
+                    mail(media_hook::get_media_hook_atom_v)
+                        .request(i.actor(), infinite)
+                        .then(
+                            [=](bool) mutable {
+                                auto_responder.decrement();                                
+                            },
+                            [=](error &err) mutable {
+                                log_caf_error(err);
+                                auto_responder.decrement();
+                            });
+                },
+                [=](error &err) mutable {
+                    log_caf_error(err);
+                    auto_responder.decrement();
+                    // rp.deliver(std::move(err));
+                });
+    }
 }

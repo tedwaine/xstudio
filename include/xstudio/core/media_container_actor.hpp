@@ -14,7 +14,7 @@ class MediaContainerActor : public ContainerActor {
     MediaContainerActor(
         caf::actor_config &cfg, const std::string &type, const utility::JsonStore &jsn);
 
-    ~MediaContainerActor() override = default;
+    ~MediaContainerActor() override;
 
     caf::message_handler message_handler() override;
 
@@ -50,6 +50,13 @@ class MediaContainerActor : public ContainerActor {
     void clear_media() { media_.clear(); }
 
     void make_playhead_selection(const utility::JsonStore &value = utility::JsonStore());
+
+    void make_playhead(caf::typed_response_promise<utility::UuidActor> rp);
+
+    void insert_media(
+        const std::vector<utility::UuidActor> &media_actors,
+        const utility::Uuid &uuid_before,
+        caf::typed_response_promise<bool> rp);
 
     // override this to get a callback when the playhead has been created
     virtual void playhead_created() {}

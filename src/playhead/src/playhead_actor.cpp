@@ -225,7 +225,7 @@ void PlayheadActor::init() {
     // ensure we have a source and a child playhead, due to many messages
     // delagated to the child playhead
     empty_clip_ = utility::UuidActor(utility::Uuid::generate(), spawn<media::MediaActor>());
-    //link_to(empty_clip_.actor());
+    link_to(empty_clip_.actor());
     make_child_playhead(empty_clip_);
     switch_key_playhead(0);
 
