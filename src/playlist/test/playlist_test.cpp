@@ -2,7 +2,6 @@
 #include <gtest/gtest.h>
 
 #include "xstudio/media/media_actor.hpp"
-#include "xstudio/playlist/playlist.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/caf_helpers.hpp"
 #include "xstudio/utility/uuid.hpp"

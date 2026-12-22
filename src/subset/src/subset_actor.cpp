@@ -211,7 +211,7 @@ caf::message_handler SubsetActor::message_handler() {
 
             caf::scoped_actor sys(system());
             try {
-                auto media = request_receive<std::vector<UuidActor>>(
+                auto media = request_receive<UuidActorVector>(
                     *sys, new_parent_playlist, playlist::get_media_atom_v);
 
                 // build map
@@ -254,12 +254,12 @@ caf::message_handler SubsetActor::message_handler() {
         [=](playlist::add_media_atom atom,
             const caf::uri &path,
             const bool recursive,
-            const utility::Uuid &uuid_before) -> result<std::vector<UuidActor>> {
-            auto rp = make_response_promise<std::vector<UuidActor>>();
+            const utility::Uuid &uuid_before) -> result<UuidActorVector> {
+            auto rp = make_response_promise<UuidActorVector>();
             mail(atom, path, recursive, uuid_before)
                 .request(caf::actor_cast<caf::actor>(playlist_), infinite)
                 .then(
-                    [=](const std::vector<UuidActor> new_media) mutable {
+                    [=](const UuidActorVector new_media) mutable {
                         for (const auto &m : new_media) {
                             add_media(m.actor(), m.uuid(), uuid_before);
                         }
@@ -425,7 +425,7 @@ caf::message_handler SubsetActor::message_handler() {
             return rp;
         },
 
-        [=](playlist::add_media_atom, const std::vector<UuidActor> &media) -> bool {
+        [=](playlist::add_media_atom, const UuidActorVector &media) -> bool {
             for (const auto &m : media) {
                 add_media(m.actor(), m.uuid(), utility::Uuid());
             }
@@ -444,7 +444,7 @@ caf::message_handler SubsetActor::message_handler() {
             mail(playlist::get_media_atom_v)
                 .request(caf::actor_cast<actor>(playlist_), infinite)
                 .then(
-                    [=](const std::vector<UuidActor> &actors) mutable {
+                    [=](const UuidActorVector &actors) mutable {
                         bool changed = false;
                         for (const auto &i : media_uuids) {
                             for (const auto &ii : actors) {
@@ -502,7 +502,7 @@ caf::message_handler SubsetActor::message_handler() {
 
 
         [=](playlist::add_media_atom,
-            const std::vector<UuidActor> &media_actors,
+            const UuidActorVector &media_actors,
             const utility::Uuid &uuid_before) -> result<bool> {
             for (const auto &i : media_actors) {
                 add_media(i.actor(), i.uuid(), uuid_before);
@@ -515,7 +515,7 @@ caf::message_handler SubsetActor::message_handler() {
             return true;
         },
 
-        [=](playlist::get_media_atom) -> std::vector<UuidActor> {
+        [=](playlist::get_media_atom) -> UuidActorVector {
             return MediaContainerActor::media_items();
         },
 

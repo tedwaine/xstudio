@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 
 #include <fstream>
 #include <iostream>
@@ -80,9 +81,13 @@ template <class T> class AutoResponderBase {
 
     ~AutoResponderBase() {
         if (!count_ && rp_.pending()) {
-            rp_.deliver(result_);
+            deliver_result();
         }
     }
+
+    // Optional callback, executed with the final result just before it is
+    // delivered to the response promise (not called when delivering an error).
+    void set_callback(std::function<void(T &)> cb) { callback_ = std::move(cb); }
 
     void increment(int ct) { count_ += ct; }
 
@@ -90,7 +95,7 @@ template <class T> class AutoResponderBase {
         count_ -= ct;
         if (count_ <= 0 && rp_.pending()) {
             if (last_error_.empty()) {
-                rp_.deliver(result_);
+                deliver_result();
             } else {
                 rp_.deliver(last_error_);
             }
@@ -100,6 +105,8 @@ template <class T> class AutoResponderBase {
     void decrement(const caf::error &err, int ct) {
         count_ -= ct;
         if (count_ <= 0 && rp_.pending()) {
+            if (callback_)
+                callback_(result_);
             rp_.deliver(err);
         }
         last_error_ = err;
@@ -112,10 +119,17 @@ template <class T> class AutoResponderBase {
     [[nodiscard]] bool delivered() const { return !rp_.pending(); }
 
   private:
+    void deliver_result() {
+        if (callback_)
+            callback_(result_);
+        rp_.deliver(result_);
+    }
+
     caf::typed_response_promise<T> rp_;
     T result_;
     int count_;
     caf::error last_error_;
+    std::function<void(T &)> callback_;
 };
 
 /* This helper class can be used in the situation where you have to execute
@@ -164,6 +178,8 @@ template <class T> class AutoResponder : private std::shared_ptr<AutoResponderBa
 
     T &result() { return this->get()->result(); }
 
+    void set_callback(std::function<void(T &)> cb) { this->get()->set_callback(std::move(cb)); }
+
     void increment(int ct = 1) { this->get()->increment(ct); }
 
     void decrement(int ct = 1) { this->get()->decrement(ct); }
@@ -181,6 +197,10 @@ const std::array supported_timeline_extensions{".OTIO", ".XML", ".EDL"};
 
 const std::array session_extensions{".XST", ".XSZ"};
 
+template <typename R, typename T>
+void set_actor_ui_role_data(caf::actor &act, const R role, const T value) {
+    anon_mail(utility::property_atom_v, int(role), AnyPtr(std::make_shared<std::any>(value))).send(act);
+}
 
 std::string actor_to_string(caf::actor_system &sys, const caf::actor &actor);
 std::string actor_to_string(caf::actor_system &sys, const caf::actor_addr &actor_addr);

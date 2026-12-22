@@ -1414,7 +1414,7 @@ QFuture<QList<QUuid>> SessionModel::getBookmarksFuture(
                 if (j.at("type") != "ContainerDivider") {
                     auto actor = actorFromString(system(), j.at("actor"));
                     if (actor) {
-                        auto media = request_receive<std::vector<UuidActor>>(*sys, actor, playlist::get_media_atom_v);
+                        auto media = request_receive<UuidActorVector>(*sys, actor, playlist::get_media_atom_v);
                         for(const auto &m: media) {
                             auto mb = request_receive<utility::UuidList>(*sys, m.actor(), bookmark::get_bookmarks_atom_v);
                             for(const auto &m : mb)

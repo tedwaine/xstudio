@@ -20,7 +20,6 @@ CAF_POP_WARNINGS
 
 #include "xstudio/bookmark/bookmark.hpp"
 #include "xstudio/global_store/global_store.hpp"
-#include "xstudio/playlist/playlist.hpp"
 #include "xstudio/plugin_manager/plugin_manager.hpp"
 #include "xstudio/thumbnail/thumbnail.hpp"
 #include "xstudio/timeline/item.hpp"

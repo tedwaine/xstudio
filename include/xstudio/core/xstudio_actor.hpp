@@ -73,6 +73,11 @@ protected:
     /** Called whenever the list of children changes. Override this in derived classes to react to changes in the children list. */
     virtual void children_changed() {}
 
+    /* Derived classes can override to route messages that aren't handled by their own or base class message
+    handler. This is used by MediaContainerActor to forward 'add_media_atom' messages to the global 
+    MediaLoaderActor, for example. */
+    virtual caf::result<caf::message> final_delegate_message_handler(caf::message &msg) ;
+
     void set_ui_role_data(const int key, const AnyPtr &value) {
         if (full_tree_state_.set_data_value_check(key, value)) {
             mail(utility::event_atom_v, utility::property_atom_v, std::vector<int>(), key, full_tree_state_.get_data_value(key)).send(properties_events_group_);
@@ -107,6 +112,8 @@ protected:
     utility::UuidActorVector children_;
 
     caf::event_based_actor *self() { return static_cast<caf::event_based_actor *>(this); }
+
+    caf::actor as_actor() { return caf::actor_cast<caf::actor>(this); }
 
 private:
 

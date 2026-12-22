@@ -493,7 +493,7 @@ int WebBridgeUI::listPlaylists() {
     return run([=]() {
         auto &system = CafSystemObject::get_actor_system();
         caf::scoped_actor sys{system};
-        auto playlists = request_receive<std::vector<UuidActor>>(
+        auto playlists = request_receive<UuidActorVector>(
             *sys, session_actor(), session::get_playlists_atom_v);
         QVariantList list;
         for (const auto &ua : playlists) {
@@ -515,7 +515,7 @@ int WebBridgeUI::listContainers(const QString &playlistUuid) {
         auto &system = CafSystemObject::get_actor_system();
         caf::scoped_actor sys{system};
         auto playlist   = playlist_handle(playlistUuid);
-        auto containers = request_receive<std::vector<UuidActor>>(
+        auto containers = request_receive<UuidActorVector>(
             *sys, playlist, playlist::get_container_atom_v, true);
         QVariantList list;
         for (const auto &ua : containers) {
@@ -544,7 +544,7 @@ int WebBridgeUI::listMedia(const QString &playlistUuid) {
         caf::scoped_actor sys{system};
         auto playlist = playlist_handle(playlistUuid);
         auto media =
-            request_receive<std::vector<UuidActor>>(*sys, playlist, playlist::get_media_atom_v);
+            request_receive<UuidActorVector>(*sys, playlist, playlist::get_media_atom_v);
         QVariantList list;
         for (const auto &ua : media) {
             list.push_back(media_entry(sys, ua));
@@ -562,7 +562,7 @@ int WebBridgeUI::findTimeline(const QString &playlistUuid, const QString &name) 
         auto &system = CafSystemObject::get_actor_system();
         caf::scoped_actor sys{system};
         auto playlist   = playlist_handle(playlistUuid);
-        auto containers = request_receive<std::vector<UuidActor>>(
+        auto containers = request_receive<UuidActorVector>(
             *sys, playlist, playlist::get_container_atom_v, true);
         const auto wanted = StdFromQString(name);
         QVariantMap r;
@@ -792,7 +792,7 @@ int WebBridgeUI::clearPlaylist(const QString &playlistUuid) {
         caf::scoped_actor sys{system};
         auto playlist = playlist_handle(playlistUuid);
         auto media =
-            request_receive<std::vector<UuidActor>>(*sys, playlist, playlist::get_media_atom_v);
+            request_receive<UuidActorVector>(*sys, playlist, playlist::get_media_atom_v);
         UuidVector uuids;
         for (const auto &ua : media)
             uuids.push_back(ua.uuid());

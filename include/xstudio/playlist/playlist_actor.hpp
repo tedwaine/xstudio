@@ -4,7 +4,6 @@
 #include <caf/all.hpp>
 #include <chrono>
 
-#include "xstudio/playlist/playlist.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/notification_handler.hpp"
 #include "xstudio/core/media_container_actor.hpp"
@@ -17,7 +16,7 @@ namespace utility {
 
 namespace playlist {
 
-    class PlaylistActor : public core::MediaContainerActor, Playlist {
+    class PlaylistActor : public core::MediaContainerActor {
       public:
         PlaylistActor(
             caf::actor_config &cfg,
@@ -56,7 +55,7 @@ namespace playlist {
             caf::typed_response_promise<utility::UuidActor> rp);
 
         void recursive_add_media_with_subsets(
-            caf::typed_response_promise<std::vector<utility::UuidActor>> rp,
+            caf::typed_response_promise<utility::UuidActorVector> rp,
             const caf::uri &path,
             const utility::Uuid &uuid_before);
 

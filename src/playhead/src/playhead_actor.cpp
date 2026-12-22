@@ -1630,7 +1630,7 @@ caf::message_handler PlayheadActor::message_handler() {
         [=](full_precache_atom,
             const bool all_playheads,
             const bool force,
-            const std::vector<utility::UuidActor> sub_playheads) {
+            const utility::UuidActorVector sub_playheads) {
             if (sub_playheads == sub_playheads_) {
                 if (all_playheads) {
                     for (auto &ph : sub_playheads) {
@@ -1648,7 +1648,7 @@ caf::message_handler PlayheadActor::message_handler() {
         },
 
         [=](clear_precache_queue_atom,
-            const std::vector<utility::UuidActor> &old_sub_playheads,
+            const utility::UuidActorVector &old_sub_playheads,
             const utility::UuidActor &video_string_out_actor) {
             // this (delayed) message comes from clear_child_playheads method.
             mail(child_playheads_deleted_atom_v, to_uuid_vector(old_sub_playheads))
@@ -3371,7 +3371,7 @@ void PlayheadActor::update_stream_multichoice(
     mail(media::get_media_stream_atom_v, mt)
         .request(media_actor_, infinite)
         .then(
-            [=](const std::vector<UuidActor> &streams) mutable {
+            [=](const UuidActorVector &streams) mutable {
                 if (streams.size() <= 1) {
                     // There is only one stream. We can blank the attr as
                     // the streams menu will be hidden in this case
@@ -3531,7 +3531,7 @@ void PlayheadActor::switch_media_stream(
     mail(media::get_media_stream_atom_v, mt)
         .request(media_actor, infinite)
         .then(
-            [=](const std::vector<UuidActor> &streams) mutable {
+            [=](const UuidActorVector &streams) mutable {
                 std::vector<caf::actor> stream_actors;
                 for (const auto &a : streams) {
                     stream_actors.push_back(a.actor());

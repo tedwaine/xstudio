@@ -334,7 +334,7 @@ void PlayheadSelectionActor::select_media(
         mail(playlist::get_media_atom_v)
             .request(playlist_, infinite)
             .then(
-                [=](const std::vector<UuidActor> &media_actors) mutable {
+                [=](const UuidActorVector &media_actors) mutable {
                     // It's possible that a client has told us to select a piece
                     // of media that the playlist hasn't quite got around to
                     // adding yet. e.g. client creates media, adds to playlist
@@ -434,7 +434,7 @@ void PlayheadSelectionActor::select_one() {
     mail(playlist::get_media_atom_v)
         .request(playlist_, infinite)
         .then(
-            [=](std::vector<UuidActor> media_actors) mutable {
+            [=](UuidActorVector media_actors) mutable {
                 if (not media_actors.empty()) {
                     // select only the first item in the playlist
                     select_media(UuidVector({media_actors[0].uuid()}));
@@ -454,7 +454,7 @@ void PlayheadSelectionActor::select_all() {
     mail(playlist::get_media_atom_v)
         .request(playlist_, infinite)
         .then(
-            [=](std::vector<UuidActor> media_actors) mutable {
+            [=](UuidActorVector media_actors) mutable {
                 // make a list of all the media item uuids in the plauylist
                 UuidVector l;
                 for (auto i : media_actors) {
@@ -525,7 +525,7 @@ void PlayheadSelectionActor::update_selection_indeces() {
     mail(playlist::get_media_atom_v)
         .request(playlist_, infinite)
         .then(
-            [=](std::vector<UuidActor> all_media) mutable {
+            [=](UuidActorVector all_media) mutable {
 
                 int i = 1;
                 std::set<utility::Uuid> seen;

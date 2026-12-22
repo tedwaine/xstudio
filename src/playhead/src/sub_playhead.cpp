@@ -2450,7 +2450,7 @@ void SubPlayhead::fetch_bookmark_annotations(
                 mail(bookmark::get_bookmark_atom_v, bookmark_ids)
                     .request(bookmarks_manager, infinite)
                     .then(
-                        [=](const std::vector<UuidActor> &bookmarks) mutable {
+                        [=](const UuidActorVector &bookmarks) mutable {
                             // now we are ready to build our vector of bookmark, annotations and
                             // associated logical frame ranges
                             auto result =

@@ -874,8 +874,8 @@ caf::message_handler MediaSourceActor::message_handler() {
             return make_error(xstudio_error::error, "No MediaStreams");
         },
 
-        [=](get_media_stream_atom, const MediaType media_type) -> std::vector<UuidActor> {
-            std::vector<UuidActor> sm;
+        [=](get_media_stream_atom, const MediaType media_type) -> UuidActorVector {
+            UuidActorVector sm;
 
             for (const auto &i : MediaSource::streams(media_type))
                 sm.emplace_back(UuidActor(i, media_streams_.at(i)));

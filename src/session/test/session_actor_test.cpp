@@ -73,8 +73,8 @@ TEST(SessionSerializerTest, Test) {
     binary_serializer::container_type buf;
     binary_serializer bs{f.system, buf};
 
-    std::vector<UuidActor> dt1{};
-    std::vector<UuidActor> dt2{};
+    UuidActorVector dt1{};
+    UuidActorVector dt2{};
 
     auto e = bs.apply(dt1);
     EXPECT_TRUE(e) << "unable to serialize" << to_string(bs.get_error()) << std::endl;

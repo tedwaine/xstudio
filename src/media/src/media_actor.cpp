@@ -968,8 +968,8 @@ caf::message_handler MediaActor::message_handler() {
             return changed;
         },
 
-        [=](get_media_source_atom) -> std::vector<UuidActor> {
-            std::vector<UuidActor> sm;
+        [=](get_media_source_atom) -> UuidActorVector {
+            UuidActorVector sm;
             for (const auto &i : media_sources_)
                 sm.emplace_back(i.first, i.second);
             return sm;
@@ -1073,8 +1073,8 @@ caf::message_handler MediaActor::message_handler() {
         },
 
         [=](get_media_stream_atom,
-            const MediaType media_type) -> result<std::vector<UuidActor>> {
-            auto rp = make_response_promise<std::vector<UuidActor>>();
+            const MediaType media_type) -> result<UuidActorVector> {
+            auto rp = make_response_promise<UuidActorVector>();
             if (Media::empty() or not media_sources_.count(Media::current(media_type)))
                 rp.deliver(make_error(xstudio_error::error, "No MediaSources"));
             else

@@ -360,8 +360,8 @@ caf::message_handler BookmarksActor::message_handler() {
         },
 
         [=](get_bookmark_atom,
-            const utility::UuidList &uuids) -> result<std::vector<UuidActor>> {
-            std::vector<UuidActor> r;
+            const utility::UuidList &uuids) -> result<UuidActorVector> {
+            UuidActorVector r;
             for (const auto &uuid : uuids) {
                 if (bookmarks_.count(uuid))
                     r.emplace_back(UuidActor(uuid, bookmarks_[uuid]));
@@ -475,7 +475,7 @@ caf::message_handler BookmarksActor::message_handler() {
                             if(mr.frame_count() == 0) {
                                 fan_out_request<policy::select_all>(new_marks, infinite, duplicate_atom_v)
                                     .then(
-                                        [=](std::vector<UuidActor> duplicates) mutable {
+                                        [=](UuidActorVector duplicates) mutable {
                                             // kill originals
                                             for(const auto &i : new_marks)
                                                 send_exit(i, caf::exit_reason::user_shutdown);
@@ -524,7 +524,7 @@ caf::message_handler BookmarksActor::message_handler() {
                                                 // bookmarks adjusted. now duplicate kill and assign.
                                                 fan_out_request<policy::select_all>(to_duplicate, infinite, duplicate_atom_v)
                                                     .then(
-                                                        [=](std::vector<UuidActor> duplicates) mutable {
+                                                        [=](UuidActorVector duplicates) mutable {
                                                             // kill originals
                                                             for(const auto &i : to_duplicate)
                                                                 send_exit(i, caf::exit_reason::user_shutdown);
@@ -547,7 +547,7 @@ caf::message_handler BookmarksActor::message_handler() {
                             // failed to get media reference, just add notes unadjusted.
                             fan_out_request<policy::select_all>(new_marks, infinite, duplicate_atom_v)
                                 .then(
-                                    [=](std::vector<UuidActor> duplicates) mutable {
+                                    [=](UuidActorVector duplicates) mutable {
                                         // kill originals
                                         for(const auto &i : new_marks)
                                             send_exit(i, caf::exit_reason::user_shutdown);

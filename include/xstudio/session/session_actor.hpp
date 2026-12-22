@@ -112,8 +112,8 @@ class SessionActor : public core::ContainerActor, protected Session {
 
   private:
 
-    std::vector<utility::UuidActor> playlists() const {
-        std::vector<utility::UuidActor> r;
+    utility::UuidActorVector playlists() const {
+        utility::UuidActorVector r;
         for (const auto &c: ContainerActor::containers()) {
             if (!is_divider(c.uuid()))
                 r.push_back(c);

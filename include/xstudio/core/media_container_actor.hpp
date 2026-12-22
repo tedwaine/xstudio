@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xstudio/core/container_actor.hpp"
+#include "xstudio/utility/frame_rate.hpp"
 
 namespace xstudio::core {
 
@@ -24,6 +25,10 @@ class MediaContainerActor : public ContainerActor {
 
     utility::JsonStore serialise() override;
 
+    caf::result<caf::message> final_delegate_message_handler(caf::message &msg) override;
+
+    [[nodiscard]] utility::FrameRate default_media_rate() const { return default_media_rate_; }
+    [[nodiscard]] bool expanded() const { return expanded_; }
     [[nodiscard]] bool no_media() const { return media_.empty(); }
     [[nodiscard]] size_t num_media_items() const { return media_.size(); }
     [[nodiscard]] utility::UuidList media() const;
@@ -32,12 +37,19 @@ class MediaContainerActor : public ContainerActor {
     [[nodiscard]] utility::UuidActor get_media(const utility::Uuid &uuid) const;
     void init_media_list();
     const utility::UuidActor &media_list_actor() const { return media_list_node_; }
+
     void insert_media(
         const utility::UuidActor &media,
         const utility::Uuid &uuid_before = utility::Uuid());
+
     void insert_media(
         const utility::UuidActorVector &media,
         const utility::Uuid &uuid_before = utility::Uuid());
+
+    void insert_media_and_acquire_media_detail(
+        const utility::UuidActorVector &media_actors,
+        const utility::Uuid &uuid_before,
+        caf::typed_response_promise<utility::UuidActorVector> rp);
 
     bool remove_media(const utility::Uuid &uuid);
     bool move_media(
@@ -48,15 +60,10 @@ class MediaContainerActor : public ContainerActor {
     [[nodiscard]] utility::UuidVector media_vector() const;
     [[nodiscard]] bool contains_media(const utility::Uuid &uuid) const;
     void clear_media() { media_.clear(); }
-
     void make_playhead_selection(const utility::JsonStore &value = utility::JsonStore());
-
     void make_playhead(caf::typed_response_promise<utility::UuidActor> rp);
-
-    void insert_media(
-        const std::vector<utility::UuidActor> &media_actors,
-        const utility::Uuid &uuid_before,
-        caf::typed_response_promise<bool> rp);
+    void set_expanded(const bool expanded) { expanded_ = expanded; }
+    void set_default_media_rate(const utility::FrameRate rate) { default_media_rate_ = rate; }
 
     // override this to get a callback when the playhead has been created
     virtual void playhead_created() {}
@@ -71,8 +78,11 @@ class MediaContainerActor : public ContainerActor {
 
   private:
 
+    utility::FrameRate default_media_rate_;
     utility::UuidActorVector media_;
     utility::UuidActor media_list_node_;
+    caf::actor global_media_loader_;
+    bool expanded_ = {false};
 };
 
 } // namespace xstudio::core

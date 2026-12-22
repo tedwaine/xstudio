@@ -208,7 +208,7 @@ void QMLViewportRenderer::make_xstudio_viewport() {
     set_message_handler([=](caf::actor_companion * /*self*/) -> caf::message_handler {
         return caf::message_handler(
                    [=](quickview_media_atom,
-                       const std::vector<utility::UuidActor> &media_items,
+                       const utility::UuidActorVector &media_items,
                        const std::string &compare_mode) {
                        // the viewport has been sent a quickview request message - we
                        // use qsignal to pass this up to the QMLViewport object as
@@ -223,7 +223,7 @@ void QMLViewportRenderer::make_xstudio_viewport() {
                        emit quickViewBackendRequest(media, QStringFromStd(compare_mode));
                    },
                    [=](quickview_media_atom,
-                       const std::vector<utility::UuidActor> &media_items,
+                       const utility::UuidActorVector &media_items,
                        const std::string &compare_mode,
                        const int x_position,
                        const int y_position,

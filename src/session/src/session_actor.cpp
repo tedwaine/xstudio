@@ -518,7 +518,7 @@ caf::message_handler SessionActor::message_handler() {
                 playlist::get_container_atom_v,
                 true)
                 .then(
-                    [=](std::vector<std::vector<UuidActor>> results) mutable {
+                    [=](std::vector<UuidActorVector> results) mutable {
                         for (const auto &i : results) {
                             for (const auto &j : i) {
                                 if (j.uuid() == uuid)
@@ -547,7 +547,7 @@ caf::message_handler SessionActor::message_handler() {
             return caf::actor();
         },
 
-        [=](get_playlists_atom) -> std::vector<UuidActor> {
+        [=](get_playlists_atom) -> UuidActorVector {
             return playlists();
         },
 
@@ -797,7 +797,7 @@ caf::message_handler SessionActor::message_handler() {
             return make_error(xstudio_error::error, "Container not found");
         },
 
-        [=](playlist::get_container_atom, const bool) -> std::vector<UuidActor> {
+        [=](playlist::get_container_atom, const bool) -> UuidActorVector {
             return ContainerActor::containers();
         },
 
@@ -862,7 +862,7 @@ caf::message_handler SessionActor::message_handler() {
             mail(playlist::get_media_atom_v)
                 .request(caf::actor_cast<caf::actor>(this), infinite)
                 .then(
-                    [=](const std::vector<UuidActor> &all_media) mutable {
+                    [=](const UuidActorVector &all_media) mutable {
                         auto responder = utility::AutoResponder<utility::UuidActorVector>(
                             all_media.size(), rp);
 
@@ -885,17 +885,17 @@ caf::message_handler SessionActor::message_handler() {
             return rp;
         },
 
-        [=](playlist::get_media_atom) -> result<std::vector<UuidActor>> {
+        [=](playlist::get_media_atom) -> result<UuidActorVector> {
             if (playlists().empty()) {
-                return result<std::vector<UuidActor>>(std::vector<UuidActor>());
+                return result<UuidActorVector>(UuidActorVector());
             }
 
-            auto rp = make_response_promise<std::vector<UuidActor>>();
+            auto rp = make_response_promise<UuidActorVector>();
             fan_out_request<policy::select_all>(
                 playlist_actors(), infinite, playlist::get_media_atom_v)
                 .then(
-                    [=](std::vector<std::vector<UuidActor>> results) mutable {
-                        std::vector<UuidActor> result;
+                    [=](std::vector<UuidActorVector> results) mutable {
+                        UuidActorVector result;
 
                         for (const auto &i : results)
                             result.insert(result.end(), i.begin(), i.end());
@@ -1803,7 +1803,7 @@ std::string SessionActor::get_next_name(const std::string &name_template) const 
 void SessionActor::associate_bookmarks(caf::typed_response_promise<int> &rp) {
     fan_out_request<policy::select_all>(playlist_actors(), infinite, playlist::get_media_atom_v)
         .then(
-            [=](std::vector<std::vector<UuidActor>> media_ua) mutable {
+            [=](std::vector<UuidActorVector> media_ua) mutable {
                 // turn into single vector..
                 UuidActorVector result;
                 for (const auto &i : media_ua)
@@ -1851,7 +1851,7 @@ void SessionActor::check_media_hook_plugin_version(
                     fan_out_request<policy::select_all>(
                         playlist_actors(), infinite, playlist::get_media_atom_v)
                         .then(
-                            [=](const std::vector<std::vector<UuidActor>> media_ua) mutable {
+                            [=](const std::vector<UuidActorVector> media_ua) mutable {
                                 for (const auto &v : media_ua) {
                                     for (const auto &m : v) {
                                         anon_mail(media_hook::get_media_hook_atom_v)

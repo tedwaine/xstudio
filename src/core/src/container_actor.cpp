@@ -137,7 +137,7 @@ caf::message_handler ContainerActor::message_handler() {
             return found;
         },
 
-        [=](playlist::get_container_atom, const bool) -> std::vector<UuidActor> {
+        [=](playlist::get_container_atom, const bool) -> UuidActorVector {
             return containers();
         },
 

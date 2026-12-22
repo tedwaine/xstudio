@@ -840,7 +840,7 @@ void timeline_importer(
     self->mail(playlist::get_media_atom_v)
         .request(playlist, infinite)
         .receive(
-            [&](const std::vector<UuidActor> &all_media_in_playlist) mutable {
+            [&](const UuidActorVector &all_media_in_playlist) mutable {
                 for (auto &media : all_media_in_playlist) {
                     self->mail(media::media_reference_atom_v, Uuid())
                         .request(media.actor(), infinite)
@@ -1931,12 +1931,12 @@ caf::message_handler TimelineActor::message_handler() {
         [=](playlist::add_media_atom atom,
             const caf::uri &path,
             const bool recursive,
-            const Uuid &uuid_before) -> result<std::vector<UuidActor>> {
-            auto rp = make_response_promise<std::vector<UuidActor>>();
+            const Uuid &uuid_before) -> result<UuidActorVector> {
+            auto rp = make_response_promise<UuidActorVector>();
             mail(atom, path, recursive, uuid_before)
                 .request(caf::actor_cast<caf::actor>(playlist_), infinite)
                 .then(
-                    [=](const std::vector<UuidActor> new_media) mutable {
+                    [=](const UuidActorVector new_media) mutable {
                         for (const auto &m : new_media) {
                             add_media(m.actor(), m.uuid(), uuid_before);
                         }
@@ -2593,7 +2593,7 @@ caf::message_handler TimelineActor::message_handler() {
             mail(playlist::get_media_atom_v)
                 .request(playlist, infinite)
                 .then(
-                    [=](const std::vector<UuidActor> &parent_playlist_media) mutable {
+                    [=](const UuidActorVector &parent_playlist_media) mutable {
 
                         utility::UuidActorVector new_children;
                         UuidUuidMap swap;
@@ -2661,7 +2661,7 @@ caf::message_handler TimelineActor::message_handler() {
             mail(playlist::get_media_atom_v)
                 .request(playlist, infinite)
                 .then(
-                    [=](const std::vector<UuidActor> &media) mutable {
+                    [=](const UuidActorVector &media) mutable {
                         // build map
                         UuidActorMap amap;
                         for (const auto &i : media)

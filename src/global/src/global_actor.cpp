@@ -16,6 +16,7 @@
 #include "xstudio/global/global_actor.hpp"
 #include "xstudio/global_store/global_store.hpp"
 #include "xstudio/global_store/global_store_actor.hpp"
+#include "xstudio/media/media_loader_actor.hpp"
 #include "xstudio/media/media_metadata_manager_actor.hpp"
 #include "xstudio/media_cache/media_cache_actor.hpp"
 #include "xstudio/media_hook/media_hook_actor.hpp"
@@ -202,7 +203,8 @@ void GlobalActor::init(
     auto scanner = spawn<scanner::ScannerActor>();
     auto conform = spawn<conform::ConformManagerActor>();
     auto vpmgr   = spawn<ui::viewport::ViewportLayoutManager>();
-
+    auto mla     = spawn<media::MediaLoaderActor>();
+    
     link_to(audio);
     link_to(colour);
     link_to(conform);
@@ -222,6 +224,7 @@ void GlobalActor::init(
     link_to(thumbnail);
     link_to(ui_models);
     link_to(vpmgr);
+    link_to(mla);
 
     // Make default audio output
 #ifdef __linux__

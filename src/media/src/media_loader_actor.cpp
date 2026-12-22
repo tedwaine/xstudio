@@ -1,28 +1,215 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "xstudio/atoms.hpp"
 #include "xstudio/media/media_loader_actor.hpp"
+#include "xstudio/media/media_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
 
+#include <caf/actor_registry.hpp>
+
 using namespace xstudio;
 using namespace xstudio::media;
+using namespace xstudio::utility;
+
+namespace {
+
+void blocking_loader(
+    blocking_actor *self,
+    caf::typed_response_promise<UuidActorVector> rp,
+    caf::actor playlist_to_add_to,
+    const caf::uri &path,
+    const bool recursive,
+    const FrameRate &default_rate,
+    const Uuid &before) {
+    UuidActorVector result;
+    UuidActorVector batched_media_to_add;
+
+    // spdlog::error("blocking_loader uri {}", to_string(path));
+    // spdlog::error("blocking_loader posix {}", uri_to_posix_path(path));
+
+    utility::set_actor_ui_role_data(playlist_to_add_to, session::busyRole, true);
+
+    std::vector<std::pair<caf::uri, FrameList>> items;
+    if (path.scheme() == "file" || path.scheme().empty()) {
+        items = scan_posix_path(uri_to_posix_path(path), recursive ? -1 : 0);
+    } else {
+        items.emplace_back(path, FrameList());
+    }
+        
+    std::sort(
+        std::begin(items),
+        std::end(items),
+        [](std::pair<caf::uri,  FrameList> a, std::pair<caf::uri, FrameList> b) {
+            return a.first < b.first;
+        });
+
+
+    for (const auto &i : items) {
+
+        try {
+            if (is_file_supported(i.first)) {
+
+                const caf::uri &uri         = i.first;
+                const FrameList &frame_list = i.second;
+
+                const auto uuid = Uuid::generate();
+#ifdef _WIN32
+                std::string ext = ltrim_char(
+                    get_path_extension(to_upper_path(fs::path(uri_to_posix_path(uri)))), '.');
+#else
+                std::string ext =
+                    ltrim_char(to_upper(fs::path(uri_to_posix_path(uri)).extension()), '.');
+#endif
+                const auto source_uuid = Uuid::generate();
+
+                auto source =
+                    frame_list.empty()
+                        ? self->spawn<media::MediaSourceActor>(
+                              (ext.empty() ? "UNKNOWN" : ext), uri, default_rate, source_uuid)
+                        : self->spawn<media::MediaSourceActor>(
+                              (ext.empty() ? "UNKNOWN" : ext),
+                              uri,
+                              frame_list,
+                              default_rate,
+                              source_uuid);
+
+                // use the stem of the filepath as the name for the media item.
+                // We do a further trim to the first . so that numbered paths
+                // like 'some_exr.####.exr' becomes 'some_exr'
+                const auto path    = fs::path(uri_to_posix_path(uri));
+                auto filename_stem = path.stem().string();
+                const auto dotpos  = filename_stem.find(".");
+                if (dotpos && dotpos != std::string::npos) {
+                    filename_stem = std::string(filename_stem, 0, dotpos);
+                }
+
+                // sometimes the frame numbers are a part of this stem, so remove them
+                const std::regex spec_re("\\{[^}]+\\}");
+                filename_stem = std::regex_replace(filename_stem, spec_re, "#");
+
+                auto media =
+                    self->spawn<media::MediaActor>(filename_stem, uuid, UuidActorVector());
+
+                self->mail(
+
+                        media::add_media_source_atom_v,
+                        UuidActorVector({UuidActor(source_uuid, source)}))
+                    .request(media, infinite)
+                    .receive(
+                        [=](bool) {},
+                        [=](error &err) {
+                            log_caf_error(err);
+                        });
+
+                UuidActor ua(uuid, media);
+
+                result.emplace_back(ua);
+
+                // this has to be done in the source creation...
+                // fetching metadata can be done 'lazily' as we don't need it prior to
+                // building the playlist
+                // self->request(media, infinite, media_metadata::get_metadata_atom_v).receive(
+                //     [=](bool){},
+                //     [=](error &err) { spdlog::warn("{} {}", __PRETTY_FUNCTION__,
+                //     to_string(err)); }
+                // );
+                // anon_mail(media_metadata::get_metadata_atom_v).send(media);
+
+                batched_media_to_add.emplace_back(ua);
+
+                // we batch to try and cut down thrashing..
+                if (batched_media_to_add.size() == 1) {
+                    self->mail(playlist::add_media_atom_v, batched_media_to_add, before)
+                        .request(playlist_to_add_to, infinite)
+                        .receive(
+                            [=](const bool) mutable {},
+                            [=](error &err) {
+                                log_caf_error(err);
+                            });
+                    batched_media_to_add.clear();
+                }
+            } else {
+                spdlog::warn("Unsupported file type {}.", to_string(i.first));
+            }
+
+        } catch (const std::exception &e) {
+            spdlog::error("Failed to create media {} {}", __PRETTY_FUNCTION__, e.what());
+        }
+    }
+
+    if (not batched_media_to_add.empty()) {
+        self->mail(playlist::add_media_atom_v, batched_media_to_add, Uuid())
+            .request(playlist_to_add_to, infinite)
+            .receive(
+                [=](const bool) mutable {},
+                [=](error &err) {
+                    log_caf_error(err);
+                });
+    }
+    // event_msg.set_complete();
+    // event::send_event(self, event_msg);
+
+    // this message will update the 'loading_media_atom' status of the playlist in the UI
+    utility::set_actor_ui_role_data(playlist_to_add_to, session::busyRole, false);
+    // self->anon_mail(//
+    // media_content_changed_atom_v).delay(std::chrono::seconds(1)).send(dst.actor());
+    rp.deliver(result);
+}
+
+void blocking_loader_other(
+    blocking_actor *self,
+    caf::typed_response_promise<UuidActorVector> rp,
+    caf::actor playlist_to_add_to,
+    const caf::uri &path,
+    const FrameRate &default_rate,
+    const caf::actor &pm,
+    const Uuid &before) {
+
+    utility::set_actor_ui_role_data(playlist_to_add_to, session::busyRole, true);
+
+    self->mail(data_source::use_data_atom_v, path, default_rate, false)
+        .request(pm, infinite)
+        .receive(
+            [=](const UuidActorVector &uav) mutable {
+                self->mail(playlist::add_media_atom_v, uav, before)
+                    .request(playlist_to_add_to, infinite)
+                    .receive(
+                        [=](const bool) mutable {
+                            utility::set_actor_ui_role_data(playlist_to_add_to, session::busyRole, false);
+                            rp.deliver(uav);
+                        },
+                        [=](error &err) mutable {
+                            utility::set_actor_ui_role_data(playlist_to_add_to, session::busyRole, false);
+                            rp.deliver(std::move(err));
+                        });
+            },
+            [=](error &err) mutable {
+                utility::set_actor_ui_role_data(playlist_to_add_to, session::busyRole, false);
+                rp.deliver(std::move(err));
+            });
+}
+
+} // end anonymous namespace
 
 MediaLoaderActor::MediaLoaderActor(caf::actor_config &cfg) : caf::event_based_actor(cfg) {
-    system.registry().put(media_loader_actor, this);
+    system().registry().put(media_loader_registry, this);
 }
 
 void MediaLoaderActor::on_exit() {
-    system.registry().erase(media_loader_actor);
+    system().registry().erase(media_loader_registry);
 }
 
 caf::behavior MediaLoaderActor::make_behavior() {
     return {
-                [=](add_media_atom,
+
+        [=](playlist::add_media_atom,
             const std::string &name,
             const caf::uri &uri,
             const FrameList &frame_list,
-            const utility::FrameRate &rate,
-            const utility::UuidActor &uuid_before) {
+            const UuidActor &uuid_before,
+            const FrameRate &default_media_rate,
+            caf::actor container_to_add_to) {
+
             const auto uuid = Uuid::generate();
 #ifdef _WIN32
             std::string ext =
@@ -36,233 +223,103 @@ caf::behavior MediaLoaderActor::make_behavior() {
             auto source =
                 frame_list.empty()
                     ? spawn<media::MediaSourceActor>(
-                          (ext.empty() ? "UNKNOWN" : ext), uri, rate, source_uuid)
+                          (ext.empty() ? "UNKNOWN" : ext), uri, default_media_rate, source_uuid)
                     : spawn<media::MediaSourceActor>(
-                          (ext.empty() ? "UNKNOWN" : ext), uri, frame_list, rate, source_uuid);
+                          (ext.empty() ? "UNKNOWN" : ext), uri, frame_list, default_media_rate, source_uuid);
 
             auto media = spawn<media::MediaActor>(
                 name, uuid, UuidActorVector({UuidActor(source_uuid, source)}));
 
-            if (auto_gather_sources_)
-                anon_mail(media_hook::gather_media_sources_atom_v, media, rate)
-                    .send(actor_cast<caf::actor>(session_));
-
-            return mail(add_media_atom_v, UuidActor(uuid, media), uuid_before)
-                .delegate(actor_cast<caf::actor>(this));
+            return mail(playlist::add_media_atom_v, UuidActor(uuid, media), uuid_before)
+                .delegate(container_to_add_to);
         },
 
-        [=](add_media_atom,
+        [=](playlist::add_media_atom,
             const std::string &name,
             const caf::uri &uri,
-            const utility::Uuid &uuid_before) {
-            return mail(add_media_atom_v, name, uri, FrameList(), uuid_before)
-                .delegate(actor_cast<caf::actor>(this));
+            const Uuid &uuid_before,
+            const FrameRate &default_media_rate,
+            caf::actor container_to_add_to) {
+            return mail(playlist::add_media_atom_v, name, uri, FrameList(), uuid_before, default_media_rate, container_to_add_to)
+                .delegate(as_actor());
         },
 
-        // this should not be required... we should be able to delegate, but it doesn't work..
-        [=](add_media_atom atom,
-            const std::string &name,
-            const caf::uri &uri,
-            const FrameList &frame_list,
-            const utility::Uuid &uuid_before) {
-            // delegate(
-            //     actor_cast<caf::actor>(this),
-            //     atom,
-            //     name,
-            //     uri,
-            //     frame_list,
-            //     Playlist::media_rate(),
-            //     uuid_before);
-
-            const auto uuid = Uuid::generate();
-            std::string ext = ltrim_char(
-                to_upper(fs::path(uri_to_posix_path(uri)).extension().string()), '.');
-            const auto source_uuid = Uuid::generate();
-
-            auto source =
-                frame_list.empty()
-                    ? spawn<media::MediaSourceActor>(
-                          (ext.empty() ? "UNKNOWN" : ext), uri, Playlist::media_rate(), source_uuid)
-                    : spawn<media::MediaSourceActor>(
-                          (ext.empty() ? "UNKNOWN" : ext),
-                          uri,
-                          frame_list,
-                          Playlist::media_rate(),
-                          source_uuid);
-
-            auto media = spawn<media::MediaActor>(
-                name, uuid, UuidActorVector({UuidActor(source_uuid, source)}));
-
-            if (auto_gather_sources_)
-                anon_mail(media_hook::gather_media_sources_atom_v, media, Playlist::media_rate())
-                    .send(actor_cast<caf::actor>(session_));
-
-            return mail(add_media_atom_v, UuidActor(uuid, media), uuid_before)
-                .delegate(actor_cast<caf::actor>(this));
-        },
-
-        [=](add_media_atom atom,
+        [=](playlist::add_media_with_subsets_atom,
             const caf::uri &path,
-            const bool recursive,
-            const utility::Uuid &uuid_before) {
-            return mail(atom, path, recursive, Playlist::media_rate(), uuid_before)
-                .delegate(actor_cast<caf::actor>(this));
-        },
+            const Uuid &uuid_before, 
+            const FrameRate &default_media_rate,
+            caf::actor container_to_add_to) -> result<UuidActorVector> {
+            auto rp = make_response_promise<UuidActorVector>();
 
-        [=](add_media_with_subsets_atom,
-            const caf::uri &path,
-            const utility::Uuid &uuid_before) -> result<std::vector<UuidActor>> {
-            auto rp = make_response_promise<std::vector<utility::UuidActor>>();
-            recursive_add_media_with_subsets(rp, path, uuid_before);
+            mail(type_atom_v).request(container_to_add_to, infinite).then(
+                [=](const std::string &container_typ) mutable {
+                    if (container_typ == "Playlist") {
+                        // only playlists can have subsets
+                        recursive_add_media_with_subsets(rp, path, uuid_before, default_media_rate, container_to_add_to);
+                    } else {
+                        // a non-playlist container cannot have subsets, so we fall back to adding media normally
+                        rp.delegate(as_actor(), playlist::add_media_atom_v, path, true, uuid_before, default_media_rate, container_to_add_to);
+                    }
+                },
+                [=](const caf::error &err) mutable {
+                    rp.deliver(err);
+                });
             return rp;
         },
 
-        [=](add_media_atom atom,
+        [=](playlist::add_media_atom atom,
             const std::string &name,
-            const utility::UuidActor &uuid_before) -> UuidActor {
+            const UuidActor &uuid_before,
+            const FrameRate &default_media_rate,
+            caf::actor container_to_add_to)  {
+
+            // make an empty media actor with the given name and add it to the container
             const auto uuid   = Uuid::generate();
             auto media        = spawn<media::MediaActor>(name, uuid, UuidActorVector());
             auto ua           = UuidActor(uuid, media);
-            join_event_group(this, media);
-            MediaContainerActor::insert_media(ua, uuid_before);
-            link_to(media);
-
-            delayed_add_media_.push_back(ua);
-            mail(playlist::add_media_atom_v, utility::event_atom_v)
-                .delay(MEDIA_NOTIFY_DELAY_FAST)
-                .send(this);
-
-            // mail(utility::event_atom_v, add_media_atom_v,
-            // UuidActorVector({ua})).send(ContainerActor::event_group()); mail(utility::event_atom_v,
-            // add_media_atom_v, UuidActorVector({ua})).send(playlist_broadcast_);
-            // send_content_changed_event();
-            ContainerActor::send_changed();
-            return ua;
+            
+            return mail(playlist::add_media_atom_v, ua, uuid_before)
+                .delegate(container_to_add_to);
         },
 
 
-        [=](add_media_atom atom,
+        [=](playlist::add_media_atom atom,
             const std::vector<std::string> &names,
-            const utility::UuidActor &uuid_before) -> UuidActorVector {
-            UuidActorVector result;
+            const UuidActor &uuid_before,
+            const FrameRate &default_media_rate,
+            caf::actor container_to_add_to) {
+
+            // This makes empty named media actors, adds them to the playlist, and returns them as a vector.
+            // Used for creating placeholder media actors that can be populated later.
+
+            UuidActorVector new_media;
             for (const auto &name : names) {
                 const auto uuid = Uuid::generate();
                 auto media      = spawn<media::MediaActor>(name, uuid, UuidActorVector());
-                auto ua         = UuidActor(uuid, media);
-                result.emplace_back(ua);
-                join_event_group(this, media);
-                MediaContainerActor::insert_media(ua, uuid_before);
-                link_to(media);
+                new_media.emplace_back(UuidActor(uuid, media));
             }
-
-            delayed_add_media_.insert(delayed_add_media_.end(), result.begin(), result.end());
-
-            mail(playlist::add_media_atom_v, utility::event_atom_v)
-                .delay(MEDIA_NOTIFY_DELAY_FAST)
-                .send(this);
-
-            // mail(utility::event_atom_v, add_media_atom_v, result).send(ContainerActor::event_group());
-            // mail(utility::event_atom_v, add_media_atom_v, result).send(playlist_broadcast_);
-
-            send_content_changed_event();
-            ContainerActor::send_changed();
-            return result;
+            
+            return mail(playlist::add_media_atom_v, new_media, uuid_before)
+                .delegate(container_to_add_to);
         },
 
-        [=](add_media_atom atom,
-            UuidActor ua, // the MediaActor
-            const utility::UuidList &final_ordered_uuid_list,
-            utility::Uuid before) -> result<UuidActor> {
-            auto rp = make_response_promise<UuidActor>();
-            // This handler lets us build a playlist of a given order, even when
-            // we add the media in an out of order way. We generate Uuids for the
-            // MediaActors that will be used to build the playlist *before* the
-            // actual MediaActors are built and added - we pass in the ordered
-            // list of Uuids when adding each MediaActor so we can insert it
-            // into the correct point as the playlist is being built.
-            //
-            // This is used in ShotgunDataSourceActor, for example
-
-            const utility::UuidList media = MediaContainerActor::media();
-
-            // get an iterator to the uuid of the next MediaActor item that has
-            // been (or will be) added to this playlist
-            auto next = std::find(
-                final_ordered_uuid_list.begin(), final_ordered_uuid_list.end(), ua.uuid());
-            if (next != final_ordered_uuid_list.end())
-                next++;
-
-            while (next != final_ordered_uuid_list.end()) {
-
-                // has 'next' already been added to this playlist?
-                auto q = std::find(media.begin(), media.end(), *next);
-                if (q != media.end()) {
-                    // yes - we know where to insert the incoming MediaActor
-                    before = *q;
-                    break;
-                }
-                // keep looking
-                next++;
-            }
-
-            // Note we can't use delegate(this, add_media_atom_v, ua, before)
-            // to enact the adding, because it might happen *after* we get
-            // another of these add_media messages which would then mess up the
-            // ordering algorithm
-            // we batch notifying of media if size if greater than 50
-            add_media(ua, before, final_ordered_uuid_list.size() > 50, rp);
-
-            return rp;
-        },
-
-        [=](add_media_atom,
-            UuidActor ua,
-            const utility::Uuid &uuid_before) -> result<UuidActor> {
-            auto rp = make_response_promise<UuidActor>();
-            add_media(ua, uuid_before, false, rp);
-            return rp;
-        },
-
-        [=](add_media_atom,
-            caf::actor actor,
-            const utility::Uuid &uuid_before) -> result<UuidActor> {
-            auto rp = make_response_promise<UuidActor>();
-            // we block other requests, as we don't wat the order beening messed up.
-            mail(uuid_atom_v)
-                .request(actor, infinite)
-                .await(
-                    [=](const utility::Uuid &uuid) mutable {
-                        // hmm this is going to knacker ordering..
-                        mail(add_media_atom_v, UuidActor(uuid, actor), uuid_before)
-                            .request(actor_cast<caf::actor>(this), infinite)
-                            .then(
-                                [=](const utility::UuidActor &ua) mutable { rp.deliver(ua); },
-                                [=](error &err) mutable { rp.deliver(std::move(err)); });
-                    },
-                    [=](error &err) mutable { rp.deliver(std::move(err)); });
-
-            return rp;
-        },
-
-        [=](add_media_atom,
+        [=](playlist::add_media_atom,
             const caf::uri &path,
             const bool recursive,
-            const utility::FrameRate &rate,
-            const utility::Uuid &uuid_before) -> result<std::vector<UuidActor>> {
-            auto rp = make_response_promise<std::vector<UuidActor>>();
-
-            mail(utility::event_atom_v, loading_media_atom_v, true).send(ContainerActor::event_group());
+            const Uuid &uuid_before,
+            const FrameRate &default_media_rate,
+            caf::actor container_to_add_to
+            ) -> result<UuidActorVector> {
+            auto rp = make_response_promise<UuidActorVector>();
 
             if (path.scheme() == "file" or path.scheme().find("http") == 0 or path.scheme().find("xstudio") == 0) {
                 spawn(
                     blocking_loader,
                     rp,
-                    UuidActor(ContainerActor::uuid(), actor_cast<caf::actor>(this)),
+                    container_to_add_to,
                     path,
                     recursive,
-                    rate,
-                    auto_gather_sources_,
-                    actor_cast<caf::actor>(session_),
+                    default_media_rate,
                     uuid_before);
 
             } else {
@@ -272,114 +329,105 @@ caf::behavior MediaLoaderActor::make_behavior() {
                 spawn(
                     blocking_loader_other,
                     rp,
-                    UuidActor(ContainerActor::uuid(), actor_cast<caf::actor>(this)),
+                    container_to_add_to,
                     path,
-                    rate,
-                    auto_gather_sources_,
-                    actor_cast<caf::actor>(session_),
+                    default_media_rate,
                     pm,
                     uuid_before);
             }
 
             return rp;
-        },
-        [=](add_media_atom,
-            const std::vector<UuidActor> &ma,
-            const utility::Uuid &uuid_before) -> result<bool> {
-            // before we can add media actors, we have to make sure the detail has been acquired
-            // so that the duration of the media is known. This is because the playhead will
-            // update and build a timeline as soon as the playlist notifies of change, so the
-            // duration and frame rate must be known up-front
-            auto rp           = make_response_promise<bool>();
-            std::vector<UuidActor> media_actors;
-            for (const auto &media : ma) {
-                if (!MediaContainerActor::contains_media(media.uuid())) {
-                    media_actors.push_back(media);
-                }
-            }
-            if (media_actors.empty()) {
-                rp.deliver(true);
-                return rp;
-            }
-            auto source_count = std::make_shared<int>();
-            (*source_count)   = media_actors.size();
-
-            // add to lis first, then lazy update..
-
-            for (auto i : media_actors) {
-                MediaContainerActor::insert_media(i, uuid_before);
-                link_to(i.actor());
-                join_event_group(this, i.actor());
-            }
-
-
-            // async caf system means we reverse iterate through our list and use 'await' so
-            // that we are guaranteed to add them (in the innermost request response) in the
-            // correct order
-            for (auto i : media_actors) {
-                mail(media::acquire_media_detail_atom_v, Playlist::media_rate())
-                    .request(i.actor(), infinite)
-                    .then(
-
-                        [=](const bool) mutable {
-                            mail(media_hook::get_media_hook_atom_v)
-                                .request(i.actor(), infinite)
-                                .then(
-                                    [=](bool) mutable {
-                                        (*source_count)--;
-                                        if (!(*source_count)) {
-                                            // we're done!
-                                            // send_content_changed_event();
-                                            if (is_in_viewer_)
-                                                open_media_reader(media_actors[0].actor());
-                                            rp.deliver(true);
-
-                                            delayed_add_media_.insert(
-                                                delayed_add_media_.end(),
-                                                media_actors.begin(),
-                                                media_actors.end());
-
-                                            mail(
-                                                playlist::add_media_atom_v,
-                                                utility::event_atom_v)
-                                                .delay(MEDIA_NOTIFY_DELAY_FAST)
-                                                .send(this);
-
-                                            // mail(//     utility::event_atom_v,
-                                            //     add_media_atom_v,
-                                            //     media_actors).send(// ContainerActor::event_group());
-                                            // mail(//     utility::event_atom_v,
-                                            //     add_media_atom_v,
-                                            //     media_actors).send(// playlist_broadcast_);
-                                        }
-                                    },
-                                    [=](error &err) mutable {
-                                        log_caf_error(err);
-                                        (*source_count)--;
-                                        if (!(*source_count)) {
-                                            // we're done!
-                                            // send_content_changed_event();
-                                            if (is_in_viewer_)
-                                                open_media_reader(media_actors[0].actor());
-                                            rp.deliver(true);
-                                        }
-                                    });
-                        },
-                        [=](error &err) mutable {
-                            log_caf_error(err);
-                            (*source_count)--;
-                            if (!(*source_count)) {
-                                // we're done!
-                                // send_content_changed_event();
-                                if (is_in_viewer_)
-                                    open_media_reader(media_actors[0].actor());
-                                rp.deliver(true);
-                            }
-                            // rp.deliver(std::move(err));
-                        });
-            }
-            return rp;
         }
 
     };
 }
+
+void MediaLoaderActor::recursive_add_media_with_subsets(
+    caf::typed_response_promise<UuidActorVector> rp,
+    const caf::uri &path,
+    const Uuid &uuid_before,
+    const FrameRate &default_media_rate,
+    caf::actor playlist_to_add_to) {
+
+    // 'path' should be a directory. Media directly within the directory
+    // will be added to this playlsit only.
+    // Any subdirectories in path will create a named subset, and the media
+    // within that subdirectory will be added to this subset
+
+    auto result = std::make_shared<UuidActorVector>();
+    utility::set_actor_ui_role_data(playlist_to_add_to, session::busyRole, true);
+
+    // First add media items that are directly inside 'path'
+    mail(
+        playlist::add_media_atom_v,
+        path,
+        false, // not recursive
+        uuid_before,
+        default_media_rate,
+        playlist_to_add_to)
+        .request(as_actor(), infinite)
+        .then(
+            [=](const UuidActorVector &media) mutable {
+                result->insert(result->end(), media.begin(), media.end());
+
+                // find child folders
+                std::vector<caf::uri> subfolders = uri_subfolders(path);
+                auto auto_responder = AutoResponder<UuidActorVector>(subfolders.size(), rp);
+                auto_responder.set_callback([=](UuidActorVector &result) mutable {
+                    utility::set_actor_ui_role_data(playlist_to_add_to, session::busyRole, false);
+                });
+
+                for (auto subfolder : subfolders) {
+
+                    // now add the media from the subfolders
+                    mail(
+                        playlist::add_media_atom_v,
+                        subfolder,
+                        true, // recursive yes!
+                        uuid_before,
+                        default_media_rate,
+                        playlist_to_add_to)
+                        .request(as_actor(), infinite)
+                        .then(
+                            [=](const UuidActorVector &media) mutable {
+                                result->insert(result->end(), media.begin(), media.end());
+                                if (media.size()) {
+
+                                    // make the subset and add the media into that.
+                                    fs::path p(uri_to_posix_path(subfolder));
+                                    const auto subset_name = std::string(p.filename().string());
+                                    mail(
+                                        playlist::create_session_object_atom_v,
+                                        "Subset",
+                                        subset_name,
+                                        Uuid())
+                                        .request(playlist_to_add_to, infinite)
+                                        .then(
+                                            [=](UuidActor subset) mutable {
+                                                mail(playlist::add_media_atom_v, media, Uuid())
+                                                    .request(subset, infinite)
+                                                    .then(
+                                                        [=](bool) mutable { auto_responder.decrement(); },
+                                                        [=](caf::error &err) mutable {
+                                                            log_caf_error(err);
+                                                            auto_responder.decrement(err);
+                                                        });
+                                            },
+                                            [=](caf::error &err) mutable {
+                                                log_caf_error(err);
+                                                auto_responder.decrement();
+                                            });
+                                } else {
+                                    auto_responder.decrement();
+                                }
+                            },
+                            [=](caf::error &err) mutable {
+                                log_caf_error(err);
+                                auto_responder.decrement();
+                            });
+                }
+            },
+            [=](caf::error &err) mutable { rp.deliver(err); });
+
+}
+

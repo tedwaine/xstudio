@@ -6,7 +6,6 @@
 
 #include "xstudio/plugin_manager/plugin_manager.hpp"
 #include "xstudio/media/media_actor.hpp"
-#include "xstudio/playlist/playlist.hpp"
 #include "xstudio/utility/serialise_headers.hpp"
 
 #include "xstudio/utility/helpers.hpp"

@@ -20,10 +20,23 @@ namespace xstudio::media {
 class MediaLoaderActor : public caf::event_based_actor {
   public:
 
-    MediaLoaderActor(caf::actor_config &cfg) : caf::event_based_actor(cfg) {}
-    ~MediaLoaderActor() override;
+    MediaLoaderActor(caf::actor_config &cfg);
+    ~MediaLoaderActor() override = default;
 
     caf::behavior make_behavior() override;
+
+    void on_exit() override;
+
+  private:
+
+    caf::actor as_actor() { return caf::actor_cast<caf::actor>(this); }
+
+    void recursive_add_media_with_subsets(
+        caf::typed_response_promise<utility::UuidActorVector> rp,
+        const caf::uri &path,
+        const utility::Uuid &uuid_before,
+        const utility::FrameRate &default_media_rate,
+        caf::actor playlist_to_add_to);
 
 };
 

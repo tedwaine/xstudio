@@ -119,7 +119,6 @@ void py_config::add_atoms() {
     ADD_ATOM(xstudio::playlist, get_next_media_atom);
     ADD_ATOM(xstudio::playlist, get_playhead_atom);
     ADD_ATOM(xstudio::playlist, insert_container_atom);
-    ADD_ATOM(xstudio::playlist, loading_media_atom);
     ADD_ATOM(xstudio::playlist, media_content_changed_atom);
     ADD_ATOM(xstudio::playlist, move_container_atom);
     ADD_ATOM(xstudio::playlist, move_container_to_atom);

@@ -54,7 +54,7 @@ const std::string pc_audio_output_registry{"PC_AUDIO_OUTPUT"};
 const std::string viewport_layouts_manager{"GLOBALVIEWPORT_LAYOUTS_MGR"};
 const std::string sync_registry{"SYNC"};
 const std::string mask_renderer_registry{"MASK_RENDERER"};
-
+const std::string media_loader_registry{"MEDIA_LOADER"};
 
 namespace bookmark {
     class AnnotationBase;
@@ -82,7 +82,7 @@ namespace utility {
     class Notification;
     class Timecode;
     class UuidActor;
-
+    typedef std::vector<UuidActor> UuidActorVector;
     struct absolute_receive_timeout;
     struct ContainerDetail;
 
@@ -673,7 +673,6 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_session_atoms, FIRST_CUSTOM_ID + (200 * 4))
     CAF_ADD_ATOM(xstudio_session_atoms, xstudio::playlist, get_next_media_atom)
     CAF_ADD_ATOM(xstudio_session_atoms, xstudio::playlist, get_playhead_atom)
     CAF_ADD_ATOM(xstudio_session_atoms, xstudio::playlist, insert_container_atom)
-    CAF_ADD_ATOM(xstudio_session_atoms, xstudio::playlist, loading_media_atom)
     CAF_ADD_ATOM(xstudio_session_atoms, xstudio::playlist, media_content_changed_atom)
     CAF_ADD_ATOM(xstudio_session_atoms, xstudio::playlist, move_container_atom)
     CAF_ADD_ATOM(xstudio_session_atoms, xstudio::playlist, move_container_to_atom)

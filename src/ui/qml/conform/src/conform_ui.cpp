@@ -650,7 +650,7 @@ QFuture<QList<QUuid>> ConformEngineUI::conformToNewSequenceFuture(
                     std::optional<std::tuple<std::string, caf::uri, utility::JsonStore>>>>(
                     *sys, conform_manager, conform::conform_atom_v, media);
 
-                auto seq_to_media = std::map<caf::uri, std::vector<UuidActor>>();
+                auto seq_to_media = std::map<caf::uri, UuidActorVector>();
                 auto seq_to_name  = std::map<caf::uri, std::string>();
                 auto seq_to_meta  = std::map<caf::uri, utility::JsonStore>();
                 auto count        = 0;
@@ -660,7 +660,7 @@ QFuture<QList<QUuid>> ConformEngineUI::conformToNewSequenceFuture(
                     if (i) {
                         const auto &[name, uri, meta] = *i;
                         if (not seq_to_media.count(uri))
-                            seq_to_media[uri] = std::vector<UuidActor>();
+                            seq_to_media[uri] = UuidActorVector();
 
                         seq_to_media[uri].push_back(media[count]);
                         seq_to_name[uri] = name;

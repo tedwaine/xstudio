@@ -4,8 +4,6 @@
 
 #include "xstudio/atoms.hpp"
 #include "xstudio/embedded_python/embedded_python_actor.hpp"
-#include "xstudio/playlist/playlist.hpp"
-
 
 #include "xstudio/utility/serialise_headers.hpp"
 
@@ -174,8 +172,8 @@ XSTUDIO = TestConnection()
 // 	binary_serializer::container_type buf;
 // 	binary_serializer bs{f.system, buf};
 
-// 	std::vector<UuidActor> dt1{};
-// 	std::vector<UuidActor> dt2{};
+// 	UuidActorVector dt1{};
+// 	UuidActorVector dt2{};
 
 // 	auto e = bs.apply(dt1);
 // 	EXPECT_FALSE(e) << "unable to serialize" << to_string(e) << std::endl;

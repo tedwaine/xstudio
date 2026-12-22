@@ -465,9 +465,13 @@ caf::message_handler XStudioActor::private_message_handler() {
             return full_tree_state_.deep_copy();
 
         },
-        [=](caf::message &msg) {
-            std::cerr << "Received unknown message: " << get_name(full_tree_state_) << " " << to_string(msg) << std::endl;
+        [=](caf::message &msg) -> caf::result<caf::message> {
+            return final_delegate_message_handler(msg);
         }
     };
 }
     
+caf::result<caf::message> XStudioActor::final_delegate_message_handler(caf::message &msg) {
+    spdlog::warn("Unexpected message received by {} : {}", get_name(full_tree_state_), to_string(msg));
+    return caf::make_error(caf::sec::unexpected_message);
+}

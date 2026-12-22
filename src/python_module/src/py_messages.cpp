@@ -11,7 +11,6 @@
 
 #include "xstudio/global_store/global_store.hpp"
 #include "xstudio/playhead/playhead.hpp"
-#include "xstudio/playlist/playlist.hpp"
 #include "xstudio/ui/mouse.hpp"
 #include "xstudio/ui/mouse.hpp"
 #include "xstudio/ui/viewport/mask.hpp"

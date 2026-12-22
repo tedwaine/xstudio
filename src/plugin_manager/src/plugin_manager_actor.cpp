@@ -132,7 +132,7 @@ PluginManagerActor::PluginManagerActor(caf::actor_config &cfg) : caf::event_base
                 uuid_before,
                 wait)
                 .then(
-                    [=](const std::vector<UuidActor> results) mutable {
+                    [=](const UuidActorVector results) mutable {
                         for (const auto &i : results) {
                             if (i)
                                 return rp.deliver(i);
