@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-License-Identifier: Apache-2.0
-from xstudio.core import Uuid, actor, item_atom, enable_atom, item_prop_atom, item_lock_atom, JsonStore
-from xstudio.core import active_range_atom, available_range_atom, item_name_atom, item_flag_atom, trimmed_range_atom
+from xstudio.core import Uuid, actor, enable_atom, JsonStore
+from xstudio.timeline_core import item_atom, item_prop_atom, item_lock_atom
+from xstudio.timeline_core import active_range_atom, available_range_atom, item_name_atom, item_flag_atom, trimmed_range_atom
 from xstudio.api.session.container import Container
 
 import json

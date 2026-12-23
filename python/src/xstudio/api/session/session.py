@@ -5,7 +5,8 @@ from xstudio.core import create_divider_atom, media_rate_atom
 from xstudio.core import reflag_container_atom, copy_container_to_atom
 from xstudio.core import get_bookmark_atom, save_atom, active_media_container_atom, name_atom
 from xstudio.core import viewport_active_media_container_atom, duplicate_container_atom
-from xstudio.core import URI, Uuid, VectorUuid, item_selection_atom, type_atom
+from xstudio.core import URI, Uuid, VectorUuid, type_atom
+from xstudio.timeline_core import item_selection_atom
 from xstudio.core import render_to_video_atom, get_event_group_atom, event_atom
 
 from xstudio.api.session.container import Container

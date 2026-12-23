@@ -2,7 +2,7 @@
 from xstudio.api.session.playlist.timeline.item import Item
 from xstudio.api.session.media.media import Media
 from xstudio.core import get_media_atom
-from xstudio.core import link_media_atom
+from xstudio.timeline_core import link_media_atom
 from xstudio.core import Uuid
 from xstudio.core import actor
 

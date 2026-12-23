@@ -36,7 +36,6 @@ using namespace xstudio::plugin_manager;
 using namespace xstudio::session;
 using namespace xstudio::shotgun_client;
 using namespace xstudio::thumbnail;
-using namespace xstudio::timeline;
 using namespace xstudio::ui::keypress_monitor;
 using namespace xstudio::ui::model_data;
 using namespace xstudio::ui::qml;
@@ -62,34 +61,6 @@ void py_config::add_atoms() {
     ADD_ATOM(xstudio::media_hook, get_clip_hook_atom);
     ADD_ATOM(xstudio::media_hook, gather_media_sources_atom);
     ADD_ATOM(xstudio::media_metadata, get_metadata_atom);
-
-
-    ADD_ATOM(xstudio::timeline, active_range_atom);
-    ADD_ATOM(xstudio::timeline, available_range_atom);
-    ADD_ATOM(xstudio::timeline, bake_atom);
-    ADD_ATOM(xstudio::timeline, duration_atom);
-    ADD_ATOM(xstudio::timeline, erase_item_at_frame_atom);
-    ADD_ATOM(xstudio::timeline, erase_item_atom);
-    ADD_ATOM(xstudio::timeline, insert_item_at_frame_atom);
-    ADD_ATOM(xstudio::timeline, insert_item_atom);
-    ADD_ATOM(xstudio::timeline, item_atom);
-    ADD_ATOM(xstudio::timeline, item_name_atom);
-    ADD_ATOM(xstudio::timeline, item_lock_atom);
-    ADD_ATOM(xstudio::timeline, item_flag_atom);
-    ADD_ATOM(xstudio::timeline, item_marker_atom);
-    ADD_ATOM(xstudio::timeline, item_prop_atom);
-    ADD_ATOM(xstudio::timeline, focus_atom);
-    ADD_ATOM(xstudio::timeline, move_item_atom);
-    ADD_ATOM(xstudio::timeline, move_item_at_frame_atom);
-    ADD_ATOM(xstudio::timeline, remove_item_at_frame_atom);
-    ADD_ATOM(xstudio::timeline, remove_item_atom);
-    ADD_ATOM(xstudio::timeline, split_item_atom);
-    ADD_ATOM(xstudio::timeline, split_item_at_frame_atom);
-    ADD_ATOM(xstudio::timeline, trimmed_range_atom);
-    ADD_ATOM(xstudio::timeline, item_selection_atom);
-    ADD_ATOM(xstudio::timeline, item_type_atom);
-    ADD_ATOM(xstudio::timeline, audio_mode_atom);
-    ADD_ATOM(xstudio::timeline, link_media_atom);
 
     ADD_ATOM(xstudio::thumbnail, cache_path_atom);
     ADD_ATOM(xstudio::thumbnail, cache_stats_atom);

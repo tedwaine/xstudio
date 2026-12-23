@@ -3,9 +3,9 @@
 #include "xstudio/media/media.hpp"
 #include "xstudio/session/session_actor.hpp"
 #include "xstudio/timeline/item.hpp"
-#include "xstudio/ui/qml/caf_response_ui.hpp"
+#include "caf_response_ui.hpp"
 #include "xstudio/ui/qml/job_control_ui.hpp"
-#include "xstudio/ui/qml/session_model_ui.hpp"
+#include "session_model_ui.hpp"
 #include "xstudio/ui/qml/new_session_model_ui.hpp"
 
 CAF_PUSH_WARNINGS
@@ -1059,6 +1059,71 @@ nlohmann::json SessionModel::createEntry(const nlohmann::json &update) {
     return result;
 }
 
+
+nlohmann::json SessionModel::createTimelineNode(
+    const utility::ContainerDetail &detail,
+    const caf::actor &timeline_actor,
+    caf::actor_system &sys) {
+
+    // This builds the same node as PlaylistActor::container_model_json does for a Timeline
+    // that is a child of a Playlist, so that the indexes of the child nodes are the same
+    // whether or not the model is rooted at a Playlist: 0=Media List, 1=PlayheadSelection,
+    // 2=TimelineItem (the timeline content), 3=Playhead
+    const auto actor = actorToString(sys, timeline_actor);
+
+    auto result = createEntry(R"({
+        "type": "Timeline",
+        "name": null,
+        "flag": null,
+        "flag_text": null,
+        "actor_uuid": null,
+        "container_uuid": null,
+        "group_actor": null,
+        "actor": null,
+        "busy": false,
+        "media_count": 0,
+        "error_count": 0,
+        "audio_mode": null,
+        "notification": null,
+        "children": []})"_json);
+
+    result["name"]           = detail.name_;
+    result["flag"]           = detail.flag_;
+    result["actor_uuid"]     = detail.uuid_;
+    result["container_uuid"] = detail.uuid_;
+    result["actor"]          = actor;
+    result["group_actor"]    = actorToString(sys, detail.group_);
+
+    auto media_list = createEntry(R"({"type": "Media List", "actor_owner": null})"_json);
+    media_list["actor_owner"] = actor;
+    result["children"].push_back(media_list);
+
+    auto selection = createEntry(R"({
+        "type": "PlayheadSelection",
+        "playhead_selection": null,
+        "name": null,
+        "actor_owner": null,
+        "actor_uuid": null,
+        "actor": null,
+        "group_actor": null})"_json);
+    selection["actor_owner"] = actor;
+    result["children"].push_back(selection);
+
+    auto timeline_item = createEntry(R"({"type": "TimelineItem", "name": null, "actor_owner": null})"_json);
+    timeline_item["actor_owner"] = actor;
+    result["children"].push_back(timeline_item);
+
+    auto playhead = createEntry(R"({
+        "type": "Playhead",
+        "actor": null,
+        "actor_owner": null,
+        "actor_uuid": null})"_json);
+    playhead["actor_owner"] = actor;
+    playhead.erase("children");
+    result["children"].push_back(playhead);
+
+    return result;
+}
 
 void SessionModel::moveSelectionByIndex(const QModelIndex &index, const int offset) {
     try {

@@ -8,7 +8,6 @@
 #include "xstudio/utility/string_helpers.hpp"
 #include "xstudio/utility/logging.hpp"
 #include "xstudio/ui/qml/helper_ui.hpp"
-#include "xstudio/ui/qml/session_model_ui.hpp"
 #include "xstudio/global_store/global_store.hpp"
 
 

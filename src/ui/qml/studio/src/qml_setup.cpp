@@ -1,5 +1,4 @@
 #include "xstudio/ui/mouse.hpp"
-#include "xstudio/ui/qml/conform_ui.hpp"             //NOLINT
 #include "xstudio/ui/qml/embedded_python_ui.hpp"     //NOLINT
 #include "xstudio/ui/qml/global_store_model_ui.hpp"  //NOLINT
 #include "xstudio/ui/qml/helper_ui.hpp"              //NOLINT
@@ -8,7 +7,6 @@
 #include "xstudio/ui/qml/model_data_ui.hpp"          //NOLINT
 #include "xstudio/ui/qml/module_data_ui.hpp"         //NOLINT
 #include "xstudio/ui/qml/qml_viewport.hpp"           //NOLINT
-#include "xstudio/ui/qml/session_model_ui.hpp"       //NOLINT
 #include "xstudio/ui/qml/new_session_model_ui.hpp"   //NOLINT
 #include "xstudio/ui/qml/shotgun_provider_ui.hpp"
 #include "xstudio/ui/qml/studio_ui.hpp" //NOLINT

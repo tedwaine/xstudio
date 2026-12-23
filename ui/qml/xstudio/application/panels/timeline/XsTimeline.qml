@@ -239,7 +239,6 @@ Rectangle {
             updateLoop()
 
             let selectedItems = timelineSelection.selectedIndexes
-            sessionData.currentTimelineSelection = timelineSelection.selectedIndexes
             theSessionData.setTimelineSelection(timelineIndex, selectedItems)
 
             // build list of media.
@@ -264,6 +263,8 @@ Rectangle {
 
     property var tlIndexWatcher: timelineIndex
     onTlIndexWatcherChanged: initTimeline(true)
+    // the timeline model may already have its content when we are created
+    Component.onCompleted: initTimeline(true)
 
     function initTimeline(retry) {
         if (!timelineIndex.valid) {
@@ -1021,7 +1022,7 @@ Rectangle {
         name: "Timeline Redo"
         description: "Re-does the last undone edit in the timeline"
         onActivated: {
-            redo(viewportCurrentMediaContainerIndex);
+            redo(theSessionData.timelineIndex);
         }
         componentName: "Timeline"
     }
@@ -1054,7 +1055,7 @@ Rectangle {
         name: "Timeline Undo"
         description: "Jumps to the end frame"
         onActivated: {
-            undo(viewportCurrentMediaContainerIndex);
+            undo(theSessionData.timelineIndex);
         }
         componentName: "Timeline"
     }
@@ -1765,10 +1766,9 @@ Rectangle {
                     // double clicked on
 
                     // make sure we're looking at the right thing.
-                    let idx = timelineModel.rootIndex.parent
-                    let uuid = idx.model.get(idx, "uuidRole")
-                    the_session.values.viewedContainerRole = uuid
-                    the_session.values.inspectedContainerRole = uuid
+                    let timelineActor = theSessionData.timelineActorAddr
+                    the_session.values.viewedContainerRole = timelineActor
+                    the_session.values.inspectedContainerRole = timelineActor
 
                     callbackTimer.setTimeout(function() { return function() {
                         // we 'un-pin' the timeline playhead so that instead of using

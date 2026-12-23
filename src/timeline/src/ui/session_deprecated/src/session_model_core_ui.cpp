@@ -3,8 +3,8 @@
 #include "xstudio/session/session_actor.hpp"
 #include "xstudio/media/media.hpp"
 #include "xstudio/ui/qml/job_control_ui.hpp"
-#include "xstudio/ui/qml/session_model_ui.hpp"
-#include "xstudio/ui/qml/caf_response_ui.hpp"
+#include "session_model_ui.hpp"
+#include "caf_response_ui.hpp"
 
 CAF_PUSH_WARNINGS
 #include <QThreadPool>

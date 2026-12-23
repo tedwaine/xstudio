@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-from xstudio.core import overflow_mode_atom, duration_atom
+from xstudio.core import overflow_mode_atom
+from xstudio.timeline_core import duration_atom
 from xstudio.core import source_offset_frames_atom, source_atom
 
 from xstudio.api.auxiliary.helpers import get_uuid, get_type

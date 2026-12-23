@@ -10,8 +10,8 @@ SET(LINK_DEPS
 )
 
 SET(EXTRAMOC
-	"${ROOT_DIR}/include/xstudio/ui/qml/session_model_ui.hpp"
-	"${ROOT_DIR}/include/xstudio/ui/qml/caf_response_ui.hpp"
+	"session_model_ui.hpp"
+	"caf_response_ui.hpp"
 )
 
 create_qml_component(session ${XSTUDIO_GLOBAL_VERSION} "${LINK_DEPS}" "${EXTRAMOC}")

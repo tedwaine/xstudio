@@ -22,7 +22,6 @@ CAF_POP_WARNINGS
 #include "xstudio/global_store/global_store.hpp"
 #include "xstudio/plugin_manager/plugin_manager.hpp"
 #include "xstudio/thumbnail/thumbnail.hpp"
-#include "xstudio/timeline/item.hpp"
 #include "xstudio/utility/caf_helpers.hpp"
 #include "xstudio/utility/container.hpp"
 #include "xstudio/utility/helpers.hpp"
@@ -560,58 +559,6 @@ void register_uuid_actor_vector_class(py::module &m, const std::string &name) {
             py::keep_alive<0, 1>());
 }
 
-void register_item_class(py::module &m, const std::string &name) {
-    // auto str_impl = [](const timeline::Item &x) { return to_string(x); };
-    py::class_<timeline::Item>(m, name.c_str())
-        .def(py::init<>())
-        .def("uuid", &timeline::Item::uuid)
-        .def("item_type", &timeline::Item::item_type)
-        .def("actor_addr", &timeline::Item::actor_addr)
-        .def("actor", &timeline::Item::actor)
-        .def("uuid_actor", &timeline::Item::uuid_actor)
-        .def("enabled", &timeline::Item::enabled)
-        .def("transparent", &timeline::Item::transparent)
-        .def("rate", &timeline::Item::rate)
-        .def("name", &timeline::Item::name)
-        .def("flag", &timeline::Item::flag)
-        .def("prop", &timeline::Item::prop)
-        .def("locked", &timeline::Item::locked)
-
-        .def("active_range", &timeline::Item::active_range)
-        .def("active_duration", &timeline::Item::active_duration)
-        .def("active_start", &timeline::Item::active_start)
-
-        .def("available_range", &timeline::Item::available_range)
-        .def("available_duration", &timeline::Item::available_duration)
-        .def("available_start", &timeline::Item::available_start)
-
-        .def("trimmed_range", &timeline::Item::trimmed_range)
-        .def("trimmed_duration", &timeline::Item::trimmed_duration)
-        .def("trimmed_start", &timeline::Item::trimmed_start)
-        .def(
-            "frame_at_index",
-            [](timeline::Item &v, const int frame) { return v.frame_at_index(frame); })
-        .def("range_at_index", &timeline::Item::range_at_index)
-        .def(
-            "item_at_frame",
-            [](timeline::Item &v, const int frame) {
-                auto tmp = v.item_at_frame(frame);
-                if (tmp)
-                    return std::optional<timeline::Item>(*(tmp->first));
-                return std::optional<timeline::Item>();
-            })
-        .def(
-            "resolve_time",
-            &timeline::Item::resolve_time,
-            py::arg("time")            = utility::FrameRate(),
-            py::arg("media_type")      = media::MediaType::MT_IMAGE,
-            py::arg("focus")           = utility::UuidSet(),
-            py::arg("must_have_focus") = false)
-
-        .def("children", py::overload_cast<>(&timeline::Item::children), "Get children")
-        .def("__len__", [](timeline::Item &v) { return v.size(); });
-    // .def("__str__", str_impl);
-}
 
 void register_frame_range_class(py::module &m, const std::string &name) {
     py::class_<utility::FrameRange>(m, name.c_str())

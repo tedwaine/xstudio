@@ -6,9 +6,9 @@
 #include "xstudio/session/session_actor.hpp"
 #include "xstudio/timeline/clip_actor.hpp"
 #include "xstudio/timeline/timeline.hpp"
-#include "xstudio/ui/qml/caf_response_ui.hpp"
+#include "caf_response_ui.hpp"
 #include "xstudio/ui/qml/job_control_ui.hpp"
-#include "xstudio/ui/qml/session_model_ui.hpp"
+#include "session_model_ui.hpp"
 #include "xstudio/utility/notification_handler.hpp"
 
 CAF_PUSH_WARNINGS
@@ -518,6 +518,70 @@ void SessionModel::setSessionActorAddr(const QString &addr) {
                 }
             }
         }
+    } catch (const std::exception &err) {
+        spdlog::warn("{} {}", __PRETTY_FUNCTION__, err.what());
+    }
+}
+
+QPersistentModelIndex SessionModel::timelineIndex() const {
+    if (timeline_actor_addr_.isEmpty() or rowCount() == 0)
+        return QPersistentModelIndex();
+    return QPersistentModelIndex(index(0, 0));
+}
+
+QPersistentModelIndex SessionModel::timelineItemIndex() const {
+    const auto tindex = timelineIndex();
+    if (!tindex.isValid())
+        return QPersistentModelIndex();
+    return QPersistentModelIndex(index(2, 0, tindex));
+}
+
+void SessionModel::setTimelineActorAddr(const QString &addr) {
+
+    if (addr == timeline_actor_addr_)
+        return;
+
+    try {
+
+        timeline_actor_addr_ = addr;
+        timeline_actor_      = actorFromQString(system(), addr);
+
+        // the model is rooted on the timeline and is not connected to a session
+        session_actor_      = caf::actor();
+        session_actor_addr_ = QString();
+
+        id_uuid_lookup_.clear();
+        uuid_lookup_.clear();
+        string_lookup_.clear();
+        timeline_lookup_.clear();
+
+        auto data = R"({"children":[]})"_json;
+
+        if (timeline_actor_) {
+            scoped_actor sys{system()};
+            auto detail = request_receive<ContainerDetail>(
+                *sys, timeline_actor_, utility::detail_atom_v);
+            data["children"].push_back(createTimelineNode(detail, timeline_actor_, system()));
+        }
+
+        setModelData(data);
+        emit timelineActorAddrChanged();
+        emit timelineIndexChanged();
+
+        if (timeline_actor_) {
+
+            const auto tindex = index(0, 0);
+            const auto tree   = indexToTree(tindex);
+            add_lookup(*tree, tindex);
+
+            // joins the event group of the timeline, and requests the content of the
+            // Media List and PlayheadSelection nodes
+            forcePopulate(*tree);
+
+            // request the timeline content (stack, tracks, clips...)
+            fetchMore(index(2, 0, tindex));
+        }
+
     } catch (const std::exception &err) {
         spdlog::warn("{} {}", __PRETTY_FUNCTION__, err.what());
     }

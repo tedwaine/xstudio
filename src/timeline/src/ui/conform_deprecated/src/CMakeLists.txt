@@ -8,7 +8,7 @@ SET(LINK_DEPS
 )
 
 SET(EXTRAMOC
-	"${ROOT_DIR}/include/xstudio/ui/qml/conform_ui.hpp"
+	"conform_ui.hpp"
 )
 
 create_qml_component(conform ${XSTUDIO_GLOBAL_VERSION} "${LINK_DEPS}" "${EXTRAMOC}")

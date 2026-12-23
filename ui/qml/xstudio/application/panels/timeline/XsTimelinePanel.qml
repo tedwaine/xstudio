@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import xstudio.qml.helpers 1.0
 import xstudio.qml.models 1.0
 import xstudio.qml.viewport 1.0
+import xstudio.qml.session 1.0
 
 import xStudio 1.0
 
@@ -41,6 +42,23 @@ XsGradientRectangle {
     //#TODO: test
     property bool showIcons: false
 
+    // The actor of the timeline that is shown in this panel
+    property string timelineActorAddr: ""
+
+    /* This model gives access to the content of the timeline (the stack, tracks, clips
+    and gaps) as well as its media list and playhead selection. It is connected directly to
+    the timeline actor and is not connected to the rest of the session. It is the
+    'theSessionData' that the timeline UI items are written against. */
+    XsSessionModel {
+        id: timelineSessionModel
+        timelineActorAddr: panel.timelineActorAddr
+    }
+    property alias theSessionData: timelineSessionModel
+
+    // index of the timeline content (the stack) in theSessionData. The index of the
+    // timeline itself is its parent.
+    property var timelineIndex: timelineSessionModel.timelineItemIndex
+
     property alias theTimeline: theTimeline
     property alias timelineProperties: timelineProperties
 
@@ -58,19 +76,14 @@ XsGradientRectangle {
         propertyNames: ["hideMarkers", "verticalScale", "timeMode"]
     }
 
-    /* This gives us direct access to the properties of the current (active)
-    playlist - for example theSessionData.viewedMediaSetProperties.values.nameRole gives us
-    the playlist name */
+    /* This gives us direct access to the properties of the timeline - for example
+    timelineProperties.values.nameRole gives us the timeline name */
     XsModelPropertyMap {
         id: timelineProperties
         index: timelineIndex.parent
     }
 
-    XsModelPropertyMap {
-        id: parentPlaylistProperties
-        index: timelineIndex.parent.parent.parent
-    }
-    property var timelineName: timelineProperties.values.nameRole ? parentPlaylistProperties.values.nameRole + " / " + timelineProperties.values.nameRole : ""
+    property var timelineName: timelineProperties.values.nameRole ? timelineProperties.values.nameRole : ""
 
     XsModelPropertyMap {
         id: currentClipProperties
@@ -94,7 +107,7 @@ XsGradientRectangle {
     function updateCurrentClipDetail() {
         if(currentClipProperties.index && currentClipProperties.index.valid) {
             let model = currentClipProperties.index.model
-            let tindex = model.getPlaylistIndex(currentClipProperties.index)
+            let tindex = model.getTimelineIndex(currentClipProperties.index)
             let mlist = model.index(0, 0, tindex)
             let mediaIndex = model.search(currentClipProperties.values.clipMediaUuidRole, "actorUuidRole", mlist)
             if(model.canFetchMore(mediaIndex)) {
@@ -136,7 +149,7 @@ XsGradientRectangle {
 
         if(currentClipProperties.index && currentClipProperties.index.valid) {
             let model = currentClipProperties.index.model
-            let tindex = model.getPlaylistIndex(currentClipProperties.index)
+            let tindex = model.getTimelineIndex(currentClipProperties.index)
             let mlist = model.index(0, 0, tindex)
             let mediaIndex = model.search(currentClipProperties.values.clipMediaUuidRole, "actorUuidRole", mlist)
             let mediaSourceIndex = model.search(
@@ -248,6 +261,12 @@ XsGradientRectangle {
         }
     }
 
+    // makes the timeline the one that is being viewed in the viewport
+    function viewTimeline() {
+        if (timelineActorAddr)
+            the_session.values.viewedContainerRole = timelineActorAddr
+    }
+
     function updateClipIndex() {
         currentClipIndex = helpers.makePersistent(theSessionData.getTimelineClipIndex(theTimeline.timelineModel.rootIndex, timelinePlayhead.logicalFrame))
     }
@@ -271,9 +290,7 @@ XsGradientRectangle {
         onClicked: {
             if(!isPlayheadActive) {
 
-                if (!multiTimelineMode) {
-                    viewportCurrentMediaContainerIndex = theTimeline.timelineModel.rootIndex.parent
-                }
+                viewTimeline()
 
                 // we ensure the timeline playhead is back in 'pinned' mode. This
                 // means, regardless of the media selection, the playhead source
@@ -357,14 +374,14 @@ XsGradientRectangle {
                     Layout.preferredHeight: parent.height
                     imgSrc: "qrc:/icons/undo.svg"
                     text: "Undo"
-                    onClicked: theTimeline.undo(viewportCurrentMediaContainerIndex)
+                    onClicked: theTimeline.undo(theSessionData.timelineIndex)
                 }
                 XsPrimaryButton{
                     Layout.preferredWidth: btnWidth
                     Layout.preferredHeight: parent.height
                     imgSrc: "qrc:/icons/redo.svg"
                     text: "Redo"
-                    onClicked:  theTimeline.redo(viewportCurrentMediaContainerIndex)
+                    onClicked:  theTimeline.redo(theSessionData.timelineIndex)
                 }
                 XsSearchButton{ id: searchBtn
                     Layout.preferredWidth: isExpanded? btnWidth*6 : btnWidth

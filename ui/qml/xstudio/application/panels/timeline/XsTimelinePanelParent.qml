@@ -16,9 +16,10 @@ Item {
     id: panel
     anchors.fill: parent
 
-    property var viewedTimelineIndex: helpers.qModelIndex()
-    property var timelines: [helpers.qModelIndex()]
-    property bool multiTimelineMode: timelines.length > 1
+    // The actor of the timeline shown in the panel. This is the timeline that is being
+    // viewed or, if something that is not a timeline is being viewed, the last timeline
+    // that was viewed.
+    property string viewedTimelineActor: ""
 
     XsPreference {
         id: __show_clip_handles
@@ -39,106 +40,38 @@ Item {
 
     property alias clipboard: clipboard
 
-    function setTimelines() {
-        // tricky logic implemented here. We only enter multi-timeline compare if
-        // the current viewed container is a timeline, and also if the same container
-        // is selected in the playlist panel, and also if more than one timeline
-        // is selected. Otherwise we fall back to 'normal' mode where a single
-        // timeline is displayed (the current or last viewed timeline)
-        let stw = theSessionData.selectedTimelinesIndeces
-        let newtimelines = [viewedTimelineIndex]
-        let viewedTimlineIsSelected = stw.indexOf(viewportCurrentMediaContainerIndex) != -1
-
-        console.log("Selected timelines:", stw, newtimelines, viewedTimlineIsSelected)
-
-        if (viewedTimlineIsSelected && stw.length > 1) {
-            for (var i = 0; i < stw.length; ++i) {
-                if (stw[i] == viewportCurrentMediaContainerIndex) continue
-                let timelineIndex = helpers.makePersistent(theSessionData.index(2, 0, stw[i]))
-                if (theSessionData.get(stw[i], "typeRole") == "Timeline") {
-                    newtimelines.push(stw[i])
-                }
-            }
-        }
-
-        var changed = newtimelines.length != timelines.length
-        if (!changed) {
-            // js can't compare these arrays. weird.
-            for (var i = 0; i < newtimelines.length; ++i) {
-                if (newtimelines[i] != timelines[i]) {
-                    changed = true
-                    break
-                }
-            }
-        }
-        if (changed) timelines = newtimelines
-        
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 1
         Repeater {
-            model: timelines
+            // Each XsTimelinePanel has its own model of the timeline content. If the timeline
+            // changes we make a new panel (and model) for it.
+            model: [viewedTimelineActor]
             XsTimelinePanel {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                property var timelineIndex: helpers.makePersistent(theSessionData.index(2, 0,timelines[index]))
+                timelineActorAddr: modelData
                 objectName: "XsTimelinePanel"
             }
         }
     }
 
-    /*property var timelineIndex: helpers.qModelIndex()*/
-
-    function viewedMediaSetChanged() {
-
-        if(viewportCurrentMediaContainerIndex.valid && theSessionData.get(viewportCurrentMediaContainerIndex, "typeRole") == "Timeline") {
-
-            viewedTimelineIndex = helpers.makePersistent(viewportCurrentMediaContainerIndex)
+    // The viewed container can be a timeline, or a playlist etc. We only change the timeline
+    // that we show if a timeline is viewed.
+    function updateViewedTimeline() {
+        if (viewedContainerActor && viewedContainer.values.typeRole === "Timeline") {
+            viewedTimelineActor = viewedContainerActor
             forceActiveFocus()
-
-        }
-        setTimelines()
-
-    }
-
-    Component.onCompleted: {
-        viewedMediaSetChanged()
-    }
-
-    Connections {
-      target: theSessionData
-      function onViewportCurrentMediaContainerIndexChanged() {
-        viewedMediaSetChanged()
-      }
-    }
-
-    Connections {
-        target: theSessionData
-        function onSelectedTimelinesIndecesChanged() {
-            setTimelines()
         }
     }
-    
-    /*XsModelProperty {
-        // XsModelProperty is able to 'watch' an index and emits onIndexChanged
-        // when the index goes invalid. We use this to watch whether the active
-        // timeline is deleted - if so we run viewedMediaSetChanged which will
-        // clear our model and index because otherwise Qt crashes as it seems
-        // to hang on to items that have been deleted from the model.
-        id: timelineProperty
-        index: timelineIndex ? timelineIndex : helpers.qModelIndex()
-        role: "propertyRole"
-        onValueChanged: { viewedMediaSetChanged() }
-        onIndexChanged: {
-            if(!index || !index.valid) {
-                // perhaps the timeline we were viewing has been deleted?
-                // This will make sure the timeline UI will get cleared
-                timelineIndex = helpers.qModelIndex()
-            }
-        }
-    }*/
+
+    property var viewedContainerActorWatcher: viewedContainerActor
+    onViewedContainerActorWatcherChanged: updateViewedTimeline()
+
+    property var viewedContainerType: viewedContainer.values.typeRole
+    onViewedContainerTypeChanged: updateViewedTimeline()
+
+    Component.onCompleted: updateViewedTimeline()
 
     // We need to enact some tricky logic here. If a timeline is selected for
     // playing in the viewport, then timelinePlayhead should be connected to 
@@ -146,28 +79,12 @@ Item {
     // If something other than a timeline is selected for playing, but we 
     // already have loaded a timeline into the TimelineUI panel, then 
     // timelinePlayhead should remain connected to the playhead of the timeline.
-    // If we are in multi-timeline compare mode (a timeline is selected for
-    // viewing and there are also other timelines selected in the Playlists panel)
-    // then timelinePlayhead should connect to the special multiTimeline playhead
-    // that is owned by the xSTUDIO Session object.
-    property var multiComparePlayheadID: helpers.QUuidFromUuidString("442f6169-a3b0-465d-850d-03280b224d70")
     property alias timelinePlayhead: timelinePlayhead
     property bool isPlayheadActive: currentPlayhead.playheadActor == timelinePlayhead.playheadActor
-    property var viewedTimelinePlayheadUuid: undefined
-
-    property var timelineActor: undefined
-    property var vca: viewedContainerActor
-    onVcaChanged: {
-        if (viewedContainer.values.typeRole === "Timeline") {
-            timelineActor = viewedContainerActor
-        } else {
-            timelineActor = undefined
-        }
-    }
 
     XsSessionModelNode {
-        id: __timelineModelData    
-        rootActor: timelineActor
+        id: __timelineModelData
+        rootActor: viewedTimelineActor
     }
 
     XsPlayhead {

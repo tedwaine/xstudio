@@ -32,6 +32,22 @@ class SESSION_QML_EXPORT SessionModel : public caf::mixin::actor_object<JSONTree
         QString sessionActorAddr READ sessionActorAddr WRITE setSessionActorAddr NOTIFY
             sessionActorAddrChanged)
 
+    /* The SessionModel can be rooted on a single TimelineActor, in which case it
+    has no connection to the wider Session/Playlist hierarchy. The model then has
+    a single top-level 'Timeline' node, and this is what the Timeline UI uses. */
+    Q_PROPERTY(
+        QString timelineActorAddr READ timelineActorAddr WRITE setTimelineActorAddr NOTIFY
+            timelineActorAddrChanged)
+
+    // index of the 'Timeline' node (the root of the model when rooted on a timeline)
+    Q_PROPERTY(QPersistentModelIndex timelineIndex READ timelineIndex NOTIFY timelineIndexChanged)
+
+    // index of the child of the 'Timeline' node that holds the timeline content (stack,
+    // tracks, clips) - this is the index to use as the root of the timeline view
+    Q_PROPERTY(
+        QPersistentModelIndex timelineItemIndex READ timelineItemIndex NOTIFY
+            timelineIndexChanged)
+
     Q_PROPERTY(bool modified READ modified WRITE setModified NOTIFY modifiedChanged)
     Q_PROPERTY(QString bookmarkActorAddr READ bookmarkActorAddr NOTIFY bookmarkActorAddrChanged)
     Q_PROPERTY(
@@ -355,6 +371,11 @@ class SESSION_QML_EXPORT SessionModel : public caf::mixin::actor_object<JSONTree
     [[nodiscard]] QString sessionActorAddr() const { return session_actor_addr_; };
     void setSessionActorAddr(const QString &addr);
 
+    [[nodiscard]] QString timelineActorAddr() const { return timeline_actor_addr_; };
+    void setTimelineActorAddr(const QString &addr);
+    [[nodiscard]] QPersistentModelIndex timelineIndex() const;
+    [[nodiscard]] QPersistentModelIndex timelineItemIndex() const;
+
     Q_INVOKABLE QFuture<QList<QUuid>> handleDropFuture(
         const int proposedAction,
         const QVariantMap &drop,
@@ -523,6 +544,8 @@ class SESSION_QML_EXPORT SessionModel : public caf::mixin::actor_object<JSONTree
     void bookmarkActorAddrChanged();
     void onScreenPlayheadUuidChanged();
     void sessionActorAddrChanged();
+    void timelineActorAddrChanged();
+    void timelineIndexChanged();
     void mediaAdded(const QModelIndex &index);
     void mediaStatusChanged(const QModelIndex &playlist_index);
     void modifiedChanged();
@@ -538,6 +561,10 @@ class SESSION_QML_EXPORT SessionModel : public caf::mixin::actor_object<JSONTree
   public:
     [[nodiscard]] caf::actor_system &system() const { return self()->home_system(); }
     static nlohmann::json createEntry(const nlohmann::json &update = R"({})"_json);
+    static nlohmann::json createTimelineNode(
+        const utility::ContainerDetail &detail,
+        const caf::actor &timeline_actor,
+        caf::actor_system &sys);
 
   protected:
     QModelIndexList searchRecursiveListBase(
@@ -657,10 +684,12 @@ class SESSION_QML_EXPORT SessionModel : public caf::mixin::actor_object<JSONTree
 
   private:
     QString session_actor_addr_;
+    QString timeline_actor_addr_;
     QString bookmark_actor_addr_;
     QUuid on_screen_playhead_uuid_;
 
     caf::actor session_actor_;
+    caf::actor timeline_actor_;
 
     utility::time_point saved_time_;
     utility::time_point last_changed_;

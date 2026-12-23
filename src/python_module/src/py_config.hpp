@@ -1,156 +1,48 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
-#include <vector>
+#include <mutex>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
-#include <caf/all.hpp>
-#include <caf/config.hpp>
-#include <caf/io/all.hpp>
-
-#define PYBIND11_DETAILED_ERROR_MESSAGES
-
-CAF_PUSH_WARNINGS
-#include "pybind11_json/pybind11_json.hpp"
-#include <pybind11/operators.h>
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
-#include <pybind11/stl_bind.h>
-#include <pybind11/complex.h>
-#include <pybind11/functional.h>
-#include <pybind11/chrono.h>
-CAF_POP_WARNINGS
-
+#include "xstudio/python_module/py_extension.hpp"
 
 namespace caf::python {
 
-namespace py = pybind11;
-
-class binding {
+/* Holds the bindings for message types that are provided by python extension
+modules other than xstudio.core (e.g. xstudio.timeline_core). There is one
+instance per process, owned by the xstudio.core module. */
+class py_extension_registry {
   public:
-    binding(std::string py_name, bool builtin_type)
-        : python_name_(std::move(py_name)), builtin_(builtin_type) {
-        // nop
+    static py_extension_registry &instance();
+
+    void add(const std::string &python_name, const std::string &portable_name, cpp_binding *b) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto &owned = bindings_[python_name];
+        owned.reset(b);
+        by_python_name_[python_name]     = b;
+        by_portable_name_[portable_name] = b;
     }
 
-    virtual ~binding() {
-        // nop
+    const binding *find(const std::string &python_name) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = by_python_name_.find(python_name);
+        return it == by_python_name_.end() ? nullptr : it->second;
     }
 
-    inline void docstring(std::string x) { docstring_ = std::move(x); }
-
-    inline const std::string &docstring() const { return docstring_; }
-
-    inline const std::string &python_name() const { return python_name_; }
-
-    inline bool builtin() const { return builtin_; }
-
-    virtual void append(message_builder &xs, py::handle x) const = 0;
-
-  private:
-    std::string python_name_;
-    std::string docstring_;
-    bool builtin_;
-};
-
-class py_binding : public binding {
-  public:
-    py_binding(std::string name) : binding(name, true) {
-        // nop
+    const cpp_binding *find_portable(const std::string &portable_name) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = by_portable_name_.find(portable_name);
+        return it == by_portable_name_.end() ? nullptr : it->second;
     }
-};
 
-template <class T> class default_py_binding : public py_binding {
-  public:
-    using py_binding::py_binding;
-
-    void append(message_builder &xs, py::handle x) const override { xs.append(x.cast<T>()); }
-};
-
-class cpp_binding : public binding {
-  public:
-    using binding::binding;
-
-    virtual py::object to_object(const message &xs, size_t pos) const = 0;
-};
-
-template <class T> class default_cpp_binding : public cpp_binding {
-  public:
-    using cpp_binding::cpp_binding;
-
-    void append(message_builder &xs, py::handle x) const override { xs.append(x.cast<T>()); }
-
-    py::object to_object(const message &xs, size_t pos) const override {
-        return py::cast(xs.get_as<T>(pos));
-    }
-};
-
-using binding_ptr     = std::unique_ptr<binding>;
-using py_binding_ptr  = std::unique_ptr<py_binding>;
-using cpp_binding_ptr = std::unique_ptr<cpp_binding>;
-
-template <typename T> class has_register_struct {
   private:
-    template <typename U>
-    static auto test(U *x) -> decltype(register_class(
-        x, std::declval<py::module &>(), std::declval<const std::string &>()));
-
-    static auto test(...) -> std::false_type;
-
-    using type = decltype(test(static_cast<T *>(nullptr)));
-
-  public:
-    static constexpr bool value = std::is_same<type, void>::value;
+    mutable std::mutex mutex_;
+    std::unordered_map<std::string, cpp_binding_ptr> bindings_;
+    std::unordered_map<std::string, cpp_binding *> by_python_name_;
+    std::unordered_map<std::string, cpp_binding *> by_portable_name_;
 };
-
-template <class T> class has_to_string {
-  private:
-    template <class U> static auto test(U *x) -> decltype(to_string(*x));
-
-    static auto test(...) -> void;
-
-    using type = decltype(test(static_cast<T *>(nullptr)));
-
-  public:
-    static constexpr bool value = std::is_same<type, std::string>::value;
-};
-
-
-template <class T> class has_register_class {
-  private:
-    template <class U>
-    static auto test(U *x) -> decltype(register_class(
-        x, std::declval<py::module &>(), std::declval<const std::string &>()));
-
-    static auto test(...) -> std::false_type;
-
-    using type = decltype(test(static_cast<T *>(nullptr)));
-
-  public:
-    static constexpr bool value = std::is_same<type, void>::value;
-};
-
-template <class T>
-typename std::enable_if<has_register_class<T>::value>::type
-default_python_class_init(py::module &m, const std::string &name) {
-    register_class(static_cast<T *>(nullptr), m, name);
-}
-
-template <class T>
-typename std::enable_if<
-    !has_register_class<T>::value && !has_register_struct<T>::value &&
-    has_to_string<T>::value>::type
-default_python_class_init(py::module &m, const std::string &name) {
-    auto str_impl = [](const T &x) { return to_string(x); };
-    py::class_<T>(m, name.c_str()).def("__str__", str_impl);
-}
-
-template <class T>
-typename std::enable_if<!has_register_class<T>::value && !has_to_string<T>::value>::type
-default_python_class_init(py::module &m, const std::string &name) {
-    auto str_impl = [](const T &x) { return to_string(x); };
-    py::class_<T>(m, name.c_str());
-}
 
 class py_config : public caf::actor_system_config {
   public:
@@ -203,6 +95,21 @@ class py_config : public caf::actor_system_config {
 
     const std::unordered_map<std::string, cpp_binding_ptr> &cpp_bindings() const {
         return cpp_bindings_;
+    }
+
+    // Look-ups that also cover the types registered by extension modules
+    const binding *find_binding(const std::string &python_name) const {
+        auto it = bindings_.find(python_name);
+        if (it != bindings_.end())
+            return it->second;
+        return py_extension_registry::instance().find(python_name);
+    }
+
+    const cpp_binding *find_portable_binding(const std::string &portable_name) const {
+        auto it = portable_bindings_.find(portable_name);
+        if (it != portable_bindings_.end())
+            return it->second;
+        return py_extension_registry::instance().find_portable(portable_name);
     }
 
   private:

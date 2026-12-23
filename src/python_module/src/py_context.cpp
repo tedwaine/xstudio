@@ -258,15 +258,15 @@ std::optional<message> py_context::py_build_message(const py::args &xs, int skip
                 continue;
             }
         }
-        auto kvp = bindings().find(type_name);
-        if (kvp == bindings().end()) {
+        auto bnd = find_binding(type_name);
+        if (!bnd) {
             set_py_exception(
                 R"(Unable to add element of type A ")",
                 type_name,
                 R"(" to message: type is unknown to CAF)");
             return {};
         }
-        kvp->second->append(mb, *i);
+        bnd->append(mb, *i);
     }
     return mb.move_to_message();
 }
@@ -377,15 +377,15 @@ void py_context::execute_event_callback(
             auto tid = msg.type_at(i);
             if (auto meta_obj = detail::global_meta_object(tid);
                 not meta_obj.type_name.empty()) {
-                auto kvp = portable_bindings().find(std::string(meta_obj.type_name));
-                if (kvp == portable_bindings().end()) {
+                auto cbnd = find_portable_binding(std::string(meta_obj.type_name));
+                if (!cbnd) {
                     set_py_exception(
                         R"(Unable to add element of type B ")",
                         std::string(meta_obj.type_name),
                         R"(" to message: type is unknown to CAF)");
                     return;
                 }
-                auto obj = kvp->second->to_object(msg, i);
+                auto obj = cbnd->to_object(msg, i);
                 PyTuple_SetItem(result.ptr(), static_cast<int>(i), obj.release().ptr());
             } else {
                 set_py_exception(
@@ -531,15 +531,15 @@ py::tuple py_context::tuple_from_message(
     for (size_t i = 0; i < msg.size(); ++i) {
         auto tid = msg.type_at(i);
         if (auto meta_obj = detail::global_meta_object(tid); not meta_obj.type_name.empty()) {
-            auto kvp = portable_bindings().find(std::string(meta_obj.type_name));
-            if (kvp == portable_bindings().end()) {
+            auto cbnd = find_portable_binding(std::string(meta_obj.type_name));
+            if (!cbnd) {
                 set_py_exception(
                     R"(Unable to add element of type C ")",
                     std::string(meta_obj.type_name),
                     R"(" to message: type is unknown to CAF)");
                 return py::tuple{};
             }
-            auto obj = kvp->second->to_object(msg, i);
+            auto obj = cbnd->to_object(msg, i);
             PyTuple_SetItem(result.ptr(), static_cast<int>(i), obj.release().ptr());
         } else {
             set_py_exception(

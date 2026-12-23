@@ -317,8 +317,8 @@ XsPopupMenu {
             let sindexs = timelineSelection.selectedIndexes
             if(sindexs.length) {
                 let m = sindexs[0].model
-                let pindex = m.getPlaylistIndex(sindexs[0])
-                let mlist = m.index(0, 0, pindex)
+                let tindex = m.getTimelineIndex(sindexs[0])
+                let mlist = m.index(0, 0, tindex)
 
                 for(let i = 0; i< sindexs.length; i++) {
                     let mediaIndex = m.search(m.get(sindexs[i],"clipMediaUuidRole"), "actorUuidRole", mlist)

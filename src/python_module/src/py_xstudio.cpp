@@ -77,6 +77,25 @@ py_actor_from_string(const std::string &actor_addr, caf::actor remote = caf::act
 
 #include "py_config.hpp"
 
+namespace caf::python {
+
+py_extension_registry &py_extension_registry::instance() {
+    static py_extension_registry registry;
+    return registry;
+}
+
+namespace {
+    void add_extension_binding(
+        void *registry, const char *python_name, const char *portable_name, cpp_binding *b) {
+        static_cast<py_extension_registry *>(registry)->add(python_name, portable_name, b);
+    }
+
+    py_binding_registry_api s_binding_registry_api{
+        &py_extension_registry::instance(), &add_extension_binding};
+} // namespace
+
+} // namespace caf::python
+
 void py_remote_session_file(py::module_ &);
 void py_playhead(py::module_ &);
 void py_plugin(py::module_ &);
@@ -113,21 +132,6 @@ PYBIND11_MODULE(__pybind_xstudio, m) {
         .value("EF_CSV_WITH_ANNOTATIONS", session::ExportFormat::EF_CSV_WITH_ANNOTATIONS)
         .value("EF_CSV_WITH_IMAGES", session::ExportFormat::EF_CSV_WITH_IMAGES)
         .value("EF_LAST", session::ExportFormat::EF_LAST)
-        .export_values();
-
-    py::enum_<timeline::ItemType>(m, "ItemType")
-        .value("IT_NONE", timeline::ItemType::IT_NONE)
-        .value("IT_GAP", timeline::ItemType::IT_GAP)
-        .value("IT_CLIP", timeline::ItemType::IT_CLIP)
-        .value("IT_AUDIO_TRACK", timeline::ItemType::IT_AUDIO_TRACK)
-        .value("IT_VIDEO_TRACK", timeline::ItemType::IT_VIDEO_TRACK)
-        .value("IT_STACK", timeline::ItemType::IT_STACK)
-        .value("IT_TIMELINE", timeline::ItemType::IT_TIMELINE)
-        .export_values();
-
-    py::enum_<timeline::AudioMode>(m, "AudioMode")
-        .value("AM_USE_AUDIO_STACK", timeline::AudioMode::AM_USE_AUDIO_STACK)
-        .value("AM_USE_VIDEO_STACK", timeline::AudioMode::AM_USE_VIDEO_STACK)
         .export_values();
 
     py::enum_<global::StatusType>(m, "StatusType")
@@ -200,6 +204,11 @@ PYBIND11_MODULE(__pybind_xstudio, m) {
     py::bind_vector<std::vector<std::string>>(m, "VectorString");
     py::bind_vector<std::vector<xstudio::utility::Uuid>>(m, "VectorUuid");
     py::bind_vector<std::vector<xstudio::ui::viewport::Mask>>(m, "VectorMask");
+
+    // lets other extension modules (e.g. xstudio.timeline_core) register their
+    // own message types with the python <-> CAF message conversion
+    m.attr(caf::python::k_binding_registry_attr) = py::capsule(
+        &caf::python::s_binding_registry_api, caf::python::k_binding_registry_capsule);
 
     py_remote_session_file(m);
     py_playhead(m);

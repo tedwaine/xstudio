@@ -54,14 +54,10 @@ Rectangle {
         }
         onPressed: mouse => {
 
-            if (!multiTimelineMode) {
-
-                // here we make sure the viewport is attached to the correct
-                // playhead - we want the 'main' playhead of the timeline not the
-                // auxillary one which is used for showing individual clips
-                viewportCurrentMediaContainerIndex = timelineModel.rootIndex.parent
-
-            }
+            // here we make sure the viewport is attached to the correct
+            // playhead - we want the 'main' playhead of the timeline not the
+            // auxillary one which is used for showing individual clips
+            viewTimeline()
 
             // we ensure the timeline playhead is back in 'pinned' mode. This
             // means, regardless of the media selection, the playhead source

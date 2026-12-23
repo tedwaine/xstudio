@@ -2,9 +2,9 @@
 #include <caf/actor_registry.hpp>
 
 #include "xstudio/conform/conformer.hpp"
-#include "xstudio/ui/qml/conform_ui.hpp"
+#include "conform_ui.hpp"
 #include "xstudio/ui/qml/json_tree_model_ui.hpp"
-#include "xstudio/ui/qml/session_model_ui.hpp"
+#include "../../session_deprecated/src/session_model_ui.hpp"
 #include "xstudio/timeline/track_actor.hpp"
 
 CAF_PUSH_WARNINGS

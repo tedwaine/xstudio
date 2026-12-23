@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
-from xstudio.core import insert_item_atom, remove_item_atom, erase_item_atom, move_item_atom
-from xstudio.core import Uuid, actor, UuidActor, ItemType, UuidActorVec, MediaType
+from xstudio.timeline_core import insert_item_atom, remove_item_atom, erase_item_atom, move_item_atom
+from xstudio.timeline_core import ItemType
+from xstudio.core import Uuid, actor, UuidActor, UuidActorVec, MediaType
 from xstudio.api.session.playlist.timeline.item import Item
 from xstudio.api.session.playlist.timeline import create_item_container
 from xstudio.api.session.playlist.timeline.track import Track

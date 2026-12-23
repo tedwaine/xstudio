@@ -49,7 +49,6 @@ extern void register_vector2_class(py::module &m, const std::string &name);
 extern void register_colour_triplet_class(py::module &m, const std::string &name);
 extern void register_uuid_actor_class(py::module &m, const std::string &name);
 extern void register_uuid_actor_vector_class(py::module &m, const std::string &name);
-extern void register_item_class(py::module &m, const std::string &name);
 extern void register_frame_range_class(py::module &m, const std::string &name);
 extern void register_frame_list_class(py::module &m, const std::string &name);
 extern void register_notification_class(py::module &m, const std::string &name);
@@ -184,22 +183,8 @@ void py_config::add_messages() {
         "xstudio::thumbnail::ThumbnailBuffer",
         &register_thumbnailbuffer_class);
 
-    add_message_type<xstudio::timeline::Item>(
-        "Item", "xstudio::timeline::Item", &register_item_class);
-
-    add_message_type<xstudio::timeline::ItemType>(
-        "ItemType", "xstudio::timeline::ItemType", nullptr);
-
-    add_message_type<xstudio::timeline::AudioMode>(
-        "AudioMode", "xstudio::timeline::AudioMode", nullptr);
-
     add_message_type<xstudio::utility::FrameRange>(
         "FrameRange", "xstudio::utility::FrameRange", &register_frame_range_class);
-
-    add_message_type<std::pair<xstudio::utility::JsonStore, xstudio::timeline::Item>>(
-        "std::pair<xstudio::utility::JsonStore, xstudio::timeline::Item>",
-        "std::pair<xstudio::utility::JsonStore, xstudio::timeline::Item>",
-        nullptr);
 
     add_message_type<xstudio::utility::Notification>(
         "Notification", "xstudio::utility::Notification", &register_notification_class);

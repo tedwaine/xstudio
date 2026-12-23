@@ -27,7 +27,7 @@ if(APPLE)
                         ${CMAKE_BINARY_DIR}/xSTUDIO.app/Contents/Resources/python/lib/${PYTHONVP}/site-packages/xstudio
                     DEPENDS ${DEPS})
 
-    add_custom_target(python_module ALL DEPENDS __pybind_xstudio ${VCPKG_LOCATION}/xstudio/api)
+    add_custom_target(python_module ALL DEPENDS __pybind_xstudio __pybind_xstudio_timeline ${VCPKG_LOCATION}/xstudio/api)
 
     # Here we copy the entire python installation into Resources
     install(DIRECTORY ${VCPKG_LOCATION}/lib/${PYTHONVP} DESTINATION ${CMAKE_BINARY_DIR}/xSTUDIO.app/Contents/Resources/python/lib)
@@ -47,9 +47,9 @@ elseif(WIN32)
                     COMMAND ${CMAKE_COMMAND} -E copy_directory
                         ${CMAKE_CURRENT_SOURCE_DIR}/src/xstudio
                         ${OUTPUT}/lib/${PYTHONVP}/site-packages/xstudio
-                    DEPENDS __pybind_xstudio ${DEPS})
+                    DEPENDS __pybind_xstudio __pybind_xstudio_timeline ${DEPS})
 
-    add_custom_target(python_module ALL DEPENDS __pybind_xstudio ${OUTPUT}/lib/${PYTHONVP}/site-packages/xstudio/api)
+    add_custom_target(python_module ALL DEPENDS __pybind_xstudio __pybind_xstudio_timeline ${OUTPUT}/lib/${PYTHONVP}/site-packages/xstudio/api)
 
 else()
 
@@ -66,7 +66,7 @@ else()
         add_custom_command(OUTPUT ${OUTPUT}/lib/${PYTHONVP}/site-packages/xstudio/api
                     COMMAND ${Python_EXECUTABLE}
                     ARGS -m pip install .
-                    DEPENDS __pybind_xstudio ${CMAKE_CURRENT_SOURCE_DIR}/setup.py.in)
+                    DEPENDS __pybind_xstudio __pybind_xstudio_timeline ${CMAKE_CURRENT_SOURCE_DIR}/setup.py.in)
     else()
         # Debian/Ubuntu: pip --prefix= installs to dist-packages (or prefix/local),
         # not lib/pythonX.Y/site-packages where install() looks. pip --target= into
@@ -77,10 +77,10 @@ else()
                     COMMAND ${CMAKE_COMMAND} -E copy_directory
                         ${CMAKE_CURRENT_SOURCE_DIR}/src/xstudio
                         ${OUTPUT}/lib/${PYTHONVP}/site-packages/xstudio
-                    DEPENDS __pybind_xstudio ${DEPS})
+                    DEPENDS __pybind_xstudio __pybind_xstudio_timeline ${DEPS})
     endif()
 
-    add_custom_target(python_module ALL DEPENDS __pybind_xstudio ${OUTPUT}/lib/${PYTHONVP}/site-packages/xstudio/api)
+    add_custom_target(python_module ALL DEPENDS __pybind_xstudio __pybind_xstudio_timeline ${OUTPUT}/lib/${PYTHONVP}/site-packages/xstudio/api)
 
 endif()
 
