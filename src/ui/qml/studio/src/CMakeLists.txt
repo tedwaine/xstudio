@@ -1,12 +1,10 @@
 SET(LINK_DEPS
 	CAF::core
 	Qt6::Core
-	xstudio::ui::qml::conform
 	xstudio::ui::qml::embedded_python
 	xstudio::ui::qml::global_store
 	xstudio::ui::qml::helper
 	xstudio::ui::qml::log
-	xstudio::ui::qml::session
 	xstudio::ui::qml::session_v2
 	xstudio::ui::qml::viewport
 	xstudio::ui::qt::viewport_widget

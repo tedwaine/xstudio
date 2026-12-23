@@ -73,32 +73,6 @@
         <file>application/panels/playlists/widgets/XsPlaylistHotKeys.qml</file>
         <file>application/panels/playlists/XsPlaylistItems.qml</file>
         <file>application/panels/playlists/XsPlaylists.qml</file>
-        <file>application/panels/timeline/data/XsSortFilterModel.qml</file>
-        <file>application/panels/timeline/delegates/XsDelegateAudioTrack.qml</file>
-        <file>application/panels/timeline/delegates/XsDelegateClip.qml</file>
-        <file>application/panels/timeline/delegates/XsDelegateGap.qml</file>
-        <file>application/panels/timeline/delegates/XsDelegateStack.qml</file>
-        <file>application/panels/timeline/delegates/XsDelegateVideoTrack.qml</file>
-        <file>application/panels/timeline/delegates/XsDelegateTrack.qml</file>
-        <file>application/panels/timeline/widgets/XsClipItem.qml</file>
-        <file>application/panels/timeline/widgets/XsClipDragBoth.qml</file>
-        <file>application/panels/timeline/widgets/XsClipDragLeft.qml</file>
-        <file>application/panels/timeline/widgets/XsClipDragRight.qml</file>
-        <file>application/panels/timeline/widgets/XsClipDragReplace.qml</file>
-        <file>application/panels/timeline/widgets/XsElideLabel.qml</file>
-        <file>application/panels/timeline/widgets/XsGapItem.qml</file>
-        <file>application/panels/timeline/widgets/XsMarkers.qml</file>
-        <file>application/panels/timeline/widgets/XsTickWidget.qml</file>
-        <file>application/panels/timeline/widgets/XsTimelineCursor.qml</file>
-        <file>application/panels/timeline/widgets/XsTrackHeader.qml</file>
-        <file>application/panels/timeline/menus/XsMarkerMenu.qml</file>
-        <file>application/panels/timeline/menus/XsNewTrackMenu.qml</file>
-        <file>application/panels/timeline/XsTimeline.qml</file>
-        <file>application/panels/timeline/menus/XsTimelineClipMenu.qml</file>
-        <file>application/panels/timeline/menus/XsTimelineMenu.qml</file>
-        <file>application/panels/timeline/XsTimelinePanel.qml</file>
-        <file>application/panels/timeline/XsTimelinePanelParent.qml</file>
-        <file>application/panels/timeline/menus/XsTimelineTrackMenu.qml</file>
         <file>application/panels/python/XsPythonPanel.qml</file>
         <file>application/panels/log/XsLogPanel.qml</file>
         <file>application/panels/viewport/XsOffscreenViewportOverlays.qml</file>

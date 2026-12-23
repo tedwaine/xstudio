@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import QtQuick
 import QtQuick.Controls.Basic
+import DemoPlugin 1.0
 
 // To get a scrollbar that works as expected, we need custom logic as
 // follows. This is because our tree view item expansion doesn't work

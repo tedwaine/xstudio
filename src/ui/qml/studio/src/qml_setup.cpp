@@ -54,9 +54,8 @@ void xstudio::ui::qml::setup_xstudio_qml_emgine(QQmlEngine *engine, caf::actor_s
         "xstudio.qml.helpers", 1, 0, "XsModelNestedPropertyMap");
     qmlRegisterType<ModelPropertyTree>("xstudio.qml.helpers", 1, 0, "XsModelPropertyTree");
 
-    qmlRegisterType<ConformEngineUI>("xstudio.qml.conform", 1, 0, "XsConformEngine");
-
-    qmlRegisterType<SessionModel>("xstudio.qml.session", 1, 0, "XsSessionModel");
+    //qmlRegisterType<ConformEngineUI>("xstudio.qml.conform", 1, 0, "XsConformEngine");
+    //qmlRegisterType<SessionModel>("xstudio.qml.session", 1, 0, "XsSessionModel");
 
     qmlRegisterType<SessionModelRoot>("xstudio.qml.session", 1, 0, "XsSessionModelNew");
     qmlRegisterType<SessionModelNode>("xstudio.qml.session", 1, 0, "XsSessionModelNode");

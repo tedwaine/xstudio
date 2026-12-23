@@ -22,6 +22,8 @@ inline int num_json_rows(const nlohmann::json *node) {
 DemoPlugin::DemoPlugin(caf::actor_config &cfg, const utility::JsonStore &init_settings)
     : plugin::StandardPlugin(cfg, "DemoPlugin", init_settings) {
 
+        std::cerr << "Initializing DemoPlugin" << std::endl;
+
     // Necessary to register our custom types and atoms with CAF so that they
     // can be used in message passing
     caf::init_global_meta_objects<caf::id_block::xstudio_demo_plugin>();

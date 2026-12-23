@@ -465,37 +465,6 @@ ApplicationWindow {
         id: sessionDataDeprecated
         sessionActorAddr: studio.sessionActorAddr
     }*/
-
-
-    /*****************************************************************
-     *
-     * The XsConformTool provides entry points to the xSTUDIO conform
-     * engine for automatically loading media into an existing timeline
-     * edit based on media metadata. For a plugin to use this feature
-     * it will need to call appWindow.createConformTool()
-     *
-     ****************************************************************/
-    Loader {
-        id: conform_tool_loader
-    }
-    Component {
-        id: conform_tool_component
-        XsConformTool {
-        }
-    }
-
-    property var conformTool__
-    function conformTool() {
-        createConformTool()
-        return conformTool__
-    }
-
-    function createConformTool() {
-        if (!conformTool__) {
-            conform_tool_loader.sourceComponent = conform_tool_component
-            conformTool__ = conform_tool_loader.item
-        }
-    }
     
     XsPreference {
         id: stopPlaybackOnMinimise
@@ -687,7 +656,7 @@ ApplicationWindow {
         viewsModel.register_view("qrc:/application/panels/playlists/XsPlaylists.qml", "Playlists", 1.0)
         viewsModel.register_view("qrc:/application/panels/media/XsMediaPanel.qml", "Media", 2.0)
         viewsModel.register_view("qrc:/application/panels/viewport/XsViewportPanel.qml", "Viewport", 3.0)
-        viewsModel.register_view("qrc:/application/panels/timeline/XsTimelinePanelParent.qml", "Timeline", 4.0)
+        //viewsModel.register_view("qrc:/application/panels/timeline/XsTimelinePanelParent.qml", "Timeline", 4.0)
         viewsModel.register_view("divider", "divider", 5.0)
         // grading = 6.0
         // annotation = 7.0

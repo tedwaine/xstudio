@@ -92,12 +92,10 @@ target_link_libraries(${PROJECT_NAME}
 		xstudio::global
 		xstudio::ui::model_data
 		xstudio::ui::graphics
-		xstudio::ui::qml::conform
 		xstudio::ui::qml::embedded_python
 		xstudio::ui::qml::global_store
 		xstudio::ui::qml::helper
 		xstudio::ui::qml::log
-		xstudio::ui::qml::session
 		xstudio::ui::qml::session_v2
 		xstudio::ui::qml::studio
 		xstudio::ui::qml::viewport

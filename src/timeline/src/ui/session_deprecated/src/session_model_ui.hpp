@@ -16,6 +16,7 @@ CAF_PUSH_WARNINGS
 #include <QThreadPool>
 #include <QFutureWatcher>
 #include <QtConcurrent>
+#include <QQmlExtensionPlugin>
 CAF_POP_WARNINGS
 
 // namespace xstudio::timeline {
@@ -27,6 +28,8 @@ using namespace caf;
 
 class SESSION_QML_EXPORT SessionModel : public caf::mixin::actor_object<JSONTreeModel> {
     Q_OBJECT
+
+    QML_NAMED_ELEMENT(XsSessionModel)
 
     Q_PROPERTY(
         QString sessionActorAddr READ sessionActorAddr WRITE setSessionActorAddr NOTIFY
@@ -714,5 +717,22 @@ class SESSION_QML_EXPORT SessionModel : public caf::mixin::actor_object<JSONTree
     utility::UuidSet processed_events_;
     std::queue<utility::Uuid> processed_events_queue_;
 };
+
+//![plugin]
+class SessionModelQML : public QQmlExtensionPlugin {
+    Q_OBJECT
+    public:
+    SessionModelQML() {
+        std::cerr << "\n\n\n`sfdlgkjsfglksjs\n\n\n\n\n" << std::endl;
+    }
+
+    Q_PLUGIN_METADATA(IID "xstudio-project.session_model.ui")
+    void registerTypes(const char *uri) override {
+        std::cerr << "\n\n\n\nRegistering SessionModel QML type\n\n\n" << std::endl;
+        qmlRegisterType<xstudio::ui::qml::SessionModel>(
+            "xstudio.qml.timeline", 1, 0, "XsSessionModel");
+    }
+};
+//![plugin]
 
 } // namespace xstudio::ui::qml

@@ -3,6 +3,7 @@
 #include "xstudio/media/media.hpp"
 #include "xstudio/session/session_actor.hpp"
 #include "xstudio/timeline/item.hpp"
+#include "xstudio/plugin_manager/plugin_base.hpp"
 #include "caf_response_ui.hpp"
 #include "xstudio/ui/qml/job_control_ui.hpp"
 #include "session_model_ui.hpp"
@@ -1285,3 +1286,43 @@ nlohmann::json SessionModel::timelineItemToJson(
     return result;
 }
 
+class TimelineUIPlugin : public plugin::StandardPlugin {
+  public:
+    // Our plugin requires its own static UUID.
+    inline static const utility::Uuid PLUGIN_UUID =
+        utility::Uuid("4C4F06A4-BE4E-425F-AAF4-C15F52A46527");
+
+    // Argument types for the constructor must follow this pattern
+    TimelineUIPlugin(caf::actor_config &cfg, const utility::JsonStore &init_settings) : plugin::StandardPlugin(cfg, "TimelineUI", init_settings) {
+        make_behavior();
+        std::cerr << "Hello baby" << to_string(self()) << std::endl;
+        register_ui_panel_qml(
+        "Timeline",
+        R"(
+            import Timeline 1.0
+            XsTimelinePanelParent {
+                anchors.fill: parent
+            }
+        )",
+        5.0f,
+        "qrc:/icons/instant_mix.svg",
+        2.0f);
+    }
+    virtual ~TimelineUIPlugin() = default;
+
+};
+
+XSTUDIO_PLUGIN_DECLARE_BEGIN()
+
+XSTUDIO_REGISTER_PLUGIN(
+    TimelineUIPlugin,
+    TimelineUIPlugin::PLUGIN_UUID,
+    TimelineUIPlugin,
+    plugin_manager::PluginFlags::PF_DATA_SOURCE,
+    true,
+    Ted Waine,
+    Timeline UI Plugin - Implements UI panels for the deprecated V1 timeline.,
+    1.0.0
+)
+
+XSTUDIO_PLUGIN_DECLARE_END()

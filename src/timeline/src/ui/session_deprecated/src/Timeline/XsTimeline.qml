@@ -12,6 +12,8 @@ import xstudio.qml.helpers 1.0
 import xstudio.qml.models 1.0
 import xstudio.qml.viewport 1.0
 
+import Timeline 1.0
+
 Rectangle {
 
     id: timeline

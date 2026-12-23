@@ -9,6 +9,8 @@ import xstudio.qml.viewport 1.0
 import xstudio.qml.clipboard 1.0
 import xstudio.qml.session 1.0
 
+import Timeline 1.0
+
 import xStudio 1.0
 
 Item {

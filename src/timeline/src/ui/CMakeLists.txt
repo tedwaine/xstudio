@@ -12,5 +12,5 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
     set(DCMAKE_EXE_LINKER_FLAGS "${DCMAKE_EXE_LINKER_FLAGS} -fpic")
 endif()
 
-add_src_and_test(conform_deprecated)
+#add_src_and_test(conform_deprecated)
 add_src_and_test(session_deprecated)

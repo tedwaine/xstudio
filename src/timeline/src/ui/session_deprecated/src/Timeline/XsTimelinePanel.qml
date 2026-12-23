@@ -8,6 +8,9 @@ import xstudio.qml.models 1.0
 import xstudio.qml.viewport 1.0
 import xstudio.qml.session 1.0
 
+import Timeline 1.0
+import xstudio.qml.timeline 1.0
+
 import xStudio 1.0
 
 XsGradientRectangle {

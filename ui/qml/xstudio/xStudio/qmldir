@@ -46,36 +46,6 @@ XsPythonPanel     		  1.0 ../application/panels/python/XsPythonPanel.qml
 
 XsLogPanel     		      1.0 ../application/panels/log/XsLogPanel.qml
 
-XsMarkerMenu        	  1.0 ../application/panels/timeline/menus/XsMarkerMenu.qml
-XsNewTrackMenu 			  1.0 ../application/panels/timeline/menus/XsNewTrackMenu.qml
-XsSortFilterModel         1.0 ../application/panels/timeline/data/XsSortFilterModel.qml
-XsTimeline                1.0 ../application/panels/timeline/XsTimeline.qml
-XsTimelineClipMenu        1.0 ../application/panels/timeline/menus/XsTimelineClipMenu.qml
-XsTimelineMenu            1.0 ../application/panels/timeline/menus/XsTimelineMenu.qml
-XsTimelinePanel           1.0 ../application/panels/timeline/XsTimelinePanel.qml
-XsTimelinePanelParent     1.0 ../application/panels/timeline/XsTimelinePanelParent.qml
-XsTimelineTrackMenu       1.0 ../application/panels/timeline/menus/XsTimelineTrackMenu.qml
-
-XsDelegateAudioTrack      1.0 ../application/panels/timeline/delegates/XsDelegateAudioTrack.qml
-XsDelegateClip            1.0 ../application/panels/timeline/delegates/XsDelegateClip.qml
-XsDelegateGap             1.0 ../application/panels/timeline/delegates/XsDelegateGap.qml
-XsDelegateStack           1.0 ../application/panels/timeline/delegates/XsDelegateStack.qml
-XsDelegateVideoTrack      1.0 ../application/panels/timeline/delegates/XsDelegateVideoTrack.qml
-XsDelegateTrack      1.0 ../application/panels/timeline/delegates/XsDelegateTrack.qml
-
-XsClipItem                1.0 ../application/panels/timeline/widgets/XsClipItem.qml
-XsClipDragBoth            1.0 ../application/panels/timeline/widgets/XsClipDragBoth.qml
-XsClipDragLeft            1.0 ../application/panels/timeline/widgets/XsClipDragLeft.qml
-XsClipDragRight           1.0 ../application/panels/timeline/widgets/XsClipDragRight.qml
-XsClipDragReplace         1.0 ../application/panels/timeline/widgets/XsClipDragReplace.qml
-
-XsElideLabel              1.0 ../application/panels/timeline/widgets/XsElideLabel.qml
-XsGapItem                 1.0 ../application/panels/timeline/widgets/XsGapItem.qml
-XsMarkers                 1.0 ../application/panels/timeline/widgets/XsMarkers.qml
-XsTickWidget              1.0 ../application/panels/timeline/widgets/XsTickWidget.qml
-XsTimelineCursor          1.0 ../application/panels/timeline/widgets/XsTimelineCursor.qml
-XsTrackHeader             1.0 ../application/panels/timeline/widgets/XsTrackHeader.qml
-
 XsViewport                1.0 ../application/panels/viewport/XsViewport.qml
 XsViewportPanel           1.0 ../application/panels/viewport/XsViewportPanel.qml
 XsViewerSetMediaFPSPopup  1.0 ../application/panels/viewport/widgets/XsViewerSetMediaFPSPopup.qml

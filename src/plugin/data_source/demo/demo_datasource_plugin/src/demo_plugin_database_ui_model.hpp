@@ -214,8 +214,15 @@ class DemoPluginVersionsModel : public caf::mixin::actor_object<QAbstractListMod
 class DemoPluginQML : public QQmlExtensionPlugin {
     Q_OBJECT
 
+    public:
+        DemoPluginQML() {
+        std::cerr << "\n\n\nDemoPluginQML\n\n\n\n\n" << std::endl;
+    }
+
+
     Q_PLUGIN_METADATA(IID "xstudio-project.demoplugin.ui")
     void registerTypes(const char *uri) override {
+        std::cerr << "WARNING: Registering DemoPlugin QML types" << std::endl;
         qmlRegisterType<xstudio::demo_plugin::DataModel>(
             "demoplugin.qml", 1, 0, "DemoPluginDatamodel");
         qmlRegisterType<xstudio::demo_plugin::DemoPluginVersionsModel>(

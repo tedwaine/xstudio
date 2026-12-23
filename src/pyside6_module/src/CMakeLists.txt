@@ -119,12 +119,10 @@ target_link_libraries(${PROJECT_NAME}
 		xstudio::ui::viewport
 		xstudio::ui::graphics
 		xstudio::ui::qt::viewport_widget
-		xstudio::ui::qml::conform
 		xstudio::ui::qml::embedded_python
 		xstudio::ui::qml::global_store
 		xstudio::ui::qml::helper
 		xstudio::ui::qml::log
-		xstudio::ui::qml::session
 		xstudio::ui::qml::studio
 		xstudio::ui::qml::viewport
 		xstudio::utility

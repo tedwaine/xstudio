@@ -9,6 +9,8 @@ import QuickPromise 1.0
 import xStudio 1.0
 import xstudio.qml.helpers 1.0
 
+import Timeline 1.0
+
 XsDelegateTrack {
 	title: "Video Track"
 }

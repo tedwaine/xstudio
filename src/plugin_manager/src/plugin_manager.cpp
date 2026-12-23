@@ -107,7 +107,7 @@ size_t PluginManager::load_plugins() {
                 plugin_factory_collection_ptr pfcp;
                 *(void **)(&pfcp) = dlsym(hndl, "plugin_factory_collection_ptr");
                 if (pfcp == nullptr) {
-                    spdlog::debug("{} {}", __PRETTY_FUNCTION__, dlerror());
+                    spdlog::critical("{} {}", __PRETTY_FUNCTION__, dlerror());
                     dlclose(hndl);
                     continue;
                 }
