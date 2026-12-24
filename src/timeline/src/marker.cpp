@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <algorithm>
 
-#include "xstudio/timeline/marker.hpp"
+#include "marker.hpp"
 
 using namespace xstudio;
 using namespace xstudio::timeline;

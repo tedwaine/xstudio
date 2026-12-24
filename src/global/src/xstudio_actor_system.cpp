@@ -20,13 +20,10 @@ namespace detail {
 #include "xstudio/bookmark/bookmark.hpp"
 #include "xstudio/global/global_actor.hpp"
 #include "xstudio/global_store/global_store.hpp"
-#include "xstudio/timeline/clip_actor.hpp"
-#include "xstudio/timeline/track_actor.hpp"
-#include "xstudio/timeline/gap_actor.hpp"
-#include "xstudio/timeline/stack_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/caf_helpers.hpp"
-#include "xstudio/conform/conformer.hpp"
+#include "xstudio/utility/notification_handler.hpp"
+#include "xstudio/utility/frame_range.hpp"
 #include "xstudio/media_reader/audio_buffer.hpp"
 #include "xstudio/media_reader/image_buffer.hpp"
 #include "xstudio/shotgun_client/shotgun_client.hpp"
@@ -152,7 +149,7 @@ CafActorSystem::CafActorSystem() {
 
     config_ = new caf_utility::caf_config{4, const_cast<char **>(args)};
 
-    config_->add_actor_type<
+    /*config_->add_actor_type<
         timeline::GapActor,
         const std::string &,
         const utility::FrameRateDuration &>("Gap");
@@ -164,7 +161,7 @@ CafActorSystem::CafActorSystem() {
         timeline::TrackActor,
         const std::string &,
         const utility::FrameRate &,
-        const media::MediaType &>("Track");
+        const media::MediaType &>("Track");*/
 
     // create the actor system
     the_system_ = new caf::actor_system(*config_);

@@ -55,7 +55,8 @@ class Stack(Item):
             success(Item): New item
         """
 
-        result = Track(ItemType.IT_VIDEO_TRACK, self.connection, self.connection.remote_spawn("Track", name, self.rate, MediaType.MT_IMAGE))
+        result = Track(ItemType.IT_VIDEO_TRACK, self.connection, self.connection.request_receive(self.remote, "Track", name, self.rate, MediaType.MT_IMAGE))
+        
         self.insert_child(result, index)
         return result
 
@@ -70,7 +71,7 @@ class Stack(Item):
             success(Item): New item
         """
 
-        result = Track(ItemType.IT_AUDIO_TRACK, self.connection, self.connection.remote_spawn("Track", name, self.rate, MediaType.MT_AUDIO))
+        result = Track(ItemType.IT_AUDIO_TRACK, self.connection, self.connection.request_receive(self.remote, "Track", name, self.rate, MediaType.MT_AUDIO))
         self.insert_child(result, index)
         return result
 

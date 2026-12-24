@@ -8,7 +8,7 @@ def __process_obj(playlist, timeline, parent, obj, media_lookup):
     for i in obj:
         if isinstance(i, Track):
             if i.kind == Track.Kind.Video:
-                # print("Video Track")
+                print("Video Track", timeline, type(timeline), parent, type(parent))
                 trk = timeline.create_video_track(i.name)
                 if i.source_range is not None:
                     trk.active_range = FrameRange(FrameRateDuration(int(i.source_range.duration.value), FrameRate(i.source_range.duration.rate)))
@@ -24,7 +24,7 @@ def __process_obj(playlist, timeline, parent, obj, media_lookup):
                 __process_obj(playlist, timeline, trk, i.find_children(shallow_search=True), media_lookup)
 
         elif isinstance(i, Gap):
-            # print("Gap")
+            print("Gap", timeline, type(timeline), parent, type(parent))
             gap = timeline.create_gap(i.name)
             if i.source_range is not None:
                 gap.active_range = FrameRange(FrameRateDuration(int(i.source_range.duration.value), FrameRate(i.source_range.duration.rate)))

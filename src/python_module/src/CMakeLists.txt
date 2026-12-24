@@ -50,7 +50,6 @@ target_link_libraries(
 		xstudio::utility_static
 		xstudio::global_store_static
 		xstudio::json_store_static
-		xstudio::timeline_static
 		xstudio::media_static
 		CAF::core
 		CAF::io

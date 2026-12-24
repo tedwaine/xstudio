@@ -10,7 +10,6 @@ SET(LINK_DEPS
 	xstudio::ui::qt::viewport_widget
 	xstudio::utility
 	xstudio::session
-	xstudio::timeline
 )
 
 if (${XSTUDIO_GRAPHICS_API} STREQUAL "OpenGL")

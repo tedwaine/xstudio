@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include "xstudio/timeline/gap.hpp"
+#include "gap.hpp"
 
 using namespace xstudio;
 using namespace xstudio::timeline;

@@ -17,10 +17,12 @@ CAF_POP_WARNINGS
 #include "xstudio/bookmark/bookmark.hpp"
 #include "xstudio/media/media.hpp"
 #include "xstudio/playhead/enums.hpp"
-#include "xstudio/timeline/clip_actor.hpp"
-#include "xstudio/timeline/gap_actor.hpp"
-#include "xstudio/timeline/item.hpp"
-#include "xstudio/timeline/track_actor.hpp"
+
+//#include "clip_actor.hpp"
+//#include "gap_actor.hpp"
+//#include "item.hpp"
+//#include "track_actor.hpp"
+
 #include "xstudio/ui/qml/helper_ui.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/json_store.hpp"
@@ -58,10 +60,14 @@ caf::uri uri_from_string(const std::string &url) {
 // Child count of a timeline item: the insert handlers take an explicit
 // position, and we always append.
 int child_count(caf::scoped_actor &sys, const caf::actor &item_actor) {
-    return static_cast<int>(
+
+    // FIXME
+    return 0;
+
+    /*return static_cast<int>(
         request_receive<timeline::Item>(*sys, item_actor, timeline::item_atom_v)
             .children()
-            .size());
+            .size());*/
 }
 
 QVariantMap with_uuid(const Uuid &uuid) {
@@ -264,9 +270,11 @@ Uuid WebBridgeUI::register_timeline(const UuidActor &tl) {
     caf::scoped_actor sys{system};
     auto rate = request_receive<FrameRate>(*sys, tl.actor(), utility::rate_atom_v);
     // The timeline's only child is its stack; tracks go into that.
-    auto stack = request_receive<timeline::Item>(*sys, tl.actor(), timeline::item_atom_v, 0);
+    
+    // FIXME
+    /*auto stack = request_receive<timeline::Item>(*sys, tl.actor(), timeline::item_atom_v, 0);
     std::lock_guard lock(mutex_);
-    timelines_[tl.uuid()] = TimelineHandle{tl.actor(), stack.actor(), rate};
+    timelines_[tl.uuid()] = TimelineHandle{tl.actor(), stack.actor(), rate};*/
     return tl.uuid();
 }
 
@@ -274,7 +282,7 @@ Uuid WebBridgeUI::register_timeline(const UuidActor &tl) {
 
 Uuid WebBridgeUI::insert_track(
     const TimelineHandle &tl, const std::string &name, const bool video, const std::string &colour) {
-    auto &system = CafSystemObject::get_actor_system();
+    /*auto &system = CafSystemObject::get_actor_system();
     caf::scoped_actor sys{system};
 
     const auto uuid = Uuid::generate();
@@ -298,12 +306,15 @@ Uuid WebBridgeUI::insert_track(
     std::lock_guard lock(mutex_);
     tracks_[uuid] = TrackHandle{track, tl.rate};
     items_[uuid]  = track;
-    return uuid;
+    return uuid;*/
+
+    // FIXME
+    return {};
 }
 
 std::pair<Uuid, int>
 WebBridgeUI::insert_clip(const TrackHandle &tr, const UuidActor &media, const std::string &name) {
-    auto &system = CafSystemObject::get_actor_system();
+    /*auto &system = CafSystemObject::get_actor_system();
     caf::scoped_actor sys{system};
 
     const auto uuid = Uuid::generate();
@@ -320,10 +331,14 @@ WebBridgeUI::insert_clip(const TrackHandle &tr, const UuidActor &media, const st
         std::lock_guard lock(mutex_);
         items_[uuid] = clip;
     }
-    return {uuid, item.trimmed_frame_duration().frames()};
+    return {uuid, item.trimmed_frame_duration().frames()};*/
+
+    // FIXME
+    return {};
 }
 
 Uuid WebBridgeUI::insert_gap(const TrackHandle &tr, const int frames) {
+    /*
     auto &system = CafSystemObject::get_actor_system();
     caf::scoped_actor sys{system};
 
@@ -339,6 +354,10 @@ Uuid WebBridgeUI::insert_gap(const TrackHandle &tr, const int frames) {
     std::lock_guard lock(mutex_);
     items_[uuid] = gap;
     return uuid;
+    */
+
+    // FIXME
+    return {};
 }
 
 // ---- page-facing methods ----------------------------------------------------
@@ -680,9 +699,11 @@ int WebBridgeUI::removeClips(
     return run([=]() {
         auto &system = CafSystemObject::get_actor_system();
         caf::scoped_actor sys{system};
-        auto tr = track_handle(trackUuid);
+        
+        // FIXME
+        /*auto tr = track_handle(trackUuid);
         request_receive<std::pair<JsonStore, std::vector<timeline::Item>>>(
-            *sys, tr.track, timeline::remove_item_atom_v, index, count, addGap);
+            *sys, tr.track, timeline::remove_item_atom_v, index, count, addGap);*/
         return QVariantMap();
     });
 }

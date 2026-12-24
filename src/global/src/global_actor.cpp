@@ -11,7 +11,6 @@
 #include "xstudio/broadcast/broadcast_actor.hpp"
 #include "xstudio/colour_pipeline/colour_cache_actor.hpp"
 #include "xstudio/colour_pipeline/colour_pipeline_actor.hpp"
-#include "xstudio/conform/conform_manager_actor.hpp"
 #include "xstudio/embedded_python/embedded_python_actor.hpp"
 #include "xstudio/global/global_actor.hpp"
 #include "xstudio/global_store/global_store.hpp"
@@ -201,13 +200,11 @@ void GlobalActor::init(
     auto pa =
         embedded_python ? spawn<embedded_python::EmbeddedPythonActor>("Python") : caf::actor();
     auto scanner = spawn<scanner::ScannerActor>();
-    auto conform = spawn<conform::ConformManagerActor>();
     auto vpmgr   = spawn<ui::viewport::ViewportLayoutManager>();
     auto mla     = spawn<media::MediaLoaderActor>();
     
     link_to(audio);
     link_to(colour);
-    link_to(conform);
     link_to(gaca);
     link_to(gcca);
     link_to(gica);

@@ -13,16 +13,17 @@
 #include <opentimelineio/deserialization.h>
 
 #include "xstudio/atoms.hpp"
+#include "timeline_atoms.hpp"
 #include "xstudio/bookmark/bookmark_actor.hpp"
 #include "xstudio/history/history_actor.hpp"
 #include "xstudio/media/media_actor.hpp"
 #include "xstudio/playhead/playhead_actor.hpp"
 #include "xstudio/playhead/playhead_selection_actor.hpp"
-#include "xstudio/timeline/clip_actor.hpp"
-#include "xstudio/timeline/stack_actor.hpp"
-#include "xstudio/timeline/gap_actor.hpp"
-#include "xstudio/timeline/timeline_actor.hpp"
-#include "xstudio/timeline/track_actor.hpp"
+#include "clip_actor.hpp"
+#include "stack_actor.hpp"
+#include "gap_actor.hpp"
+#include "timeline_actor.hpp"
+#include "track_actor.hpp"
 #include "xstudio/utility/chrono.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
@@ -1151,7 +1152,7 @@ void timeline_importer(
 
 TimelineActor::TimelineActor(
     caf::actor_config &cfg, const JsonStore &jsn, const caf::actor &playlist)
-    : xstudio::core::MediaContainerActor(cfg, "TimelineActor", jsn),
+    : xstudio::core::MediaContainerActor(cfg, "Timeline", jsn),
       Timeline(static_cast<JsonStore>(jsn["base"])),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
     Timeline::item().set_actor_addr(this);
@@ -1201,7 +1202,7 @@ TimelineActor::TimelineActor(
     const caf::actor &playlist,
     const FrameRate &rate,
     const bool with_tracks)
-    : xstudio::core::MediaContainerActor(cfg, "TimelineActor", name, uuid),
+    : xstudio::core::MediaContainerActor(cfg, "Timeline", name, uuid),
       Timeline(name, rate, uuid, this),
       playlist_(playlist ? caf::actor_cast<caf::actor_addr>(playlist) : caf::actor_addr()) {
 
@@ -2908,7 +2909,38 @@ caf::message_handler TimelineActor::message_handler() {
             mail(event_atom_v, change_atom_v, clip_edited_status_atom_v, clip_id, edited_status, track_id, stack_id, Timeline::item().uuid()).send(ContainerActor::event_group());
 
         },
+
+        [=](const std::string &actor_type, const std::string &name) -> result<caf::actor> {
+            if (actor_type == "Gap") {
+                return spawn<GapActor>(name);
+            } else if (actor_type == "Stack") {
+                return spawn<StackActor>(name, Timeline::rate());
+            }
+            return make_error(xstudio_error::error, "Invalid actor type");
+        },
+
+        [=](const std::string &actor_type, const utility::UuidActor& media, const std::string &name) -> result<caf::actor> {
+            if (actor_type == "Clip") {
+                return spawn<ClipActor>(media, name);
+            }
+            return make_error(xstudio_error::error, "Invalid actor type");
+        },
     
+        [=](const std::string &actor_type, const utility::UuidActor& media, const std::string &name) -> result<caf::actor> {
+            if (actor_type == "Clip") {
+                return spawn<ClipActor>(media, name);
+            }
+            return make_error(xstudio_error::error, "Invalid actor type");
+        },
+
+        [=](const std::string &actor_type, const std::string &name, const utility::FrameRate &frame_rate, const media::MediaType media_type) -> result<caf::actor> {
+            if (actor_type == "Track") {
+                return spawn<TrackActor>(name, frame_rate, media_type);
+            }
+            return make_error(xstudio_error::error, "Invalid actor type");
+        },
+
+
     }).or_else(MediaContainerActor::message_handler());
 }
 
@@ -4412,5 +4444,7 @@ static const char * session_list_qml = R"qml(
     }
 )qml";
 }
-    
+ 
+#if defined(PLUGIN_BUILD)
 REGISTER_SESSION_OBJECT(TimelineActor, Timeline, session_list_qml)
+#endif

@@ -64,11 +64,6 @@ namespace bookmark {
     typedef std::shared_ptr<const BookmarkAndAnnotation> BookmarkAndAnnotationPtr;
 } // namespace bookmark
 
-namespace timeline {
-    class Item;
-    class Marker;
-} // namespace timeline
-
 namespace utility {
     class BlindDataObject;
     typedef std::shared_ptr<const BlindDataObject> BlindDataObjectPtr;
@@ -115,12 +110,6 @@ namespace media {
     typedef std::vector<MediaKey> MediaKeyVector;
     typedef std::tuple<std::string, std::string, uintmax_t> MediaSourceChecksum;
 } // namespace media
-
-namespace conform {
-    struct ConformRequestItem;
-    struct ConformRequest;
-    struct ConformReply;
-} // namespace conform
 
 namespace media_reader {
     class AudioBuffer;
@@ -269,7 +258,6 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_simple_types, FIRST_CUSTOM_ID)
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::thumbnail::THUMBNAIL_FORMAT))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::thumbnail::ThumbnailBuffer))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::thumbnail::ThumbnailKey))
-    CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::timeline::Item))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::ui::Hotkey))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::ui::PointerEvent))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::ui::Signature))
@@ -301,12 +289,9 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_simple_types, FIRST_CUSTOM_ID)
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::core::ObjectDataTreePtr))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::xstudio_error))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::ui::viewport::ImageFormat))
-    CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::timeline::Marker))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::NotificationType))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::Notification))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::playhead::SelectionMode))
-    CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::timeline::ItemType))
-    CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::timeline::AudioMode))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (xstudio::utility::ColourTriplet))
     CAF_ADD_TYPE_ID(xstudio_simple_types, (spdlog::level::level_enum))
 
@@ -330,8 +315,6 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_complex_types, FIRST_CUSTOM_ID + 200)
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<std::string, xstudio::media_metadata::MMCertainty>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<std::string,std::vector<std::byte>>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::utility::JsonStore, int>))
-    CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::utility::JsonStore, xstudio::timeline::Item>))
-    CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::utility::JsonStore, std::vector<xstudio::timeline::Item>>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::utility::Timecode, int>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::utility::Uuid, xstudio::media_reader::MRCertainty>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::utility::Uuid, xstudio::utility::MediaReference>))
@@ -393,18 +376,12 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_complex_types, FIRST_CUSTOM_ID + 200)
     CAF_ADD_TYPE_ID(xstudio_complex_types, (xstudio::utility::UuidActor))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (xstudio::utility::UuidActorVector))
 
-    CAF_ADD_TYPE_ID(xstudio_complex_types, (xstudio::conform::ConformRequest))
-    CAF_ADD_TYPE_ID(xstudio_complex_types, (xstudio::conform::ConformReply))
-    CAF_ADD_TYPE_ID(xstudio_complex_types, (xstudio::conform::ConformRequestItem))
-
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::set<xstudio::utility::Uuid>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::shared_ptr<xstudio::plugin::GPUPreDrawHook>))
 
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::utility::UuidActor, std::pair<std::string, std::string>>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::vector<std::pair<xstudio::utility::UuidActor, std::pair<std::string, std::string>>>))
 
-    CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::timeline::Item, xstudio::utility::FrameRate>))
-    CAF_ADD_TYPE_ID(xstudio_complex_types, (std::vector<xstudio::timeline::Marker>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::vector<std::optional<std::tuple<std::string, caf::uri, xstudio::utility::JsonStore>>>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::utility::UuidActor, std::pair<xstudio::utility::UuidActor,xstudio::utility::UuidActor>>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::vector<std::pair<xstudio::utility::UuidActor, std::pair<xstudio::utility::UuidActor,xstudio::utility::UuidActor>>>))
@@ -413,8 +390,6 @@ CAF_BEGIN_TYPE_ID_BLOCK(xstudio_complex_types, FIRST_CUSTOM_ID + 200)
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<xstudio::playhead::AutoAlignMode, xstudio::playhead::AssemblyMode>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::vector<Imath::M44f>))
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::pair<float, std::vector<Imath::M44f>>))
-
-    CAF_ADD_TYPE_ID(xstudio_complex_types, (std::vector<std::optional<std::pair<xstudio::timeline::Item, xstudio::utility::FrameRate>>>))
 
     CAF_ADD_TYPE_ID(xstudio_complex_types, (std::vector<xstudio::utility::Notification>))
 
@@ -966,21 +941,6 @@ template <class Inspector> bool inspect(Inspector &f, TimeSourceMode &x) {
     return f.apply(getter, setter);
 }
 } // namespace xstudio::utility
-
-namespace xstudio::timeline {
-template <class Inspector> bool inspect(Inspector &f, ItemType &x) {
-    using int_t = std::underlying_type_t<ItemType>;
-    auto getter = [&x] { return static_cast<int_t>(x); };
-    auto setter = [&x](int_t val) { x = static_cast<ItemType>(val); };
-    return f.apply(getter, setter);
-}
-template <class Inspector> bool inspect(Inspector &f, AudioMode &x) {
-    using int_t = std::underlying_type_t<AudioMode>;
-    auto getter = [&x] { return static_cast<int_t>(x); };
-    auto setter = [&x](int_t val) { x = static_cast<AudioMode>(val); };
-    return f.apply(getter, setter);
-}
-} // namespace xstudio::timeline
 
 namespace xstudio::playhead {
 template <class Inspector> bool inspect(Inspector &f, LoopMode &x) {

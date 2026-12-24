@@ -2,11 +2,11 @@
 #include <gtest/gtest.h>
 
 #include "xstudio/media/media_actor.hpp"
-#include "xstudio/timeline/timeline.hpp"
-#include "xstudio/timeline/gap.hpp"
-#include "xstudio/timeline/clip.hpp"
-#include "xstudio/timeline/stack.hpp"
-#include "xstudio/timeline/track.hpp"
+#include "timeline.hpp"
+#include "gap.hpp"
+#include "clip.hpp"
+#include "stack.hpp"
+#include "track.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/uuid.hpp"
 #include "xstudio/utility/logging.hpp"

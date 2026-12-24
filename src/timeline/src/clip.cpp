@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include "xstudio/timeline/clip.hpp"
+#include "clip.hpp"
 
 using namespace xstudio::timeline;
 using namespace xstudio;

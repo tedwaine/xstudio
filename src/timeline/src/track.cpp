@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <algorithm>
 
-#include "xstudio/timeline/track.hpp"
+#include "track.hpp"
 #include "xstudio/utility/helpers.hpp"
 
 using namespace xstudio;

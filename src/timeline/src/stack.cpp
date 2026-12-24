@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include "xstudio/timeline/stack.hpp"
+#include "stack.hpp"
 
 using namespace xstudio;
 using namespace xstudio::timeline;

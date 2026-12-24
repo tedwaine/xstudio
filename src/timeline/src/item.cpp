@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <nlohmann/json.hpp>
 
-#include "xstudio/timeline/item.hpp"
+#include "item.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/global/xstudio_actor_system.hpp"
 

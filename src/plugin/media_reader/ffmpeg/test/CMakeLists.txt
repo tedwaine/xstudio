@@ -13,7 +13,6 @@ target_link_libraries(ffmpeg_test
 		xstudio::global_store
 		xstudio::media
 		xstudio::playhead
-		xstudio::timeline
 		xstudio::colour_pipeline
 		xstudio::global
 		fmt::fmt

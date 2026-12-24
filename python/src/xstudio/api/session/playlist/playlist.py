@@ -126,6 +126,12 @@ class Playlist(Container, NotificationHandler, JsonStoreHandler):
         Returns:
             media(Media): Media.
         """
+
+        if isinstance(media_item, URI):
+            # support calling add_media(URI) directly
+            path = media_item
+            media_item = None
+
         if media_item is not None:
             self.connection.request_receive(self.remote, add_media_atom(), UuidActor(media_item.uuid, media_item.remote), before_uuid)
             return [media_item]

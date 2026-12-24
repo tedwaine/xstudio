@@ -741,13 +741,13 @@ void SubPlayhead::init() {
             anon_mail(source_atom_v).send(this);
         },
 
-        [=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am) {
+        /*[=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am) {
             if (media_type_ == media::MediaType::MT_AUDIO) {
                 up_to_date_            = false;
                 last_change_timepoint_ = utility::clock::now();
                 anon_mail(source_atom_v).send(this);
             }
-        },
+        },*/
 
         [=](utility::event_atom, media::media_status_atom, const media::MediaStatus) {
             // this can come from a MediActor that is our source_

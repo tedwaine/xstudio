@@ -5,7 +5,6 @@ SET(LINK_DEPS
 	xstudio::media
 	xstudio::playhead
 	xstudio::subset
-	xstudio::timeline
 	xstudio::utility
 )
 

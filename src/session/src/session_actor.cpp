@@ -1190,13 +1190,13 @@ caf::message_handler SessionActor::message_handler() {
                 .send(ContainerActor::event_group());
         },
 
-        [=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am, caf::actor timeline, caf::actor playlist) {
+        /*[=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am, caf::actor timeline, caf::actor playlist) {
             // forwarded from timeline via playlist
         },
 
         [=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am) {
             // from timeline
-        },
+        },*/
 
         [=](xstudio::utility::event_atom atom1,
             xstudio::utility::change_atom atom2,

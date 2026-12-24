@@ -2,10 +2,11 @@
 #include <caf/policy/select_all.hpp>
 
 #include "xstudio/atoms.hpp"
-#include "xstudio/timeline/clip_actor.hpp"
-#include "xstudio/timeline/stack_actor.hpp"
-#include "xstudio/timeline/gap_actor.hpp"
-#include "xstudio/timeline/track_actor.hpp"
+#include "timeline_atoms.hpp"
+#include "clip_actor.hpp"
+#include "stack_actor.hpp"
+#include "gap_actor.hpp"
+#include "track_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
 

@@ -3,8 +3,9 @@
 #include <caf/actor_registry.hpp>
 
 #include "xstudio/atoms.hpp"
+#include "timeline_atoms.hpp"
 #include "xstudio/thumbnail/thumbnail.hpp"
-#include "xstudio/timeline/clip_actor.hpp"
+#include "clip_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
 

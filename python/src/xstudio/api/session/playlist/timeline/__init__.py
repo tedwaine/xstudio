@@ -17,82 +17,6 @@ from xstudio.api.session.playhead import Playhead, PlayheadSelection
 from xstudio.api.auxiliary import NotificationHandler
 from xstudio.api.auxiliary.json_store import JsonStoreHandler
 
-def create_gap(connection, name="Gap"):
-    """Create Gap object.
-
-    Args:
-        connection(Connection): Connection object
-
-    Kwargs:
-        name(Str): Gap name.
-
-    Returns:
-        gap(Gap): Gap object.
-    """
-
-    return Gap(connection, connection.remote_spawn("Gap", name, FrameRateDuration()))
-
-def create_clip(connection, media, name="Clip"):
-    """Create Clip object.
-
-    Args:
-        connection(Connection): Connection object
-        media(UuidActor): Media object
-
-    Kwargs:
-        name(Str): Clip name.
-
-    Returns:
-        clip(Clip): Clip object.
-    """
-
-    return Clip(connection, connection.remote_spawn("Clip", media, name))
-
-def create_stack(connection, name="Stack"):
-    """Create Stack object.
-
-    Args:
-        connection(Connection): Connection object
-
-    Kwargs:
-        name(Str): Stack name.
-
-    Returns:
-        stack(Stack): Stack object.
-    """
-
-    return Stack(connection, connection.remote_spawn("Stack", name))
-
-def create_video_track(connection, name="Video Track"):
-    """Create Track object.
-
-    Args:
-        connection(Connection): Connection object
-
-    Kwargs:
-        name(Str): Track name.
-
-    Returns:
-        track(Track): Track object.
-    """
-
-    return Track(ItemType.IT_VIDEO_TRACK, connection, connection.remote_spawn("Track", name, FrameRate(), MediaType.MT_IMAGE))
-
-def create_audio_track(connection, name="Audio Track"):
-    """Create Track object.
-
-    Args:
-        connection(Connection): Connection object
-
-    Kwargs:
-        name(Str): Track name.
-
-    Returns:
-        track(Track): Track object.
-    """
-
-    return Track(ItemType.IT_AUDIO_TRACK, connection, connection.remote_spawn("Track", name, FrameRate(), MediaType.MT_AUDIO))
-
 def create_item_container(connection, item):
     return create_item_container_from_type(connection, item.item_type(), item.uuid(), item.actor())
 
@@ -251,7 +175,7 @@ class Timeline(Item, NotificationHandler, JsonStoreHandler):
         Returns:
             gap(Gap): Gap object.
         """
-        return create_gap(self.connection, name)
+        return Gap(self.connection, self.connection.request_receive(self.remote, "Gap", name, FrameRateDuration())[0])
 
     def create_clip(self, media, name="Clip"):
         """Create Clip object.
@@ -268,7 +192,8 @@ class Timeline(Item, NotificationHandler, JsonStoreHandler):
         if not isinstance(media, UuidActor):
             media = media.uuid_actor()
 
-        return create_clip(self.connection, media, name)
+        #return Clip(self.connection, self.connection.remote_spawn("Clip", media, name))
+        return Clip(self.connection, self.connection.request_receive(self.remote, "Clip", media, name)[0])
 
     def create_stack(self, name="Stack"):
         """Create Stack object.
@@ -279,8 +204,9 @@ class Timeline(Item, NotificationHandler, JsonStoreHandler):
         Returns:
             stack(Stack): Stack object.
         """
-        return create_stack(self.connection, name)
-
+        #return Stack(self.connection, self.connection.remote_spawn("Stack", name))
+        return Stack(self.connection, self.connection.request_receive(self.remote, "Stack", name)[0])
+    
     def create_audio_track(self, name="Audio Track"):
         """Create Track object.
 
@@ -290,7 +216,7 @@ class Timeline(Item, NotificationHandler, JsonStoreHandler):
         Returns:
             track(Track): Track object.
         """
-        return create_audio_track(self.connection, name)
+        return Track(ItemType.IT_AUDIO_TRACK, self.connection, self.connection.request_receive(self.remote, "Track", name, FrameRate(), MediaType.MT_AUDIO)[0])
 
     def create_video_track(self, name="Video Track"):
         """Create Track object.
@@ -301,7 +227,7 @@ class Timeline(Item, NotificationHandler, JsonStoreHandler):
         Returns:
             track(Track): Track object.
         """
-        return create_video_track(self.connection, name)
+        return Track(ItemType.IT_VIDEO_TRACK, self.connection, self.connection.request_receive(self.remote, "Track", name, FrameRate(), MediaType.MT_IMAGE)[0])
 
     def insert_video_track(self, name="Video Track", index=0):
         """Insert video track
@@ -314,7 +240,7 @@ class Timeline(Item, NotificationHandler, JsonStoreHandler):
             success(Item): New item
         """
 
-        result = Track(ItemType.IT_VIDEO_TRACK, self.connection, self.connection.remote_spawn("Track", name, self.rate, MediaType.MT_IMAGE))
+        result = Track(ItemType.IT_VIDEO_TRACK, self.connection, self.connection.request_receive(self.remote, "Track", name, self.rate, MediaType.MT_IMAGE)[0])
         self.stack.insert_child(result, index)
         return result
 
@@ -329,7 +255,7 @@ class Timeline(Item, NotificationHandler, JsonStoreHandler):
             success(Item): New item
         """
 
-        result = Track(ItemType.IT_AUDIO_TRACK, self.connection, self.connection.remote_spawn("Track", name, self.rate, MediaType.MT_AUDIO))
+        result = Track(ItemType.IT_AUDIO_TRACK, self.connection, self.connection.request_receive(self.remote, "Track", name, self.rate, MediaType.MT_AUDIO)[0])
         self.stack.insert_child(result, index)
         return result
 

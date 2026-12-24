@@ -71,9 +71,7 @@ class Track(Item, NotificationHandler):
 
         returns success(Item): New item
         """
-        result = Gap(self.connection,
-            self.connection.remote_spawn("Gap", "Gap", FrameRateDuration(frames, self.rate))
-        )
+        result = Gap(self.connection, self.connection.request_receive(self.remote, "Gap", FrameRateDuration(frames, self.rate)))
 
         self.insert_child(result, index)
 
@@ -88,7 +86,7 @@ class Track(Item, NotificationHandler):
         returns success(Item): New item
         """
         result = Clip(self.connection,
-            self.connection.remote_spawn("Clip",  media.uuid_actor(), "")
+            self.connection.request_receive(self.remote, "Clip",  media.uuid_actor(), "")
         )
 
         self.insert_child(result, index)

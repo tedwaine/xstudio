@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 
 #include "xstudio/atoms.hpp"
-#include "xstudio/timeline/gap_actor.hpp"
+#include "gap_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
 

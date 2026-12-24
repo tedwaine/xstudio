@@ -6,8 +6,8 @@
 #include "xstudio/global/global_actor.hpp"
 #include "xstudio/media/media_actor.hpp"
 #include "xstudio/playlist/playlist_actor.hpp"
-#include "xstudio/timeline/clip_actor.hpp"
-#include "xstudio/timeline/timeline_actor.hpp"
+#include "clip_actor.hpp"
+#include "timeline_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
 
 using namespace xstudio;

@@ -28,7 +28,6 @@ target_link_libraries(${PROJECT_NAME}
 		xstudio::module
 		xstudio::audio_output
 		xstudio::caf_utility
-		xstudio::conform
 		xstudio::embedded_python
 		xstudio::global_store
 		xstudio::media

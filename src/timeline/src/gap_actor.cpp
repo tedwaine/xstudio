@@ -2,7 +2,8 @@
 #include <caf/policy/select_all.hpp>
 
 #include "xstudio/atoms.hpp"
-#include "xstudio/timeline/gap_actor.hpp"
+#include "timeline_atoms.hpp"
+#include "gap_actor.hpp"
 #include "xstudio/utility/helpers.hpp"
 #include "xstudio/utility/logging.hpp"
 

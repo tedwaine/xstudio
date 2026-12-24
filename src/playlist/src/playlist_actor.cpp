@@ -416,7 +416,7 @@ caf::message_handler PlaylistActor::message_handler() {
             const utility::JsonStore &,
             caf::actor_addr &) {},
 
-        [=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am) {
+        /*[=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am) {
             // forwarding audio mode change event from timeline to session
             mail(
                 utility::event_atom_v,
@@ -425,7 +425,7 @@ caf::message_handler PlaylistActor::message_handler() {
                 caf::actor_cast<caf::actor>(current_sender()),
                 caf::actor_cast<caf::actor>(this))
                 .send(ContainerActor::event_group());
-        },
+        },*/
 
         [=](xstudio::utility::event_atom atom1,
             xstudio::utility::change_atom atom2,

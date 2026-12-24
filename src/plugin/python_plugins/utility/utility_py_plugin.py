@@ -286,7 +286,14 @@ class UtilityPythonPlugin(PluginBase):
 
     def export_otio(self, timeline_uuid, path):
         """Load media files into the session."""
-        print ("export_otio", timeline_uuid)
+
+        try:
+            # handle if path is a URL, extract the local file path
+            from urllib.parse import unquote, urlparse
+            path = unquote(urlparse(path).path)
+        except:
+            pass
+
         for pl in self.connection.api.session.playlists:
             for c in pl.containers:
                 if c.uuid == timeline_uuid:

@@ -5,10 +5,10 @@
 #include <thread>
 
 #include "xstudio/atoms.hpp"
-#include "xstudio/timeline/clip_actor.hpp"
-#include "xstudio/timeline/stack_actor.hpp"
-#include "xstudio/timeline/timeline_actor.hpp"
-#include "xstudio/timeline/track_actor.hpp"
+#include "clip_actor.hpp"
+#include "stack_actor.hpp"
+#include "timeline_actor.hpp"
+#include "track_actor.hpp"
 #include "xstudio/ui/qml/helper_ui.hpp"
 #include "session_model_ui.hpp"
 #include "xstudio/utility/caf_helpers.hpp"

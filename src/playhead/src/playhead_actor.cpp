@@ -1274,8 +1274,8 @@ caf::message_handler PlayheadActor::message_handler() {
             // timeline change event ... ignore as its taken care of by sub playhead
         },
 
-        [=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am) {
-        },
+        /*[=](utility::event_atom, timeline::audio_mode_atom, const timeline::AudioMode am) {
+        },*/
 
         [=](utility::event_atom,
             media_source_atom,
